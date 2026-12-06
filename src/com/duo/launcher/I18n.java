@@ -68,6 +68,9 @@ final class I18n {
         AI_PIC_MAKING, AI_PIC_ELAPSED, AI_PIC_BACKGROUND, AI_PIC_CANCEL, AI_PIC_CANCEL_HINT, AI_PIC_CANCELLED, AI_PIC_READY, AI_PIC_USE, AI_PIC_AGAIN, AI_PIC_DISCARD, AI_PIC_READY_LATER, AI_PIC_DRAWING, AI_PIC_WAITING,
         EMU_FORK_OF, EMU_OTHER_APP, H_EMU_OTHER_APP, EMU_PICK_APP, EMU_HOW_START, EMU_STYLE, EMU_STYLE_GENERIC, H_EMU_STYLE,
         T_SYMBIAN, T_BBK,
+        SWAP_SCREENS, H_SWAP_SCREENS,
+        GUIDE_SCREENS, GUIDE_SCREENS_TEXT, SCREENS_RIGHT, SCREENS_SWAP,
+        SWAP_CONFIRM, SWAP_CONFIRM_TEXT, SWAP_KEEP, SWAP_UNDO,
     }
 
     static final String[] CODES = {"zh-CN", "zh-TW", "en", "ja", "ko", "fr", "es", "de", "it", "pt", "ru"};
@@ -128,6 +131,9 @@ final class I18n {
             "正在画%s…", "已用 %d 秒 · 一般要半分钟到一分钟", "放到后台，画好了告诉我", "取消生成", "请求已经发出，这一张仍可能按次计费", "已取消", "新%s画好了，看看上屏", "换上新的", "再画一张", "不要了，保留原来的", "新%s画好了：%s。在这个游戏的「%s」里确认", "正在画", "新图已画好，点开看看",
             "%s 的分支", "其他应用…", "装的模拟器或分支没出现在上面时，从这里选", "选择模拟器应用", "用哪种方式启动？", "和 %s 一样", "通用：把游戏文件交给它打开", "分支版选它原来的模拟器；拿不准就选最后的通用方式",
             "塞班", "步步高",
+            "上下屏对调", "上下屏显示反了时打开；有的双屏掌机，系统主屏是下屏",
+            "屏幕方向", "▲ 这块应该是上屏 ▲\n如果它在下面，选「反了，上下对调」", "没问题，上下是对的", "反了，上下对调",
+            "现在对了吗？", "▲ 这块应该是上屏 ▲\n对了就选「对了，保留」；不选的话，12 秒后自动换回去", "对了，保留", "不对，换回去",
         },
     }; return a[0]; }
     private static String[] l1() { String[][] a = {
@@ -183,6 +189,9 @@ final class I18n {
             "正在畫%s…", "已用 %d 秒 · 一般要半分鐘到一分鐘", "放到背景，畫好了告訴我", "取消生成", "請求已經送出，這一張仍可能按次計費", "已取消", "新%s畫好了，看看上螢幕", "換上新的", "再畫一張", "不要了，保留原來的", "新%s畫好了：%s。在這個遊戲的「%s」裡確認", "正在畫", "新圖已畫好，點開看看",
             "%s 的分支", "其他應用程式…", "裝的模擬器或分支沒出現在上面時，從這裡選", "選擇模擬器應用程式", "用哪種方式啟動？", "和 %s 一樣", "通用：把遊戲檔案交給它開啟", "分支版選它原來的模擬器；拿不準就選最後的通用方式",
             "塞班", "步步高",
+            "上下螢幕對調", "上下螢幕顯示反了時打開；有的雙螢幕掌機，系統主螢幕是下螢幕",
+            "螢幕方向", "▲ 這塊應該是上螢幕 ▲\n如果它在下面，選「反了，上下對調」", "沒問題，上下是對的", "反了，上下對調",
+            "現在對了嗎？", "▲ 這塊應該是上螢幕 ▲\n對了就選「對了，保留」；不選的話，12 秒後自動換回去", "對了，保留", "不對，換回去",
         },
     }; return a[0]; }
     private static String[] l2() { String[][] a = {
@@ -238,6 +247,9 @@ final class I18n {
             "Drawing the %s…", "%d s so far · usually half a minute to a minute", "Keep drawing in the background, tell me when done", "Cancel", "The request is already sent, so this one may still be charged", "Cancelled", "The new %s is ready – see the top screen", "Use it", "Draw another", "Throw it away, keep the old one", "New %s ready: %s. Confirm it in the game's \"%s\"", "drawing", "new one ready – open to see",
             "build of %s", "Another app…", "When an emulator or a build of one is not listed above, pick it here", "Choose the emulator app", "How should it be started?", "Like %s", "Any app: hand it the game file", "For a build of a known emulator pick that emulator; if unsure, the last one",
             "Symbian", "BBK",
+            "Swap screens", "Turn on if the two screens show the wrong way round; on some handhelds Android's main screen is the lower one",
+            "Which way round", "▲ This should be the upper screen ▲\nIf it is the lower one, pick \"Swap the screens\"", "They're the right way round", "Swap the screens",
+            "Right now?", "▲ This should be the upper screen ▲\nIf it is, pick \"Keep\"; otherwise it switches back in 12 seconds", "Keep", "Switch back",
         },
     }; return a[0]; }
     private static String[] l3() { String[][] a = {
@@ -293,6 +305,9 @@ final class I18n {
             "%sを描いています…", "%d 秒経過 · 通常 30 秒〜1 分", "バックグラウンドで続け、できたら知らせる", "生成をやめる", "リクエストは送信済みのため、この 1 枚は課金される場合があります", "キャンセルしました", "新しい%sができました。上画面をご覧ください", "これに替える", "もう一度描く", "破棄して元のままにする", "新しい%sができました：%s。ゲームの「%s」で確認できます", "描画中", "新しい絵ができました",
             "%s の派生版", "ほかのアプリ…", "入れたエミュレーターや派生版が上にないときは、ここから選びます", "エミュレーターのアプリを選ぶ", "どの方法で起動しますか？", "%s と同じ", "汎用：ゲームファイルを渡して開く", "派生版は元のエミュレーターを選択。わからなければ最後の汎用を",
             "Symbian", "BBK",
+            "上下の画面を入れ替える", "上下が逆に表示されるときにオン。機種によっては Android のメイン画面が下画面です",
+            "画面の向き", "▲ この画面が上画面です ▲\n下にある場合は「上下を入れ替える」を選んでください", "正しい向きです", "上下を入れ替える",
+            "これで正しいですか？", "▲ この画面が上画面です ▲\n正しければ「このままにする」を選択。選ばないと 12 秒後に元に戻ります", "このままにする", "元に戻す",
         },
     }; return a[0]; }
     private static String[] l4() { String[][] a = {
@@ -348,6 +363,9 @@ final class I18n {
             "%s 그리는 중…", "%d초 지남 · 보통 30초~1분", "백그라운드에서 계속, 끝나면 알려 주기", "생성 취소", "요청이 이미 보내져서 이번 한 장은 비용이 나갈 수 있습니다", "취소했습니다", "새 %s 완성 – 위 화면을 보세요", "이걸로 바꾸기", "다시 그리기", "버리고 원래 것 유지", "새 %s 완성: %s. 게임의 \"%s\"에서 확인하세요", "그리는 중", "새 그림 완성 – 열어 보기",
             "%s 파생판", "다른 앱…", "설치한 에뮬레이터나 파생판이 위에 없으면 여기서 고르세요", "에뮬레이터 앱 선택", "어떤 방식으로 실행할까요?", "%s와 같이", "범용: 게임 파일을 넘겨서 열기", "파생판은 원래 에뮬레이터를, 모르겠으면 마지막 범용을 고르세요",
             "심비안", "BBK",
+            "위아래 화면 바꾸기", "위아래 화면이 뒤바뀌어 보이면 켜세요. 일부 기기는 안드로이드 기본 화면이 아래 화면입니다",
+            "화면 방향", "▲ 이 화면이 위쪽 화면이어야 합니다 ▲\n아래에 있다면 \"위아래 바꾸기\"를 고르세요", "제대로 되어 있어요", "위아래 바꾸기",
+            "이제 맞나요?", "▲ 이 화면이 위쪽 화면이어야 합니다 ▲\n맞으면 \"유지\"를 고르세요. 고르지 않으면 12초 뒤 원래대로 돌아갑니다", "유지", "되돌리기",
         },
     }; return a[0]; }
     private static String[] l5() { String[][] a = {
@@ -403,6 +421,9 @@ final class I18n {
             "Création : %s…", "%d s écoulées · en général 30 s à 1 min", "Continuer en arrière-plan, me prévenir à la fin", "Annuler", "La demande est déjà partie : celle-ci peut quand même être facturée", "Annulé", "Nouveau %s prêt – voir l'écran du haut", "L'utiliser", "En dessiner une autre", "La jeter, garder l'ancienne", "Nouveau %s prêt : %s. À confirmer dans « %s » du jeu", "en cours", "nouvelle image prête",
             "version de %s", "Une autre application…", "Si un émulateur ou une de ses versions n'apparaît pas plus haut, choisissez-le ici", "Choisir l'application d'émulation", "Comment le lancer ?", "Comme %s", "Générique : lui confier le fichier du jeu", "Pour une version d'un émulateur connu, choisissez-le ; sinon le dernier",
             "Symbian", "BBK",
+            "Inverser les écrans", "À activer si les deux écrans sont inversés ; sur certaines consoles, l'écran principal d'Android est celui du bas",
+            "Sens des écrans", "▲ Cet écran doit être en haut ▲\nS'il est en bas, choisissez « Inverser les écrans »", "C'est dans le bon sens", "Inverser les écrans",
+            "C'est bon maintenant ?", "▲ Cet écran doit être en haut ▲\nSi c'est le cas, choisissez « Garder » ; sinon tout revient dans 12 secondes", "Garder", "Revenir comme avant",
         },
     }; return a[0]; }
     private static String[] l6() { String[][] a = {
@@ -458,6 +479,9 @@ final class I18n {
             "Dibujando: %s…", "%d s transcurridos · suele tardar de 30 s a 1 min", "Seguir en segundo plano y avisarme al terminar", "Cancelar", "La petición ya se envió, así que esta puede cobrarse igualmente", "Cancelado", "Nuevo %s listo: mira la pantalla de arriba", "Usarla", "Dibujar otra", "Descartarla y quedarme con la anterior", "Nuevo %s listo: %s. Confírmalo en «%s» del juego", "dibujando", "nueva lista: ábrela",
             "versión de %s", "Otra aplicación…", "Si un emulador o una versión suya no aparece arriba, elígelo aquí", "Elegir la aplicación del emulador", "¿Cómo se inicia?", "Como %s", "Genérico: pasarle el archivo del juego", "Para una versión de un emulador conocido, elige ese; si dudas, el último",
             "Symbian", "BBK",
+            "Intercambiar pantallas", "Actívalo si las dos pantallas salen al revés; en algunas consolas la pantalla principal de Android es la de abajo",
+            "Orden de las pantallas", "▲ Esta pantalla va arriba ▲\nSi está abajo, elige «Intercambiar pantallas»", "Están bien", "Intercambiar pantallas",
+            "¿Ahora está bien?", "▲ Esta pantalla va arriba ▲\nSi es así, elige «Mantener»; si no, vuelve como estaba en 12 segundos", "Mantener", "Volver como estaba",
         },
     }; return a[0]; }
     private static String[] l7() { String[][] a = {
@@ -513,6 +537,9 @@ final class I18n {
             "Wird gezeichnet: %s…", "%d s bisher · meist eine halbe bis eine Minute", "Im Hintergrund weiterzeichnen, Bescheid geben, wenn fertig", "Abbrechen", "Die Anfrage ist schon gesendet, dieses Bild kann trotzdem berechnet werden", "Abgebrochen", "Neu fertig: %s – siehe oberer Bildschirm", "Übernehmen", "Noch eins zeichnen", "Verwerfen, das alte behalten", "Neu fertig (%s): %s. Im Spiel unter „%s“ bestätigen", "wird gezeichnet", "neues Bild fertig",
             "Variante von %s", "Andere App…", "Fehlt ein Emulator oder eine Variante oben, hier auswählen", "Emulator-App wählen", "Wie soll es gestartet werden?", "Wie %s", "Allgemein: die Spieldatei übergeben", "Bei einer Variante den Original-Emulator wählen, sonst den letzten Eintrag",
             "Symbian", "BBK",
+            "Bildschirme tauschen", "Einschalten, wenn die Bildschirme vertauscht sind; bei manchen Handhelds ist Androids Hauptbildschirm der untere",
+            "Bildschirm-Reihenfolge", "▲ Dieser Bildschirm gehört nach oben ▲\nIst er unten, wähle „Bildschirme tauschen“", "Passt so", "Bildschirme tauschen",
+            "Stimmt es jetzt?", "▲ Dieser Bildschirm gehört nach oben ▲\nStimmt es, wähle „Behalten“; sonst wird es in 12 Sekunden zurückgestellt", "Behalten", "Zurückstellen",
         },
     }; return a[0]; }
     private static String[] l8() { String[][] a = {
@@ -568,6 +595,9 @@ final class I18n {
             "Disegno in corso: %s…", "%d s finora · di solito da 30 s a 1 min", "Continua in background, avvisami alla fine", "Annulla", "La richiesta è già partita: questa potrebbe comunque essere addebitata", "Annullato", "Nuovo %s pronto: guarda lo schermo in alto", "Usala", "Disegnane un'altra", "Scartala, tieni la vecchia", "Nuovo %s pronto: %s. Confermalo in «%s» del gioco", "in corso", "nuova pronta: aprila",
             "versione di %s", "Un'altra app…", "Se un emulatore o una sua versione non è nell'elenco sopra, sceglilo qui", "Scegli l'app dell'emulatore", "Come avviarlo?", "Come %s", "Generico: passargli il file del gioco", "Per una versione di un emulatore noto scegli quello; nel dubbio l'ultimo",
             "Symbian", "BBK",
+            "Scambia gli schermi", "Attivalo se i due schermi sono invertiti; su alcune console lo schermo principale di Android è quello in basso",
+            "Ordine degli schermi", "▲ Questo schermo va in alto ▲\nSe è quello in basso, scegli «Scambia gli schermi»", "Va bene così", "Scambia gli schermi",
+            "Ora va bene?", "▲ Questo schermo va in alto ▲\nSe è così, scegli «Mantieni»; altrimenti torna com'era tra 12 secondi", "Mantieni", "Torna com'era",
         },
     }; return a[0]; }
     private static String[] l9() { String[][] a = {
@@ -623,6 +653,9 @@ final class I18n {
             "Desenhando: %s…", "%d s até agora · costuma levar de 30 s a 1 min", "Continuar em segundo plano e avisar quando terminar", "Cancelar", "O pedido já foi enviado, então esta ainda pode ser cobrada", "Cancelado", "Novo %s pronto – veja a tela de cima", "Usar", "Desenhar outra", "Descartar e manter a antiga", "Novo %s pronto: %s. Confirme em \"%s\" do jogo", "desenhando", "nova pronta – abra para ver",
             "versão de %s", "Outro app…", "Se um emulador ou uma versão dele não aparece acima, escolha aqui", "Escolher o app do emulador", "Como iniciar?", "Como %s", "Genérico: entregar o arquivo do jogo", "Para uma versão de um emulador conhecido, escolha-o; na dúvida, o último",
             "Symbian", "BBK",
+            "Trocar as telas", "Ative se as duas telas aparecerem trocadas; em alguns portáteis a tela principal do Android é a de baixo",
+            "Ordem das telas", "▲ Esta tela fica em cima ▲\nSe ela estiver embaixo, escolha \"Trocar as telas\"", "Estão certas", "Trocar as telas",
+            "Agora está certo?", "▲ Esta tela fica em cima ▲\nSe estiver certo, escolha \"Manter\"; senão volta ao que era em 12 segundos", "Manter", "Voltar como estava",
         },
     }; return a[0]; }
     private static String[] l10() { String[][] a = {
@@ -678,6 +711,9 @@ final class I18n {
             "Рисуется: %s…", "Прошло %d с · обычно от полуминуты до минуты", "Продолжить в фоне и сообщить, когда будет готово", "Отменить", "Запрос уже отправлен, поэтому эта картинка всё равно может быть оплачена", "Отменено", "Готово: %s – смотрите на верхний экран", "Поставить", "Нарисовать ещё", "Выбросить, оставить прежнюю", "Готово (%s): %s. Подтвердите в «%s» у этой игры", "рисуется", "новая готова – откройте",
             "сборка %s", "Другое приложение…", "Если эмулятора или его сборки нет в списке выше, выберите здесь", "Выберите приложение-эмулятор", "Как запускать?", "Как %s", "Общий способ: передать файл игры", "Для сборки известного эмулятора выберите его; если не уверены — последний пункт",
             "Symbian", "BBK",
+            "Поменять экраны местами", "Включите, если экраны перепутаны: на некоторых консолях главный экран Android — нижний",
+            "Порядок экранов", "▲ Этот экран должен быть сверху ▲\nЕсли он снизу, выберите «Поменять экраны»", "Всё правильно", "Поменять экраны",
+            "Теперь правильно?", "▲ Этот экран должен быть сверху ▲\nЕсли так, выберите «Оставить»; иначе через 12 секунд всё вернётся", "Оставить", "Вернуть как было",
         },
     }; return a[0]; }
 

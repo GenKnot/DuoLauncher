@@ -63,6 +63,11 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     private TopView top;
     private ShelfView shelf;
     private Presentation pres;
+    /** This window's content: the upper-screen view, or the shelf when the screens are swapped. */
+    private android.widget.FrameLayout host;
+    /** The shelf is in this window and the upper-screen view in the presentation (see placeScreens). */
+    private boolean swapped;
+    private boolean askedToMove;
     private Library lib;
     private boolean loading, reloadPending, askedPermission;
     private int stickX, stickY;
@@ -105,7 +110,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         loadSounds();
         icons = new Icons(this);
         top = new TopView(this, icons);
-        setContentView(top);
+        host = new android.widget.FrameLayout(this);
+        host.addView(top, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(host);
     }
 
     @Override protected void onResume() {
@@ -156,6 +163,11 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     }
 
     @Override protected void onPause() {
+        if (swapRevert != null) {
+            cancelSwapRevert();
+            prefs.edit().putBoolean("swapScreens", swapWas).apply();
+            if (shelf != null) shelf.closeMenu();
+        }
         main.removeCallbacks(copyTick);
         stopBanner();
         main.removeCallbacks(idleCheck);
@@ -177,6 +189,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (icons != null) icons.trim();
         // emulators drive the second screen themselves
         if (pres != null) { pres.dismiss(); pres = null; shelf = null; }
+        if (swapped && shelf != null) { host.removeView(shelf); shelf = null; }
         getSystemService(DisplayManager.class).unregisterDisplayListener(displays);
         super.onPause();
     }
@@ -213,23 +226,81 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         @Override public void onDisplayChanged(int id) { }
     };
 
+    /**
+     * Which screen is the lower one. A presentation (the second window) can only go on a screen Android marks for it,
+     * and on some dual-screen handhelds that is the upper screen (the RG DS's main screen is the lower one), so the
+     * shelf and the upper-screen view swap windows there. Different sizes: the larger screen is the upper one (Duo,
+     * Thor, RG DDS); the same size: Android's main screen is the lower one (RG DS). Settings can swap it by hand.
+     */
+    private boolean shelfInThisWindow(Display mine, Display other) {
+        // the panels' own resolution: getRealSize() can report this window's size for the other screen too
+        Display.Mode ma = mine.getMode(), mb = other.getMode();
+        long here = (long) ma.getPhysicalWidth() * ma.getPhysicalHeight(), there = (long) mb.getPhysicalWidth() * mb.getPhysicalHeight();
+        boolean auto = here < there || (here == there && mine.getDisplayId() == Display.DEFAULT_DISPLAY);
+        // guessed, not known: two screens of one size, or the second screen the larger one
+        screensGuessed = here <= there;
+        return prefs.getBoolean("swapScreens", false) != auto;
+    }
+
+    /**
+     * The screen this window is really on. After a move to another screen the activity's own getDisplay() can keep
+     * naming the old one; the window's view knows where it is.
+     */
+    private Display windowDisplay() {
+        android.view.View decor = getWindow() != null ? getWindow().peekDecorView() : null;
+        Display d = decor != null && decor.isAttachedToWindow() ? decor.getDisplay() : null;
+        return d != null ? d : getDisplay();
+    }
+
     private void showShelf() {
         if (pres != null) return;
         DisplayManager dm = getSystemService(DisplayManager.class);
-        Display mine = getDisplay();
+        Display mine = windowDisplay();
         Display target = null;
         for (Display d : dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) {
             if (mine == null || d.getDisplayId() != mine.getDisplayId()) { target = d; break; }
+        }
+        if (mine != null && mine.getDisplayId() == Display.DEFAULT_DISPLAY) askedToMove = false;
+        if (target == null && mine != null && mine.getDisplayId() != Display.DEFAULT_DISPLAY && !askedToMove) {
+            // opened on the second screen (from an app drawer there): move to the main screen, so this one is free
+            askedToMove = true;
+            try {
+                startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle());
+                // the move does not always say it is done: look again a few times until the second screen is up
+                for (int ms : new int[]{600, 1500, 3000}) main.postDelayed(() -> { if (pres == null && !isFinishing()) showShelf(); }, ms);
+                return;
+            } catch (RuntimeException ignored) {
+            }
         }
         if (target == null) {
             Toast.makeText(this, t(S.NO_SECOND_SCREEN), Toast.LENGTH_LONG).show();
             return;
         }
+        swapped = mine != null && shelfInThisWindow(mine, target);
+        if (swapped) {
+            if (top.getParent() != null) ((android.view.ViewGroup) top.getParent()).removeView(top);
+            if (shelf == null) {
+                shelf = new ShelfView(this, shelfState, icons, this);
+                host.addView(shelf, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            }
+        } else if (top.getParent() != host) {
+            if (shelf != null) { host.removeView(shelf); shelf = null; }
+            if (top.getParent() != null) ((android.view.ViewGroup) top.getParent()).removeView(top);
+            host.addView(top, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        }
+        boolean swap = swapped;
+        shownOnDisplay = mine == null ? -1 : mine.getDisplayId();
         pres = new Presentation(this, target) {
             @Override protected void onCreate(Bundle s) {
                 super.onCreate(s);
-                shelf = new ShelfView(getContext(), shelfState, icons, MainActivity.this);
-                setContentView(shelf);
+                if (swap) {
+                    if (top.getParent() != null) ((android.view.ViewGroup) top.getParent()).removeView(top);
+                    setContentView(top);
+                } else {
+                    shelf = new ShelfView(getContext(), shelfState, icons, MainActivity.this);
+                    setContentView(shelf);
+                }
             }
 
             // Touching the lower screen moves key focus to this window; route the gamepad back.
@@ -248,6 +319,124 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }
         };
         pres.show();
+        fillNewShelf();
+        if (lib != null) maybeAskScreens();
+    }
+
+    /**
+     * A shelf made after the library was read (the window moved screens while it loaded) starts empty: give it the
+     * library and show the selection on the upper screen. A shelf that already has its tiles is left as it is.
+     */
+    private void fillNewShelf() {
+        if (shelf == null || lib == null || !shelfState.items.isEmpty()) return;
+        shelf.setLibrary(lib, recentGames());
+        if (shelfState.menu == null) onFocus(shelf.selected());
+    }
+
+    private int shownOnDisplay = -1;
+    /** A swap waiting for "Keep": undone by this when it does not come in time. */
+    private Runnable swapRevert;
+    private boolean swapWas;
+    private static final long SWAP_CONFIRM_MS = 12_000;
+
+    /**
+     * Swaps the screens at once and asks "Right now?" on the new layout. Only "Keep" keeps it; "Undo", B, or no
+     * answer within a few seconds (a touch screen now in the wrong place, or someone only trying it) puts it back.
+     */
+    private void swapAndConfirm(Runnable kept, Runnable undone) {
+        if (shelf == null) return;
+        cancelSwapRevert();
+        swapWas = prefs.getBoolean("swapScreens", false);
+        prefs.edit().putBoolean("swapScreens", !swapWas).apply();
+        shelf.closeMenu();
+        relayoutScreens();
+        if (shelf == null) return;
+        Runnable revert = () -> {
+            cancelSwapRevert();
+            prefs.edit().putBoolean("swapScreens", swapWas).apply();
+            if (shelf != null) shelf.closeMenu();
+            relayoutScreens();
+            undone.run();
+        };
+        ShelfView.Menu m = new ShelfView.Menu(t(S.SWAP_CONFIRM), null);
+        top.showMessage(t(S.SWAP_CONFIRM_TEXT));
+        m.add(t(S.SWAP_KEEP), false, () -> { cancelSwapRevert(); if (shelf != null) shelf.closeMenu(); kept.run(); });
+        m.add(t(S.SWAP_UNDO), false, revert);
+        m.onBack = revert;
+        swapRevert = revert;
+        main.postDelayed(revert, SWAP_CONFIRM_MS);
+        shelf.showMenu(m);
+    }
+
+    private void cancelSwapRevert() {
+        if (swapRevert != null) main.removeCallbacks(swapRevert);
+        swapRevert = null;
+    }
+
+    /** Which screen is the upper one was guessed (see shelfInThisWindow); such handhelds are asked once. */
+    private boolean screensGuessed;
+
+    /**
+     * Asks once, outside the welcome guide, whether the screens are the right way round: only on handhelds where
+     * that was guessed (an update on an RG DS, say), never on a Duo, and not while another question is on screen.
+     */
+    private void maybeAskScreens() {
+        if (!screensGuessed || pres == null || shelf == null || guideStep >= 0 || shelfState.menu != null
+                || !prefs.contains("lang") || prefs.getBoolean("screensAsked", false)) return;
+        showScreensQuestion(false);
+    }
+
+    /**
+     * "Are the screens the right way round?" The upper screen says what belongs there; "Swap" swaps them at once and
+     * asks again, so the answer is seen before going on. Settings has the same switch (Look and sound).
+     */
+    private void showScreensQuestion(boolean inGuide) {
+        if (shelf == null) return;
+        if (inGuide) guideStep = G_SCREENS;
+        ShelfView.Menu m = new ShelfView.Menu(t(S.GUIDE_SCREENS), null);
+        top.showMessage(t(S.GUIDE_SCREENS_TEXT));
+        Runnable done = () -> {
+            prefs.edit().putBoolean("screensAsked", true).apply();
+            if (inGuide) showGuide(G_PERMS);
+            else { shelf.closeMenu(); onFocus(shelf.selected()); }
+        };
+        m.add(t(S.SCREENS_RIGHT), false, done);
+        m.add(t(S.SCREENS_SWAP), false, () -> swapAndConfirm(done, () -> showScreensQuestion(inGuide)))
+                .hint(t(S.H_SWAP_SCREENS));
+        if (inGuide) {
+            m.add(t(S.GUIDE_SKIP), false, this::endGuide);
+            m.onBack = () -> showGuide(G_LANG);
+        } else m.onBack = done;
+        m.reopen = () -> showScreensQuestion(inGuide);
+        shelf.showMenu(m);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        // only where there is a second screen, so a one-screen device is not told so again and again
+        if (focus && pres == null && getSystemService(DisplayManager.class).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).length > 0) showShelf();
+    }
+
+    /** Moved to another screen (asked for in showShelf): set the two screens up again there. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        Display d = windowDisplay();
+        int id = d == null ? -1 : d.getDisplayId();
+        if (id != shownOnDisplay && shownOnDisplay != -1 && pres != null) relayoutScreens();
+        else if (pres == null && hasWindowFocus()) showShelf();
+        shownOnDisplay = id;
+    }
+
+    /** Takes both screens down and puts them up again, after a move or when "Swap screens" changes. */
+    private void relayoutScreens() {
+        if (pres != null) { try { pres.dismiss(); } catch (RuntimeException ignored) { } pres = null; }
+        if (swapped && shelf != null) host.removeView(shelf);
+        shelf = null;
+        if (top.getParent() != null && top.getParent() != host) ((android.view.ViewGroup) top.getParent()).removeView(top);
+        if (top.getParent() == null) host.addView(top, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        swapped = false;
+        showShelf();
+        if (shelf != null) { shelf.refresh(); onFocus(shelf.selected()); }
     }
 
     /**
@@ -347,7 +536,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         }
         // not again while the guide or the restore offer is already on screen (a rescan lands here too)
         if (!prefs.contains("lang") && guideStep < 0) showGuide(G_LANG);
-        else if (prefs.contains("lang") && guideStep < 0) maybeReportReady();
+        else if (prefs.contains("lang") && guideStep < 0) { maybeAskScreens(); maybeReportReady(); }
     }
 
     private List<String> folders() {
@@ -441,6 +630,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         look.add(t(S.DISPLAY_MODE) + "  ·  " + t(mode.equals("dark") ? S.MODE_DARK : mode.equals("light") ? S.MODE_LIGHT : S.MODE_SYSTEM),
                 false, () -> showDisplayModeMenu(look));
         look.add(t(S.APPEARANCE), false, () -> showAppearanceMenu(look));
+        boolean swapPref = prefs.getBoolean("swapScreens", false);
+        look.toggle(t(S.SWAP_SCREENS), swapPref, () -> swapAndConfirm(this::onSettings, this::onSettings))
+                .hint(t(S.H_SWAP_SCREENS));
         File pack = Theme.packDir();
         look.add(t(S.THEME) + "  ·  " + (pack == null ? t(S.DEFAULT) : Theme.packName(pack)), false, () -> showThemeMenu(look));
         int fontRow = look.labels.size();
@@ -3382,7 +3574,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     // ---- the welcome guide: language, permissions, what was found, the optional AI, the buttons ----
 
-    private static final int G_LANG = 0, G_PERMS = 1, G_FOUND = 2, G_AI = 3, G_KEYS = 4;
+    private static final int G_LANG = 0, G_SCREENS = 1, G_PERMS = 2, G_FOUND = 3, G_AI = 4, G_KEYS = 5;
     /** The guide page on screen, or -1. */
     private int guideStep = -1;
 
@@ -3399,10 +3591,16 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             showLanguageMenu(null, true);
             return;
         }
+        if (step == G_SCREENS) {
+            // only with two screens; the question is asked once in the guide, on every handheld
+            if (pres == null) { showGuide(G_PERMS); return; }
+            showScreensQuestion(true);
+            return;
+        }
         if (step == G_PERMS) {
             top.showMessage(t(S.WELCOME));
             showPermissionsMenu(null);
-            if (shelfState.menu != null) shelfState.menu.onBack = () -> showGuide(G_LANG);   // B: a page back, as on every page
+            if (shelfState.menu != null) shelfState.menu.onBack = () -> showGuide(pres != null ? G_SCREENS : G_LANG);   // B: a page back, as on every page
             return;
         }
         ShelfView.Menu m;
@@ -3486,7 +3684,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             m.add(I18n.NAMES[i], i == I18n.index(), () -> {
                 I18n.set(code);
                 prefs.edit().putString("lang", code).apply();
-                if (firstRun) showGuide(G_PERMS); else onSettings();
+                if (firstRun) showGuide(G_SCREENS); else onSettings();
                 if (shelfState.menu != null && !firstRun) onFocus(shelf.selected());
             });
         }
@@ -5659,6 +5857,11 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         return handleKey(e) || super.dispatchKeyEvent(e);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (swapped && noteActivity(e)) return true;
+        return super.dispatchTouchEvent(e);
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
