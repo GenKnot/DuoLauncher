@@ -61,8 +61,9 @@ Suggestions et rapports de bugs sont les bienvenus sur le [suivi des tickets](ht
 - **Un compagnon IA** – maintenez R n'importe où et parlez : il vous conseille parmi vos propres jeux, explique comment passer un passage difficile, raconte une histoire ou discute, tout simplement. Les réponses peuvent être lues à voix haute.
 - **Duo Library dans votre navigateur** – toute la bibliothèque sur un ordinateur ou un téléphone, sous trois styles (Duo, boutique, musée), avec noms, genres, statut, notes, mémos et images modifiés sur place et enregistrés sur la console.
 - **Deux écrans, un seul launcher** – on choisit sur l'écran du bas ; on voit logos, jaquettes, aperçus vidéo, temps de jeu et descriptions sur celui du haut.
-- **Tous les émulateurs au même endroit** – 3DS, NDS, GBA, GB/GBC, NES, SNES, N64, GameCube, Wii, Mega Drive, PS1, PS2, PSP, PS Vita et Switch, plus 22 consoles plus anciennes via RetroArch (de la Master System à la Dreamcast, PC Engine, Neo Geo, WonderSwan, Atari, arcade, DOS…), avec un émulateur choisi par console ou par jeu. Les jeux sur plusieurs disques n'apparaissent qu'une fois.
+- **Tous les émulateurs au même endroit** – 3DS, NDS, GBA, GB/GBC, NES, SNES, N64, GameCube, Wii, Mega Drive, PS1, PS2, PSP, PS Vita et Switch, plus de 30 consoles et plateformes plus anciennes (de la Master System à la Dreamcast, PC Engine, Neo Geo, WonderSwan, Atari, DOS, PICO-8, J2ME, EasyRPG, Wii U, Symbian…), avec l'arcade répartie en dossiers pistolet optique, shoot 'em up, Street Fighter, Metal Slug et King of Fighters, et un émulateur choisi par console ou par jeu. Les jeux sur plusieurs disques n'apparaissent qu'une fois.
 - **Rangé pour vous** – chaque jeu est classé dans l'un des 14 genres et dans sa série (Ys, Castlevania, Super Robot Wars …). L'accueil présente votre bibliothèque par console, par genre ou par série, et des dossiers intelligents tiennent à jour « Ajoutés récemment », « En cours », « À faire », « Terminé » et « Les mieux notés ».
+- **Pas seulement la Duo** – il tourne aussi sur d'autres consoles portables Android à deux écrans, comme l'AYN Thor, l'Anbernic RG DS et la RG DDS. L'écran du bas s'adapte à sa largeur, si bien qu'un écran plus carré ou plus étroit garde tout à sa place ; si l'écran du haut est plus haut que du 16:9 (le 4:3 de la RG DS), illustrations et textes s'affichent en plus grand et au centre au lieu de s'entasser en haut.
 - **Complète ce qui manque** – de vraies jaquettes tirées des collections de vignettes libretro, les titres officiels en anglais, et des jaquettes, logos et fonds dessinés par IA dans le style du launcher.
 - **Pensé pour une console portable** – économiseur d'écran sans risque pour l'OLED, transfert Wi-Fi depuis un navigateur, sauvegarde des parties, statistiques de jeu avec bilans mensuels et annuels, progression RetroAchievements, vue d'ensemble du stockage, et un écran d'accueil prêt en une seconde.
 - **À votre goût** – thèmes de couleurs et packs de thèmes, modes clair et sombre, taille du texte, marge des jaquettes, une page de paramètres comme sur une console, et des configurations à exporter et partager. 11 langues d'interface.
@@ -443,8 +444,16 @@ R3, la tuile « Rechercher » ou le bouton de recherche ouvre sur l'écran du ha
   | 3DO | RetroArch · Opera |
   | DOS | RetroArch · DOSBox Pure |
   | Arcade | RetroArch · FinalBurn Neo, MAME 2003-Plus |
+  | Atari 5200 | RetroArch · a5200, Atari800 |
+  | Atari 7800 | RetroArch · ProSystem |
+  | PICO-8 | RetroArch · FAKE-08, Retro8 |
+  | J2ME | RetroArch · FreeJ2ME |
+  | EasyRPG | RetroArch · EasyRPG |
 
   Un fichier Pegasus `metadata.pegasus.txt` fournit en général sa propre ligne de lancement pour chaque console ; c'est elle qui est utilisée en priorité, et les cores ci-dessus sont proposés à côté.
+
+- **Forks et versions renommées reconnus** – un fork comme Azahar RF, ou un DraStic traduit ou modifié, porte un autre nom de paquet, mais garde l'écran de l'original qui lance un jeu. Le launcher le repère, l'affiche dans le menu des émulateurs (« Azahar RF · version de Azahar ») et le lance de la même façon. Quand l'émulateur d'un jeu manque mais qu'un de ses forks est installé, c'est le fork qui ouvre le jeu, au lieu d'un message « installez-le ». Cela marche avec les versions d'Azahar, Citra MMJ, DraStic, Dolphin, Eden / yuzu, PPSSPP, DuckStation et RetroArch.
+- **Tout le reste : « Une autre application… »** – la dernière ligne du menu des émulateurs liste toutes les applications de la console ; choisissez-en une, puis la façon de la lancer : comme Azahar, DraStic, Dolphin, PPSSPP et les autres, ou de façon générique en « lui passant le fichier du jeu ». Vos propres builds, et les plateformes sans émulateur par défaut (Wii U, Symbian, Flash), se règlent ainsi. *Pourquoi :* de nouveaux forks apparaissent sans cesse, et le launcher ne peut pas sortir une mise à jour pour chacun ; le choix vous revient donc.
 
 - **Citra MMJ (mode performance)** – la même version de Citra MMJ, réempaquetée sous le nom de paquet du benchmark AnTuTu, que beaucoup de systèmes Android font tourner à pleine fréquence. Elle n'est proposée que si ce paquet est bien Citra.
 - **Temps de jeu et statistiques** – combien de temps vous avez joué à chaque jeu et quand pour la dernière fois, à la manière de la Switch ; avec l'accès aux données d'utilisation, seul le temps où le jeu était vraiment à l'écran est compté. La tuile « Statistiques » affiche le total, la semaine en cours jour par jour, le temps par console et les jeux les plus joués. Pour un seul jeu, Y → « Infos du jeu » → « Historique de jeu » montre ses 30 derniers jours jour par jour, le nombre de parties, votre plus longue session et la date de la dernière, et permet d'effacer l'historique de ce jeu (« Annuler » vient en premier).
@@ -647,6 +656,18 @@ Les noms de dossiers sont comparés avec souplesse (espaces, tirets et majuscule
 | 3DO | `3do` | – (selon le contenu) |
 | DOS | `dos`, `msdos`, `pc` | `.dosz` |
 | Arcade | `arcade`, `mame`, `fbneo`, `fba`, `neogeo`, `cps1`/`cps2`/`cps3` | – (exige son dossier) |
+| Wii U | `wiiu` | `.wud` `.wux` `.wua` `.rpx` |
+| PICO-8 | `pico8` | `.p8` `.p8.png` |
+| J2ME | `j2me`, `java`, `javame` | – (exige son dossier) |
+| EasyRPG / RPG Maker | `easyrpg`, `rpgmaker` | – (exige son dossier) |
+| Atari 5200 | `atari5200`, `a5200`, `5200` | `.a52` |
+| Atari 7800 | `atari7800`, `a7800`, `7800` | `.a78` |
+| Symbian / N-Gage | `symbian`, `ngage` | – (exige son dossier) |
+| Flash | `flash`, `swf` | – (exige son dossier) |
+| BBK | `bbk`, `bubugao` | – (exige son dossier) |
+| Dingoo | `dingoo`, `a320` | – (exige son dossier) |
+
+Les packs comme Pegasus G nomment souvent leurs collections en chinois : 光枪街机 (arcade au pistolet optique), 竖版飞机 (shoot 'em up verticaux), 街霸 (Street Fighter), 合金弹头 (Metal Slug), 拳皇 (King of Fighters), 塞班 (Symbian), 步步高 (BBK), 原生 (jeux Android natifs). Une collection dont le nom contient l'un de ces mots, ou son équivalent anglais, reçoit l'icône et le fond qui vont avec ; si elle n'apporte pas de ligne de lancement, elle reçoit aussi un émulateur par défaut d'après son nom (FinalBurn Neo pour les différents types d'arcade).
 
 ### Dossiers mélangés, et ce qui exige son propre dossier
 

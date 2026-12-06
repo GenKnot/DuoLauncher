@@ -65,7 +65,9 @@ final class I18n {
         REPORT_LAST_MONTH, REPORT_ALL_PLAYED,
         L_OPEN, L_OPEN_SUB, L_STYLE, L_STYLE_DUO, L_STYLE_STORE, L_STYLE_MUSEUM, L_ALL_PLATFORMS, L_SEARCH_HINT, L_SORT_NAME, L_SORT_PLAYED, L_SORT_RECENT, L_SORT_ADDED, L_SORT_RATING, L_ANY_GENRE, L_ANY_STATUS, L_COUNT, L_HOURS, L_MINUTES, L_ON_RECORD, L_EDIT, L_SAVE, L_CANCEL, L_SAVED, L_FAILED, L_NAME, L_DESC, L_NONE, L_RATING, L_PICTURES, L_COVER, L_BACKDROP, L_LOGO, L_DROP, L_SELECT, L_SELECTED, L_SET_GENRE, L_SET_STATUS, L_DONE, L_CONTINUE, L_HALL, L_MUSEUM_INTRO, L_EXHIBITS, L_FILE, L_SIZE, L_NO_RESULTS, L_BACK, L_DEV, L_SERIES, L_LOADING, L_STAR_PIECE, L_STAR_PIECE_SUB, L_SAVE_ALL, L_UPLOADING,
         NDS_CHEATS_IN_DRASTIC, NDS_USRCHEAT_CUT,
-        AI_PIC_MAKING, AI_PIC_ELAPSED, AI_PIC_BACKGROUND, AI_PIC_CANCEL, AI_PIC_CANCEL_HINT, AI_PIC_CANCELLED, AI_PIC_READY, AI_PIC_USE, AI_PIC_AGAIN, AI_PIC_DISCARD, AI_PIC_READY_LATER, AI_PIC_DRAWING, AI_PIC_WAITING
+        AI_PIC_MAKING, AI_PIC_ELAPSED, AI_PIC_BACKGROUND, AI_PIC_CANCEL, AI_PIC_CANCEL_HINT, AI_PIC_CANCELLED, AI_PIC_READY, AI_PIC_USE, AI_PIC_AGAIN, AI_PIC_DISCARD, AI_PIC_READY_LATER, AI_PIC_DRAWING, AI_PIC_WAITING,
+        EMU_FORK_OF, EMU_OTHER_APP, H_EMU_OTHER_APP, EMU_PICK_APP, EMU_HOW_START, EMU_STYLE, EMU_STYLE_GENERIC, H_EMU_STYLE,
+        T_SYMBIAN, T_BBK,
     }
 
     static final String[] CODES = {"zh-CN", "zh-TW", "en", "ja", "ko", "fr", "es", "de", "it", "pt", "ru"};
@@ -123,7 +125,9 @@ final class I18n {
             "上个月", "玩过的所有游戏",
             "游戏库", "在大屏幕上浏览和整理整个游戏库：名字、类型、状态、备忘录和图片", "风格", "Duo", "商店", "博物馆", "全部主机", "搜索游戏…", "名称", "玩得最多", "最近玩过", "最近新增", "评分", "所有类型", "所有状态", "{n} 款游戏", "{n} 小时", "{n} 分钟", "已记录 {t}", "编辑", "保存", "取消", "已保存到掌机", "没能保存", "名字", "简介", "无", "评分", "图片", "封面", "背景", "标题 Logo", "把图片拖到这里，或点击选择", "多选", "已选 {n} 款", "设定类型", "设定状态", "完成", "继续玩", "{name} 展厅", "你的收藏，正在展出", "{n} 件展品", "文件", "大小", "没有符合的游戏", "Wi-Fi 传输", "开发商", "系列", "正在打开游戏库…", "镇馆之宝", "你玩得最多的几款", "应用到选中的游戏", "正在发送图片…",
             "DraStic 自带库里有 %d 条，点「下载金手指」导入", "DraStic 的金手指库不完整，缺了这个游戏\n换一份完整的 usrcheat.dat；现在下载会用网上的库",
-            "正在画%s…", "已用 %d 秒 · 一般要半分钟到一分钟", "放到后台，画好了告诉我", "取消生成", "请求已经发出，这一张仍可能按次计费", "已取消", "新%s画好了，看看上屏", "换上新的", "再画一张", "不要了，保留原来的", "新%s画好了：%s。在这个游戏的「%s」里确认", "正在画", "新图已画好，点开看看"
+            "正在画%s…", "已用 %d 秒 · 一般要半分钟到一分钟", "放到后台，画好了告诉我", "取消生成", "请求已经发出，这一张仍可能按次计费", "已取消", "新%s画好了，看看上屏", "换上新的", "再画一张", "不要了，保留原来的", "新%s画好了：%s。在这个游戏的「%s」里确认", "正在画", "新图已画好，点开看看",
+            "%s 的分支", "其他应用…", "装的模拟器或分支没出现在上面时，从这里选", "选择模拟器应用", "用哪种方式启动？", "和 %s 一样", "通用：把游戏文件交给它打开", "分支版选它原来的模拟器；拿不准就选最后的通用方式",
+            "塞班", "步步高",
         },
     }; return a[0]; }
     private static String[] l1() { String[][] a = {
@@ -176,7 +180,9 @@ final class I18n {
             "上個月", "玩過的所有遊戲",
             "遊戲庫", "在大螢幕上瀏覽和整理整個遊戲庫：名稱、類型、狀態、備忘錄和圖片", "風格", "Duo", "商店", "博物館", "全部主機", "搜尋遊戲…", "名稱", "玩最多", "最近玩過", "最近新增", "評分", "所有類型", "所有狀態", "{n} 款遊戲", "{n} 小時", "{n} 分鐘", "已記錄 {t}", "編輯", "儲存", "取消", "已儲存到掌機", "無法儲存", "名稱", "簡介", "無", "評分", "圖片", "封面", "背景", "標題 Logo", "把圖片拖到這裡，或點選選擇", "多選", "已選 {n} 款", "設定類型", "設定狀態", "完成", "繼續玩", "{name} 展廳", "你的收藏，正在展出", "{n} 件展品", "檔案", "大小", "沒有符合的遊戲", "Wi-Fi 傳輸", "開發商", "系列", "正在開啟遊戲庫…", "鎮館之寶", "你玩最多的幾款", "套用到選取的遊戲", "正在傳送圖片…",
             "DraStic 內建庫裡有 %d 條，點「下載金手指」匯入", "DraStic 的金手指庫不完整，缺了這個遊戲\n換一份完整的 usrcheat.dat；現在下載會用網路上的庫",
-            "正在畫%s…", "已用 %d 秒 · 一般要半分鐘到一分鐘", "放到背景，畫好了告訴我", "取消生成", "請求已經送出，這一張仍可能按次計費", "已取消", "新%s畫好了，看看上螢幕", "換上新的", "再畫一張", "不要了，保留原來的", "新%s畫好了：%s。在這個遊戲的「%s」裡確認", "正在畫", "新圖已畫好，點開看看"
+            "正在畫%s…", "已用 %d 秒 · 一般要半分鐘到一分鐘", "放到背景，畫好了告訴我", "取消生成", "請求已經送出，這一張仍可能按次計費", "已取消", "新%s畫好了，看看上螢幕", "換上新的", "再畫一張", "不要了，保留原來的", "新%s畫好了：%s。在這個遊戲的「%s」裡確認", "正在畫", "新圖已畫好，點開看看",
+            "%s 的分支", "其他應用程式…", "裝的模擬器或分支沒出現在上面時，從這裡選", "選擇模擬器應用程式", "用哪種方式啟動？", "和 %s 一樣", "通用：把遊戲檔案交給它開啟", "分支版選它原來的模擬器；拿不準就選最後的通用方式",
+            "塞班", "步步高",
         },
     }; return a[0]; }
     private static String[] l2() { String[][] a = {
@@ -229,7 +235,9 @@ final class I18n {
             "Last month", "Every game you played",
             "Game library", "Browse and tidy your whole library on a big screen: names, genres, status, notes and pictures", "Look", "Duo", "Store", "Museum", "All consoles", "Search your games…", "Name", "Most played", "Recently played", "Recently added", "Rating", "Any genre", "Any status", "{n} games", "{n} h", "{n} min", "{t} on record", "Edit", "Save", "Cancel", "Saved on the handheld", "Could not save", "Name", "Description", "None", "Rating", "Pictures", "Cover", "Backdrop", "Title logo", "Drop a picture here, or click to choose one", "Select several", "{n} selected", "Set genre", "Set status", "Done", "Continue playing", "{name} Hall", "Your collection, on display", "{n} exhibits", "File", "Size", "No games match", "Wi-Fi transfer", "Developer", "Series", "Opening the library…", "Highlights", "The games you played most", "Apply to the selected games", "Sending the picture…",
             "DraStic's own list has %d cheats – download to bring them here", "DraStic's cheat database is cut off before this game\nPut a complete usrcheat.dat in the DraStic folder; until then, downloading uses the online database",
-            "Drawing the %s…", "%d s so far · usually half a minute to a minute", "Keep drawing in the background, tell me when done", "Cancel", "The request is already sent, so this one may still be charged", "Cancelled", "The new %s is ready – see the top screen", "Use it", "Draw another", "Throw it away, keep the old one", "New %s ready: %s. Confirm it in the game's \"%s\"", "drawing", "new one ready – open to see"
+            "Drawing the %s…", "%d s so far · usually half a minute to a minute", "Keep drawing in the background, tell me when done", "Cancel", "The request is already sent, so this one may still be charged", "Cancelled", "The new %s is ready – see the top screen", "Use it", "Draw another", "Throw it away, keep the old one", "New %s ready: %s. Confirm it in the game's \"%s\"", "drawing", "new one ready – open to see",
+            "build of %s", "Another app…", "When an emulator or a build of one is not listed above, pick it here", "Choose the emulator app", "How should it be started?", "Like %s", "Any app: hand it the game file", "For a build of a known emulator pick that emulator; if unsure, the last one",
+            "Symbian", "BBK",
         },
     }; return a[0]; }
     private static String[] l3() { String[][] a = {
@@ -282,7 +290,9 @@ final class I18n {
             "先月", "遊んだすべてのゲーム",
             "ゲームライブラリ", "大きな画面でライブラリ全体を見て整理：名前、ジャンル、状態、メモ、画像", "スタイル", "Duo", "ストア", "ミュージアム", "すべての機種", "ゲームを検索…", "名前", "よく遊んだ順", "最近遊んだ", "最近追加", "評価", "すべてのジャンル", "すべての状態", "{n} 本", "{n} 時間", "{n} 分", "記録：{t}", "編集", "保存", "キャンセル", "携帯機に保存しました", "保存できませんでした", "名前", "説明", "なし", "評価", "画像", "カバー", "背景", "タイトルロゴ", "画像をここにドロップするか、クリックして選択", "複数選択", "{n} 本選択中", "ジャンルを設定", "状態を設定", "完了", "続きから遊ぶ", "{name} 展示室", "あなたのコレクション、展示中", "展示品 {n} 点", "ファイル", "サイズ", "該当するゲームはありません", "Wi-Fi転送", "開発元", "シリーズ", "ライブラリを開いています…", "珠玉の逸品", "いちばん遊んだゲーム", "選択したゲームに適用", "画像を送信中…",
             "DraStic 内蔵リストに %d 件。ダウンロードで取り込めます", "DraStic のチートデータベースが途中で切れていて、このゲームがありません\n完全な usrcheat.dat を DraStic フォルダへ。それまではダウンロードでオンラインのデータベースを使います",
-            "%sを描いています…", "%d 秒経過 · 通常 30 秒〜1 分", "バックグラウンドで続け、できたら知らせる", "生成をやめる", "リクエストは送信済みのため、この 1 枚は課金される場合があります", "キャンセルしました", "新しい%sができました。上画面をご覧ください", "これに替える", "もう一度描く", "破棄して元のままにする", "新しい%sができました：%s。ゲームの「%s」で確認できます", "描画中", "新しい絵ができました"
+            "%sを描いています…", "%d 秒経過 · 通常 30 秒〜1 分", "バックグラウンドで続け、できたら知らせる", "生成をやめる", "リクエストは送信済みのため、この 1 枚は課金される場合があります", "キャンセルしました", "新しい%sができました。上画面をご覧ください", "これに替える", "もう一度描く", "破棄して元のままにする", "新しい%sができました：%s。ゲームの「%s」で確認できます", "描画中", "新しい絵ができました",
+            "%s の派生版", "ほかのアプリ…", "入れたエミュレーターや派生版が上にないときは、ここから選びます", "エミュレーターのアプリを選ぶ", "どの方法で起動しますか？", "%s と同じ", "汎用：ゲームファイルを渡して開く", "派生版は元のエミュレーターを選択。わからなければ最後の汎用を",
+            "Symbian", "BBK",
         },
     }; return a[0]; }
     private static String[] l4() { String[][] a = {
@@ -335,7 +345,9 @@ final class I18n {
             "지난달", "해 본 모든 게임",
             "게임 라이브러리", "큰 화면에서 라이브러리 전체를 보고 정리해요: 이름, 장르, 상태, 메모, 이미지", "스타일", "Duo", "스토어", "박물관", "모든 콘솔", "게임 검색…", "이름", "가장 많이 플레이", "최근 플레이", "최근 추가", "평점", "모든 장르", "모든 상태", "게임 {n}개", "{n}시간", "{n}분", "기록 {t}", "편집", "저장", "취소", "휴대용 기기에 저장됨", "저장하지 못했어요", "이름", "설명", "없음", "평점", "이미지", "커버", "배경", "타이틀 로고", "이미지를 여기로 끌어다 놓거나 클릭해서 고르세요", "여러 개 선택", "{n}개 선택됨", "장르 설정", "상태 설정", "완료", "이어서 플레이", "{name} 전시관", "내 컬렉션, 전시 중", "전시품 {n}점", "파일", "크기", "일치하는 게임이 없어요", "Wi-Fi 전송", "개발사", "시리즈", "라이브러리를 여는 중…", "대표 소장품", "가장 많이 플레이한 게임", "선택한 게임에 적용", "이미지 보내는 중…",
             "DraStic 기본 목록에 %d개 – 다운로드로 가져오기", "DraStic 치트 데이터베이스가 잘려 이 게임이 없습니다\n완전한 usrcheat.dat를 DraStic 폴더에 넣어 주세요. 그 전까지는 다운로드 시 온라인 데이터베이스를 씁니다",
-            "%s 그리는 중…", "%d초 지남 · 보통 30초~1분", "백그라운드에서 계속, 끝나면 알려 주기", "생성 취소", "요청이 이미 보내져서 이번 한 장은 비용이 나갈 수 있습니다", "취소했습니다", "새 %s 완성 – 위 화면을 보세요", "이걸로 바꾸기", "다시 그리기", "버리고 원래 것 유지", "새 %s 완성: %s. 게임의 \"%s\"에서 확인하세요", "그리는 중", "새 그림 완성 – 열어 보기"
+            "%s 그리는 중…", "%d초 지남 · 보통 30초~1분", "백그라운드에서 계속, 끝나면 알려 주기", "생성 취소", "요청이 이미 보내져서 이번 한 장은 비용이 나갈 수 있습니다", "취소했습니다", "새 %s 완성 – 위 화면을 보세요", "이걸로 바꾸기", "다시 그리기", "버리고 원래 것 유지", "새 %s 완성: %s. 게임의 \"%s\"에서 확인하세요", "그리는 중", "새 그림 완성 – 열어 보기",
+            "%s 파생판", "다른 앱…", "설치한 에뮬레이터나 파생판이 위에 없으면 여기서 고르세요", "에뮬레이터 앱 선택", "어떤 방식으로 실행할까요?", "%s와 같이", "범용: 게임 파일을 넘겨서 열기", "파생판은 원래 에뮬레이터를, 모르겠으면 마지막 범용을 고르세요",
+            "심비안", "BBK",
         },
     }; return a[0]; }
     private static String[] l5() { String[][] a = {
@@ -388,7 +400,9 @@ final class I18n {
             "Le mois dernier", "Tous les jeux joués",
             "Bibliothèque de jeux", "Parcourez et rangez toute votre bibliothèque sur grand écran : noms, genres, statut, notes et images", "Style", "Duo", "Boutique", "Musée", "Toutes les consoles", "Rechercher un jeu…", "Nom", "Les plus joués", "Joués récemment", "Ajoutés récemment", "Note", "Tous les genres", "Tous les statuts", "{n} jeux", "{n} h", "{n} min", "{t} au compteur", "Modifier", "Enregistrer", "Annuler", "Enregistré sur la console", "Impossible d’enregistrer", "Nom", "Description", "Aucun", "Note", "Images", "Jaquette", "Arrière-plan", "Logo du titre", "Déposez une image ici ou cliquez pour en choisir une", "Sélection multiple", "{n} sélectionnés", "Définir le genre", "Définir le statut", "Terminé", "Continuer à jouer", "Salle {name}", "Votre collection, exposée", "{n} pièces exposées", "Fichier", "Taille", "Aucun jeu ne correspond", "Transfert Wi-Fi", "Développeur", "Série", "Ouverture de la bibliothèque…", "Joyaux de la collection", "Les jeux auxquels vous avez le plus joué", "Appliquer aux jeux sélectionnés", "Envoi de l’image…",
             "La liste de DraStic a %d codes – téléchargez-les", "La base de codes de DraStic est tronquée avant ce jeu\nPlacez un usrcheat.dat complet dans le dossier DraStic ; d'ici là, le téléchargement utilise la base en ligne",
-            "Création : %s…", "%d s écoulées · en général 30 s à 1 min", "Continuer en arrière-plan, me prévenir à la fin", "Annuler", "La demande est déjà partie : celle-ci peut quand même être facturée", "Annulé", "Nouveau %s prêt – voir l'écran du haut", "L'utiliser", "En dessiner une autre", "La jeter, garder l'ancienne", "Nouveau %s prêt : %s. À confirmer dans « %s » du jeu", "en cours", "nouvelle image prête"
+            "Création : %s…", "%d s écoulées · en général 30 s à 1 min", "Continuer en arrière-plan, me prévenir à la fin", "Annuler", "La demande est déjà partie : celle-ci peut quand même être facturée", "Annulé", "Nouveau %s prêt – voir l'écran du haut", "L'utiliser", "En dessiner une autre", "La jeter, garder l'ancienne", "Nouveau %s prêt : %s. À confirmer dans « %s » du jeu", "en cours", "nouvelle image prête",
+            "version de %s", "Une autre application…", "Si un émulateur ou une de ses versions n'apparaît pas plus haut, choisissez-le ici", "Choisir l'application d'émulation", "Comment le lancer ?", "Comme %s", "Générique : lui confier le fichier du jeu", "Pour une version d'un émulateur connu, choisissez-le ; sinon le dernier",
+            "Symbian", "BBK",
         },
     }; return a[0]; }
     private static String[] l6() { String[][] a = {
@@ -441,7 +455,9 @@ final class I18n {
             "El mes pasado", "Todos los juegos que jugaste",
             "Biblioteca de juegos", "Explora y ordena toda tu biblioteca en pantalla grande: nombres, géneros, estado, notas e imágenes", "Estilo", "Duo", "Tienda", "Museo", "Todas las consolas", "Busca tus juegos…", "Nombre", "Más jugados", "Jugados recientemente", "Añadidos recientemente", "Valoración", "Todos los géneros", "Todos los estados", "{n} juegos", "{n} h", "{n} min", "Registrado: {t}", "Editar", "Guardar", "Cancelar", "Guardado en la consola", "No se pudo guardar", "Nombre", "Descripción", "Ninguno", "Valoración", "Imágenes", "Portada", "Fondo", "Logo del título", "Suelta una imagen aquí o haz clic para elegirla", "Seleccionar varios", "{n} seleccionados", "Elegir género", "Elegir estado", "Listo", "Seguir jugando", "Sala {name}", "Tu colección, en exposición", "{n} piezas expuestas", "Archivo", "Tamaño", "Ningún juego coincide", "Transferencia Wi-Fi", "Desarrollador", "Serie", "Abriendo la biblioteca…", "Joyas de la colección", "Los juegos que más has jugado", "Aplicar a los juegos seleccionados", "Enviando la imagen…",
             "La lista de DraStic tiene %d trucos: descárgalos", "La base de trucos de DraStic está cortada antes de este juego\nPon un usrcheat.dat completo en la carpeta DraStic; mientras tanto, la descarga usa la base en línea",
-            "Dibujando: %s…", "%d s transcurridos · suele tardar de 30 s a 1 min", "Seguir en segundo plano y avisarme al terminar", "Cancelar", "La petición ya se envió, así que esta puede cobrarse igualmente", "Cancelado", "Nuevo %s listo: mira la pantalla de arriba", "Usarla", "Dibujar otra", "Descartarla y quedarme con la anterior", "Nuevo %s listo: %s. Confírmalo en «%s» del juego", "dibujando", "nueva lista: ábrela"
+            "Dibujando: %s…", "%d s transcurridos · suele tardar de 30 s a 1 min", "Seguir en segundo plano y avisarme al terminar", "Cancelar", "La petición ya se envió, así que esta puede cobrarse igualmente", "Cancelado", "Nuevo %s listo: mira la pantalla de arriba", "Usarla", "Dibujar otra", "Descartarla y quedarme con la anterior", "Nuevo %s listo: %s. Confírmalo en «%s» del juego", "dibujando", "nueva lista: ábrela",
+            "versión de %s", "Otra aplicación…", "Si un emulador o una versión suya no aparece arriba, elígelo aquí", "Elegir la aplicación del emulador", "¿Cómo se inicia?", "Como %s", "Genérico: pasarle el archivo del juego", "Para una versión de un emulador conocido, elige ese; si dudas, el último",
+            "Symbian", "BBK",
         },
     }; return a[0]; }
     private static String[] l7() { String[][] a = {
@@ -494,7 +510,9 @@ final class I18n {
             "Letzter Monat", "Alle gespielten Spiele",
             "Spielebibliothek", "Durchsuche und ordne deine ganze Bibliothek auf dem großen Bildschirm: Namen, Genres, Status, Notizen und Bilder", "Stil", "Duo", "Shop", "Museum", "Alle Konsolen", "Spiele durchsuchen…", "Name", "Meistgespielt", "Zuletzt gespielt", "Zuletzt hinzugefügt", "Bewertung", "Alle Genres", "Alle Status", "{n} Spiele", "{n} Std.", "{n} Min.", "{t} erfasst", "Bearbeiten", "Speichern", "Abbrechen", "Auf dem Handheld gespeichert", "Speichern fehlgeschlagen", "Name", "Beschreibung", "Keine", "Bewertung", "Bilder", "Cover", "Hintergrund", "Titel-Logo", "Zieh ein Bild hierher oder klick, um eins auszuwählen", "Mehrere auswählen", "{n} ausgewählt", "Genre festlegen", "Status festlegen", "Fertig", "Weiterspielen", "{name}-Saal", "Deine Sammlung, ausgestellt", "{n} Exponate", "Datei", "Größe", "Keine passenden Spiele", "WLAN-Übertragung", "Entwickler", "Reihe", "Bibliothek wird geöffnet…", "Prunkstücke der Sammlung", "Die Spiele, die du am meisten gespielt hast", "Auf die ausgewählten Spiele anwenden", "Bild wird gesendet…",
             "DraStics eigene Liste hat %d Cheats – herunterladen", "DraStics Cheat-Datenbank ist vor diesem Spiel abgeschnitten\nLege eine vollständige usrcheat.dat in den DraStic-Ordner; bis dahin lädt der Download aus der Online-Datenbank",
-            "Wird gezeichnet: %s…", "%d s bisher · meist eine halbe bis eine Minute", "Im Hintergrund weiterzeichnen, Bescheid geben, wenn fertig", "Abbrechen", "Die Anfrage ist schon gesendet, dieses Bild kann trotzdem berechnet werden", "Abgebrochen", "Neu fertig: %s – siehe oberer Bildschirm", "Übernehmen", "Noch eins zeichnen", "Verwerfen, das alte behalten", "Neu fertig (%s): %s. Im Spiel unter „%s“ bestätigen", "wird gezeichnet", "neues Bild fertig"
+            "Wird gezeichnet: %s…", "%d s bisher · meist eine halbe bis eine Minute", "Im Hintergrund weiterzeichnen, Bescheid geben, wenn fertig", "Abbrechen", "Die Anfrage ist schon gesendet, dieses Bild kann trotzdem berechnet werden", "Abgebrochen", "Neu fertig: %s – siehe oberer Bildschirm", "Übernehmen", "Noch eins zeichnen", "Verwerfen, das alte behalten", "Neu fertig (%s): %s. Im Spiel unter „%s“ bestätigen", "wird gezeichnet", "neues Bild fertig",
+            "Variante von %s", "Andere App…", "Fehlt ein Emulator oder eine Variante oben, hier auswählen", "Emulator-App wählen", "Wie soll es gestartet werden?", "Wie %s", "Allgemein: die Spieldatei übergeben", "Bei einer Variante den Original-Emulator wählen, sonst den letzten Eintrag",
+            "Symbian", "BBK",
         },
     }; return a[0]; }
     private static String[] l8() { String[][] a = {
@@ -547,7 +565,9 @@ final class I18n {
             "Il mese scorso", "Tutti i giochi giocati",
             "Libreria giochi", "Sfoglia e riordina tutta la tua libreria su grande schermo: nomi, generi, stato, note e immagini", "Stile", "Duo", "Negozio", "Museo", "Tutte le console", "Cerca i tuoi giochi…", "Nome", "Più giocati", "Giocati di recente", "Aggiunti di recente", "Voto", "Tutti i generi", "Tutti gli stati", "{n} giochi", "{n} h", "{n} min", "Registrato: {t}", "Modifica", "Salva", "Annulla", "Salvato sulla console", "Impossibile salvare", "Nome", "Descrizione", "Nessuno", "Voto", "Immagini", "Copertina", "Sfondo", "Logo del titolo", "Trascina qui un’immagine o fai clic per sceglierla", "Selezione multipla", "{n} selezionati", "Imposta genere", "Imposta stato", "Fatto", "Continua a giocare", "Sala {name}", "La tua collezione, in mostra", "{n} pezzi esposti", "File", "Dimensione", "Nessun gioco corrisponde", "Trasferimento Wi-Fi", "Sviluppatore", "Serie", "Apertura della libreria…", "I gioielli della collezione", "I giochi a cui hai giocato di più", "Applica ai giochi selezionati", "Invio dell’immagine…",
             "L'elenco di DraStic ha %d trucchi: scaricali", "Il database dei trucchi di DraStic è troncato prima di questo gioco\nMetti un usrcheat.dat completo nella cartella DraStic; fino ad allora il download usa il database online",
-            "Disegno in corso: %s…", "%d s finora · di solito da 30 s a 1 min", "Continua in background, avvisami alla fine", "Annulla", "La richiesta è già partita: questa potrebbe comunque essere addebitata", "Annullato", "Nuovo %s pronto: guarda lo schermo in alto", "Usala", "Disegnane un'altra", "Scartala, tieni la vecchia", "Nuovo %s pronto: %s. Confermalo in «%s» del gioco", "in corso", "nuova pronta: aprila"
+            "Disegno in corso: %s…", "%d s finora · di solito da 30 s a 1 min", "Continua in background, avvisami alla fine", "Annulla", "La richiesta è già partita: questa potrebbe comunque essere addebitata", "Annullato", "Nuovo %s pronto: guarda lo schermo in alto", "Usala", "Disegnane un'altra", "Scartala, tieni la vecchia", "Nuovo %s pronto: %s. Confermalo in «%s» del gioco", "in corso", "nuova pronta: aprila",
+            "versione di %s", "Un'altra app…", "Se un emulatore o una sua versione non è nell'elenco sopra, sceglilo qui", "Scegli l'app dell'emulatore", "Come avviarlo?", "Come %s", "Generico: passargli il file del gioco", "Per una versione di un emulatore noto scegli quello; nel dubbio l'ultimo",
+            "Symbian", "BBK",
         },
     }; return a[0]; }
     private static String[] l9() { String[][] a = {
@@ -600,7 +620,9 @@ final class I18n {
             "Mês passado", "Todos os jogos que você jogou",
             "Biblioteca de jogos", "Navegue e organize toda a sua biblioteca na tela grande: nomes, gêneros, status, notas e imagens", "Estilo", "Duo", "Loja", "Museu", "Todos os consoles", "Busque seus jogos…", "Nome", "Mais jogados", "Jogados recentemente", "Adicionados recentemente", "Nota", "Todos os gêneros", "Todos os status", "{n} jogos", "{n} h", "{n} min", "Registrado: {t}", "Editar", "Salvar", "Cancelar", "Salvo no portátil", "Não foi possível salvar", "Nome", "Descrição", "Nenhum", "Nota", "Imagens", "Capa", "Fundo", "Logo do título", "Solte uma imagem aqui ou clique para escolher", "Selecionar vários", "{n} selecionados", "Definir gênero", "Definir status", "Concluído", "Continuar jogando", "Sala {name}", "Sua coleção em exposição", "{n} peças em exposição", "Arquivo", "Tamanho", "Nenhum jogo encontrado", "Transferência Wi-Fi", "Desenvolvedora", "Série", "Abrindo a biblioteca…", "Joias da coleção", "Os jogos que você mais jogou", "Aplicar aos jogos selecionados", "Enviando a imagem…",
             "A lista do DraStic tem %d cheats – baixe-os", "O banco de cheats do DraStic está cortado antes deste jogo\nColoque um usrcheat.dat completo na pasta DraStic; até lá, o download usa o banco online",
-            "Desenhando: %s…", "%d s até agora · costuma levar de 30 s a 1 min", "Continuar em segundo plano e avisar quando terminar", "Cancelar", "O pedido já foi enviado, então esta ainda pode ser cobrada", "Cancelado", "Novo %s pronto – veja a tela de cima", "Usar", "Desenhar outra", "Descartar e manter a antiga", "Novo %s pronto: %s. Confirme em \"%s\" do jogo", "desenhando", "nova pronta – abra para ver"
+            "Desenhando: %s…", "%d s até agora · costuma levar de 30 s a 1 min", "Continuar em segundo plano e avisar quando terminar", "Cancelar", "O pedido já foi enviado, então esta ainda pode ser cobrada", "Cancelado", "Novo %s pronto – veja a tela de cima", "Usar", "Desenhar outra", "Descartar e manter a antiga", "Novo %s pronto: %s. Confirme em \"%s\" do jogo", "desenhando", "nova pronta – abra para ver",
+            "versão de %s", "Outro app…", "Se um emulador ou uma versão dele não aparece acima, escolha aqui", "Escolher o app do emulador", "Como iniciar?", "Como %s", "Genérico: entregar o arquivo do jogo", "Para uma versão de um emulador conhecido, escolha-o; na dúvida, o último",
+            "Symbian", "BBK",
         },
     }; return a[0]; }
     private static String[] l10() { String[][] a = {
@@ -653,7 +675,9 @@ final class I18n {
             "Прошлый месяц", "Все сыгранные игры",
             "Библиотека игр", "Просматривай и упорядочивай всю библиотеку на большом экране: названия, жанры, статус, заметки и картинки", "Стиль", "Duo", "Магазин", "Музей", "Все консоли", "Поиск игр…", "Название", "Чаще всего", "Недавно сыгранные", "Недавно добавленные", "Оценка", "Любой жанр", "Любой статус", "Игр: {n}", "{n} ч", "{n} мин", "Записано: {t}", "Изменить", "Сохранить", "Отмена", "Сохранено на консоли", "Не удалось сохранить", "Название", "Описание", "Нет", "Оценка", "Картинки", "Обложка", "Фон", "Логотип", "Перетащи картинку сюда или нажми, чтобы выбрать", "Выбрать несколько", "Выбрано: {n}", "Задать жанр", "Задать статус", "Готово", "Продолжить игру", "Зал {name}", "Твоя коллекция в экспозиции", "Экспонатов: {n}", "Файл", "Размер", "Ничего не найдено", "Передача по Wi-Fi", "Разработчик", "Серия", "Открываю библиотеку…", "Жемчужины коллекции", "Игры, в которые ты играл больше всего", "Применить к выбранным играм", "Отправляю картинку…",
             "В списке DraStic %d читов – скачайте их сюда", "База читов DraStic обрезана до этой игры\nПоложите полный usrcheat.dat в папку DraStic; до тех пор загрузка берёт читы из онлайн-базы",
-            "Рисуется: %s…", "Прошло %d с · обычно от полуминуты до минуты", "Продолжить в фоне и сообщить, когда будет готово", "Отменить", "Запрос уже отправлен, поэтому эта картинка всё равно может быть оплачена", "Отменено", "Готово: %s – смотрите на верхний экран", "Поставить", "Нарисовать ещё", "Выбросить, оставить прежнюю", "Готово (%s): %s. Подтвердите в «%s» у этой игры", "рисуется", "новая готова – откройте"
+            "Рисуется: %s…", "Прошло %d с · обычно от полуминуты до минуты", "Продолжить в фоне и сообщить, когда будет готово", "Отменить", "Запрос уже отправлен, поэтому эта картинка всё равно может быть оплачена", "Отменено", "Готово: %s – смотрите на верхний экран", "Поставить", "Нарисовать ещё", "Выбросить, оставить прежнюю", "Готово (%s): %s. Подтвердите в «%s» у этой игры", "рисуется", "новая готова – откройте",
+            "сборка %s", "Другое приложение…", "Если эмулятора или его сборки нет в списке выше, выберите здесь", "Выберите приложение-эмулятор", "Как запускать?", "Как %s", "Общий способ: передать файл игры", "Для сборки известного эмулятора выберите его; если не уверены — последний пункт",
+            "Symbian", "BBK",
         },
     }; return a[0]; }
 

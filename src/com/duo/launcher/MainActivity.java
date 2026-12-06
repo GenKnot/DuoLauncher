@@ -73,6 +73,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         // emulators such as DraStic take plain file paths in extras; allow file:// data too
         StrictMode.setVmPolicy(new StrictMode.VmPolicy.Builder().build());
         prefs = getSharedPreferences("duo", MODE_PRIVATE);
+        // names of apps chosen by hand as emulators, for the menus
+        for (java.util.Map.Entry<String, ?> e : prefs.getAll().entrySet())
+            if (e.getKey().startsWith("appname:") && e.getValue() instanceof String) Library.nameApp(e.getKey().substring(8), (String) e.getValue());
         Usage.init(this);
         I18n.set(prefs.getString("lang", I18n.systemDefault()));
         applyDisplayMode();
@@ -109,6 +112,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         super.onResume();
         Library.paused = false;
         Storage.init(this);   // a card may have been put in or taken out
+        // emulators installed under other package names, looked for now so the emulator menu opens at once
+        new Thread(() -> { try { Library.scanForks(getPackageManager()); } catch (RuntimeException ignored) { } }, "forks").start();
         main.removeCallbacks(copyTick);
         main.postDelayed(copyTick, 30_000);
         if (top != null) top.resumeTick();
@@ -2928,7 +2933,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             if (unsorted || p.games.isEmpty() || p.games.get(0).pkg != null) continue;
             // the console's emulator: the one chosen, else Pegasus' or the built-in default
             String cmd = platformCmd(p), pkg = Library.packageOf(cmd);
-            boolean works = pkg != null ? Library.installed(pm, pkg) : cmd != null && !cmd.isEmpty();
+            boolean works = pkg != null ? Library.installed(pm, pkg) || Library.installedFork(cmd, pm) != null : cmd != null && !cmd.isEmpty();
             if (!works) pr.noEmu.add(p);
         }
         for (Library.Game g : Covers.missing(l)) if (!Library.UNSORTED.equals(g.platform.system)) pr.covers.add(g);
@@ -3032,6 +3037,51 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 load();
             });
         }, "covers").start();
+    }
+
+    /**
+     * Any app as the emulator: the installed apps by name, then how to start it – the way of the emulator it is a build
+     * of, or by handing it the game file. Its name is kept so menus show it after a restart too.
+     */
+    @Override public void onPickEmulatorApp(Object item, ShelfView.Menu parent) {
+        runInBackground(() -> {
+            android.content.pm.PackageManager pm = getPackageManager();
+            Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            List<String[]> apps = new ArrayList<>();
+            java.util.Set<String> seen = new HashSet<>();
+            for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
+                String pkg = ri.activityInfo.packageName;
+                if (pkg.equals(getPackageName()) || !seen.add(pkg)) continue;
+                apps.add(new String[]{String.valueOf(ri.loadLabel(pm)), pkg, ri.activityInfo.name});
+            }
+            java.text.Collator co = java.text.Collator.getInstance(Locale.forLanguageTag(I18n.code()));
+            apps.sort((a, b) -> co.compare(a[0], b[0]));
+            return () -> {
+                ShelfView.Menu m = new ShelfView.Menu(t(S.EMU_PICK_APP), null);
+                m.parent = parent;
+                for (String[] a : apps) m.add(a[0], false, () -> pickStartStyle(item, a, m)).hint(a[1]);
+                shelf.showMenu(m);
+            };
+        });
+    }
+
+    private void pickStartStyle(Object item, String[] app, ShelfView.Menu parent) {
+        ShelfView.Menu m = new ShelfView.Menu(t(S.EMU_HOW_START), app[0]);
+        m.parent = parent;
+        for (String[] st : Library.startStyles()) {
+            String label = st[0].isEmpty() ? t(S.EMU_STYLE_GENERIC) : I18n.f(S.EMU_STYLE, st[0]);
+            m.add(label, false, () -> {
+                String cmd = st[1].replace("PKG", app[1]).replace("ACTIVITY", app[2]);
+                if (!Library.knownPackage(app[1])) {
+                    Library.nameApp(app[1], app[0]);
+                    prefs.edit().putString("appname:" + app[1], app[0]).apply();
+                }
+                onChoose(item, cmd);
+                Toast.makeText(this, app[0] + "  ·  " + label, Toast.LENGTH_SHORT).show();
+                shelf.closeMenu();
+            }).hint(t(S.H_EMU_STYLE));
+        }
+        shelf.showMenu(m);
     }
 
     /** A console whose emulator is not installed: the installed ones to switch to, and the ones that would work. */
@@ -4500,8 +4550,14 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                     try {
                         getPackageManager().getPackageInfo(pkg, 0);
                     } catch (android.content.pm.PackageManager.NameNotFoundException nf) {
-                        Toast.makeText(this, I18n.f(S.EMULATOR_MISSING, Library.emulatorLabel(cmd), pkg), Toast.LENGTH_LONG).show();
-                        return;
+                        // the emulator under another package name (a fork, a translated build) starts the same way
+                        String fork = Library.installedFork(cmd, getPackageManager());
+                        if (fork == null) {
+                            Toast.makeText(this, I18n.f(S.EMULATOR_MISSING, Library.emulatorLabel(cmd), pkg), Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        it = Launch.build(fork, g);
+                        pkg = Library.packageOf(fork);
                     }
                 }
             }

@@ -62,8 +62,9 @@ Duo Launcher 一開始只是一個玩家幫自己的掌機做的啟動器，到�
 - **AI 夥伴**：在任何地方按住 R 說話就行：它會從你自己的遊戲庫推薦遊戲、告訴你某一段怎麼過、聊聊劇情，或者單純陪你聊天。回答還可以唸出來。
 - **在瀏覽器裡打開 Duo Library**：用電腦或手機瀏覽整個遊戲庫，有三種風格（Duo、商店、博物館）；名稱、類型、狀態、評分、備忘錄和圖片都能直接在網頁上修改，儲存在掌機上。
 - **兩個螢幕，一個啟動器**：在下螢幕挑遊戲；上螢幕看 Logo、封面、影片預覽、遊玩時間和簡介。
-- **所有模擬器集中一處**：3DS、NDS、GBA、GB/GBC、NES、SNES、N64、GameCube、Wii、Mega Drive、PS1、PS2、PSP、PS Vita 和 Switch，另外還有 22 台老主機透過 RetroArch 執行（從 Master System 到 Dreamcast，還有 PC Engine、Neo Geo、WonderSwan、Atari、街機、DOS ……），模擬器可以依主機設定，也可以每款遊戲個別指定。多光碟的遊戲只會顯示成一款。
+- **所有模擬器集中一處**：3DS、NDS、GBA、GB/GBC、NES、SNES、N64、GameCube、Wii、Mega Drive、PS1、PS2、PSP、PS Vita 和 Switch，另外還有 30 多台老主機和平台（從 Master System 到 Dreamcast，還有 PC Engine、Neo Geo、WonderSwan、Atari、DOS、PICO-8、J2ME、EasyRPG、Wii U、Symbian ……），街機還能再細分成光槍、射擊、快打旋風、越南大戰和格鬥天王，模擬器可以依主機設定，也可以每款遊戲個別指定。多光碟的遊戲只會顯示成一款。
 - **自動分好類**：每款遊戲都會歸到 14 種類型之一，也會歸進它所屬的系列（伊蘇、惡魔城、超級機器人大戰……）。主頁可以依主機、類型或系列排列；智慧資料夾會自動更新「最近新增」「在玩」「想玩」「通關了」和「評分最高」。
+- **不只是 Duo**：AYN Thor、Anbernic RG DS、RG DDS 這些 Android 雙螢幕掌機也能用。下螢幕會依寬度等比縮放，螢幕比較方或比較窄都放得下；上螢幕比 16:9 更高時（例如 RG DS 的 4:3），圖片和文字會放大並置中，不會全擠在上半部。
 - **缺什麼補什麼**：從 libretro 封面庫下載真正的遊戲封面、補上官方英文名稱，還能用 AI 依啟動器本身的風格畫封面、Logo 和背景。
 - **為掌機而做**：防止 OLED 烙印的螢幕保護、用瀏覽器透過 Wi-Fi 傳檔、存檔備份、附月度和年度報告的遊玩統計、RetroAchievements 成就進度、儲存空間總覽，主頁一秒就能開好。
 - **隨你調整**：顏色主題和主題包、淺色與深色模式、字體大小、封面邊距、像遊戲主機一樣的設定頁，設定還能匯出分享。介面支援 11 種語言。
@@ -444,8 +445,16 @@ Duo Launcher 一開始只是一個玩家幫自己的掌機做的啟動器，到�
   | 3DO | RetroArch · Opera |
   | DOS | RetroArch · DOSBox Pure |
   | 街機 | RetroArch · FinalBurn Neo、MAME 2003-Plus |
+  | Atari 5200 | RetroArch · a5200、Atari800 |
+  | Atari 7800 | RetroArch · ProSystem |
+  | PICO-8 | RetroArch · FAKE-08、Retro8 |
+  | J2ME | RetroArch · FreeJ2ME |
+  | EasyRPG | RetroArch · EasyRPG |
 
   Pegasus 的 `metadata.pegasus.txt` 通常會替每個主機寫好自己的啟動指令；有的話優先使用，上面這些核心則列在旁邊當作其他選擇。
+
+- **分支版和改過套件名稱的模擬器也認得出來**：像 Azahar RF 這樣的分支，或是中文化、修改過的 DraStic，套件名稱雖然和原版不同，但啟動遊戲的那個畫面還是原版的。啟動器會認出這一點，把它們列進模擬器選單，例如「Azahar RF · Azahar 的分支」，並用和原版一樣的方式啟動。遊戲指定的模擬器沒有安裝、但裝了它的分支時，會直接用分支開啟，不會再跳出「請安裝」的提示。認得出來的有 Azahar、Citra MMJ、DraStic、Dolphin、Eden / yuzu、PPSSPP、DuckStation 和 RetroArch 的各種版本。
+- **清單裡沒有的，就用「其他應用程式…」**：模擬器選單的最後一行會列出掌機上安裝的所有應用程式；先選一個，再選啟動方式：跟 Azahar、DraStic、Dolphin、PPSSPP 等其中一個一樣，或是通用的「把遊戲檔案交給它開啟」。自己編譯的版本，以及沒有預設模擬器的平台（像是 Wii U、Symbian、Flash），都可以這樣設定。為什麼這樣設計：模擬器的分支越來越多，啟動器不可能每出一個就更新一次，所以交給你自己選。
 
 - **Citra MMJ（效能模式）**：就是同一個 Citra MMJ，只是重新封裝成安兔兔跑分軟體的套件名稱，很多 Android 系統會讓這個套件名稱以全速執行。只有當這個套件裡裝的確實是 Citra 時，才會出現這個選項。
 - **遊玩時間與統計**：像 Switch 一樣記錄每款遊戲玩了多久、上次什麼時候玩；給了使用情況存取權限後，只會計算遊戲真正顯示在螢幕上的時間。「遊玩統計」格子裡有總遊玩時間、本週每天的時數、各主機的時數和玩得最多的遊戲。單一遊戲可以看「Y → 遊戲資料 → 遊玩紀錄」：最近 30 天每天玩了多久、總共玩了幾次、最長一次玩了多久、上次是什麼時候玩的；在這裡也能清除這款遊戲的紀錄（會先問一句，「取消」排在前面）。
@@ -648,6 +657,18 @@ Roms/
 | 3DO | `3do` | –（看檔案內容判斷） |
 | DOS | `dos`, `msdos`, `pc` | `.dosz` |
 | 街機 | `arcade`, `mame`, `fbneo`, `fba`, `neogeo`, `cps1`/`cps2`/`cps3` | –（一定要放在對應的資料夾裡） |
+| Wii U | `wiiu` | `.wud` `.wux` `.wua` `.rpx` |
+| PICO-8 | `pico8` | `.p8` `.p8.png` |
+| J2ME | `j2me`, `java`, `javame` | –（一定要放在對應的資料夾裡） |
+| EasyRPG / RPG 製作大師 | `easyrpg`, `rpgmaker` | –（一定要放在對應的資料夾裡） |
+| Atari 5200 | `atari5200`, `a5200`, `5200` | `.a52` |
+| Atari 7800 | `atari7800`, `a7800`, `7800` | `.a78` |
+| Symbian / N-Gage | `symbian`, `ngage` | –（一定要放在對應的資料夾裡） |
+| Flash | `flash`, `swf` | –（一定要放在對應的資料夾裡） |
+| 步步高（BBK） | `bbk`, `bubugao` | –（一定要放在對應的資料夾裡） |
+| 丁果（Dingoo） | `dingoo`, `a320` | –（一定要放在對應的資料夾裡） |
+
+天馬G 這類整合包常用中文替合集命名，例如「光枪街机」「竖版飞机」「街霸系列」「合金弹头」「拳皇街机」「塞班」「步步高」「原生」（整合包裡寫的是簡體字，意思分別是光槍街機、縱向射擊、快打旋風、越南大戰、格鬥天王、Symbian、步步高和原生 Android 遊戲）。合集名稱裡有這些詞或對應的英文時，啟動器就會配上相應的圖示和背景；合集沒有寫啟動指令時，還會依名稱配上預設模擬器（光槍、射擊這些街機分類預設用 FinalBurn Neo）。
 
 ### 混放的資料夾，以及哪些得單獨放
 

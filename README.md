@@ -62,8 +62,9 @@ Suggestions and bug reports are welcome on the [issue tracker](https://github.co
 - **An AI companion** – hold R anywhere and talk: it recommends from your own library, explains how to get past a part of a game, tells you about a story, or just chats. The answers can be read aloud.
 - **Duo Library in your browser** – the whole library on a computer or phone in three looks (Duo, store, museum), with names, genres, status, ratings, notes and pictures edited right there and saved on the handheld.
 - **Two screens, one launcher** – choose on the lower screen; see logos, cover art, video previews, play time and descriptions on the upper one.
-- **Every emulator in one place** – 3DS, NDS, GBA, GB/GBC, NES, SNES, N64, GameCube, Wii, Mega Drive, PS1, PS2, PSP, PS Vita and Switch, plus 22 older consoles through RetroArch (Master System to Dreamcast, PC Engine, Neo Geo, WonderSwan, Atari, arcade, DOS …), with the emulator chosen per console or per game. Multi-disc games show as one.
+- **Every emulator in one place** – 3DS, NDS, GBA, GB/GBC, NES, SNES, N64, GameCube, Wii, Mega Drive, PS1, PS2, PSP, PS Vita and Switch, plus more than 30 older consoles and platforms (Master System to Dreamcast, PC Engine, Neo Geo, WonderSwan, Atari, DOS, PICO-8, J2ME, EasyRPG, Wii U, Symbian …), with arcade split into light-gun, shoot 'em up, Street Fighter, Metal Slug and King of Fighters folders, with the emulator chosen per console or per game. Multi-disc games show as one.
 - **Sorted for you** – every game filed under one of 14 genres and under its series (Ys, Castlevania, Super Robot Wars …). The home page shows your library by console, genre or series, and smart folders keep "recently added", "playing", "want to play", "finished" and "top rated" up to date.
+- **Not only the Duo** – it also runs on other Android dual-screen handhelds such as the AYN Thor, Anbernic RG DS and RG DDS. The lower screen scales with its width, so a squarer or narrower screen still fits; an upper screen taller than 16:9 (the RG DS's 4:3) shows the artwork and words larger and centred instead of bunched at the top.
 - **Fills in what is missing** – real box art from the libretro thumbnail sets, official English titles, and AI-drawn covers, logos and backdrops in the launcher's own style.
 - **Made for a handheld** – OLED-safe screensaver, Wi-Fi transfer from a browser, save backups, play statistics with monthly and yearly reports, RetroAchievements progress, a storage overview, and a home screen that is up in a second.
 - **Yours to change** – colour themes and theme packs, light and dark mode, text size, cover margins, a settings page like a console's, and configs you can export and share. 11 interface languages.
@@ -444,8 +445,16 @@ R3, the Search tile, or the search button opens a keyboard on the upper screen t
   | 3DO | RetroArch · Opera |
   | DOS | RetroArch · DOSBox Pure |
   | Arcade | RetroArch · FinalBurn Neo, MAME 2003-Plus |
+  | Atari 5200 | RetroArch · a5200, Atari800 |
+  | Atari 7800 | RetroArch · ProSystem |
+  | PICO-8 | RetroArch · FAKE-08, Retro8 |
+  | J2ME | RetroArch · FreeJ2ME |
+  | EasyRPG | RetroArch · EasyRPG |
 
   A Pegasus `metadata.pegasus.txt` usually brings its own launch line for each console; that is used first, and the cores above are offered next to it.
+
+- **Forks and renamed builds are recognised** – a fork such as Azahar RF, or a translated or modded DraStic, has a different package name, but it keeps the original's screen that starts a game. The launcher spots that, lists it in the emulator menu ("Azahar RF · build of Azahar") and starts it the same way. When a game's emulator is missing but a fork of it is installed, the fork opens the game instead of an "install it" message. This works for Azahar, Citra MMJ, DraStic, Dolphin, Eden / yuzu, PPSSPP, DuckStation and RetroArch builds.
+- **Anything else: "Another app…"** – the last row of the emulator menu lists every app on the handheld; pick one, then how to start it: like Azahar, DraStic, Dolphin, PPSSPP and the others, or the general "hand it the game file". Your own builds, and platforms without a default emulator (Wii U, Symbian, Flash), are set up this way. Why: new forks keep appearing, and the launcher cannot ship an update for each one, so the choice is yours.
 
 - **Citra MMJ (performance mode)** – the same Citra MMJ build repackaged under the AnTuTu benchmark's package name, which many Android systems run at full clocks. It is offered only when that package really is Citra.
 - **Play time and statistics** – how long and when you last played each game, Switch-style; with usage access granted it counts only the time the game was really on screen. The Play statistics tile shows the total, this week day by day, time per console and the most played games. For one game, Y → Game info → Play history shows its last 30 days day by day, how often you played it, your longest session and when you last played, and can clear that game's record (Cancel comes first).
@@ -648,6 +657,18 @@ Folder names are matched loosely (spaces, dashes and capitals are ignored), and 
 | 3DO | `3do` | – (by content) |
 | DOS | `dos`, `msdos`, `pc` | `.dosz` |
 | Arcade | `arcade`, `mame`, `fbneo`, `fba`, `neogeo`, `cps1`/`cps2`/`cps3` | – (needs its folder) |
+| Wii U | `wiiu` | `.wud` `.wux` `.wua` `.rpx` |
+| PICO-8 | `pico8` | `.p8` `.p8.png` |
+| J2ME | `j2me`, `java`, `javame` | – (needs its folder) |
+| EasyRPG / RPG Maker | `easyrpg`, `rpgmaker` | – (needs its folder) |
+| Atari 5200 | `atari5200`, `a5200`, `5200` | `.a52` |
+| Atari 7800 | `atari7800`, `a7800`, `7800` | `.a78` |
+| Symbian / N-Gage | `symbian`, `ngage` | – (needs its folder) |
+| Flash | `flash`, `swf` | – (needs its folder) |
+| BBK | `bbk`, `bubugao` | – (needs its folder) |
+| Dingoo | `dingoo`, `a320` | – (needs its folder) |
+
+Packs such as Pegasus G often name their collections in Chinese: 光枪街机 (light-gun arcade), 竖版飞机 (vertical shooters), 街霸 (Street Fighter), 合金弹头 (Metal Slug), 拳皇 (King of Fighters), 塞班 (Symbian), 步步高 (BBK), 原生 (native Android games). A collection whose name contains one of these words, or its English counterpart, gets the matching icon and backdrop; when the collection brings no launch line, it also gets a default emulator from its name (FinalBurn Neo for the arcade kinds).
 
 ### Mixed folders, and what needs its own folder
 

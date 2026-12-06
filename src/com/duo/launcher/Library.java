@@ -54,7 +54,12 @@ final class Library {
         final List<Platform> mergedFrom = new ArrayList<>();
 
         String title() { return label != null ? label : platformTitle(name); }
-        String type() { return art != null ? art : consoleType(system.isEmpty() ? name : system); }
+        String type() {
+            if (art != null) return art;
+            // an arcade folder a pack calls "合金弹头系列" gets that series' picture rather than the plain cabinet
+            if (system.equals("ARCADE")) { String k = artByName(name); if (k != null && !k.equals("android")) return k; }
+            return consoleType(system.isEmpty() ? name : system);
+        }
         String backdropType() { return bgArt != null ? bgArt : type(); }
         int accent() { return color != 0 ? color : Palette.folder(type(), platformColor(type())); }
         boolean isCustom() { return system.equals("CUSTOM"); }
@@ -182,7 +187,20 @@ final class Library {
             {"3DO", "3do panasonic3do", ""},
             {"DOS", "dos msdos pc dosbox", "dosz"},
             {"ARCADE", "arcade mame fbneo fba neogeo cps1 cps2 cps3", ""},
+            // more of what Pegasus packs carry; Chinese folder and collection names are matched by artByName
+            {"WIIU", "wiiu nintendowiiu", "wud wux wua rpx"},
+            {"PICO8", "pico8", "p8 p8.png"},
+            {"J2ME", "j2me javame java", "jar jad"},
+            {"EASYRPG", "easyrpg rpgmaker rpgmaker2000 rpgmaker2003", "easyrpg"},
+            {"ATARI5200", "atari5200 a5200 5200", "a52"},
+            {"ATARI7800", "atari7800 a7800 7800", "a78"},
+            {"SYMBIAN", "symbian ngage nokiangage", ""},
+            {"FLASH", "flash adobeflash swf", "swf"},
+            {"BBK", "bbk bubugao", ""},
+            {"DINGOO", "dingoo dingux a320", ""},
     };
+    /** Extensions of one system that still need its folder: a tool .jar or a stray .swf elsewhere is no game. */
+    private static final Set<String> FOLDER_ONLY = new HashSet<>(Arrays.asList("jar", "jad", "swf", "easyrpg"));
     /** Extensions accepted only when the folder name tells the system. */
     private static final Set<String> GENERIC = new HashSet<>(Arrays.asList("zip", "7z", "chd", "cue", "iso", "m3u"));
     private static final Set<String> SKIP_DIRS = new HashSet<>(Arrays.asList(
@@ -192,6 +210,7 @@ final class Library {
     private static String norm(String s) { return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); }
 
     static String extension(String f) {
+        if (f.toLowerCase(Locale.ROOT).endsWith(".p8.png")) return "p8.png";   // PICO-8 carts are pictures
         int i = f.lastIndexOf('.');
         return i < 0 ? "" : f.substring(i + 1).toLowerCase(Locale.ROOT);
     }
@@ -205,7 +224,7 @@ final class Library {
     private static String systemForFile(String ext, String hint) {
         if (hint != null && (GENERIC.contains(ext) || matchesExt(hint, ext))) return hint;
         if (hint != null && hint.equals("PS1") && ext.equals("bin")) return null; // cue/bin pairs: list the .cue only
-        if (ext.isEmpty()) return null;
+        if (ext.isEmpty() || FOLDER_ONLY.contains(ext)) return null;
         for (String[] s : SYSTEMS) for (String e : s[2].split(" ")) if (e.equals(ext)) return s[0];
         return null;
     }
@@ -221,6 +240,14 @@ final class Library {
             case "ATARI": return "2600";
             case "GW": return "G&W";
             case "ARCADE": return platformTitle(name);
+            case "ATARI5200": return "5200";
+            case "ATARI7800": return "7800";
+            case "PICO8": return "PICO-8";
+            case "WIIU": return "Wii U";
+            case "EASYRPG": return "EasyRPG";
+            case "MODEL2": return "Model 2";
+            case "MODEL3": return "Model 3";
+            case "SYMBIAN": case "BBK": return platformTitle(name);
             default: return name;
         }
     }
@@ -334,6 +361,11 @@ final class Library {
             case "3DO": return "The 3DO Company - 3DO";
             case "DOS": return "DOS";
             case "ARCADE": return "FBNeo - Arcade Games";
+            case "ATARI5200": return "Atari - 5200";
+            case "ATARI7800": return "Atari - 7800";
+            case "WIIU": return "Nintendo - Wii U";
+            case "PICO8": return "PICO-8";
+            case "EASYRPG": return "RPG Maker";
             default: return null;
         }
     }
@@ -868,6 +900,10 @@ final class Library {
                     applyGamelists(dir, extra);
                     p.games.addAll(extra);
                 }
+                // a collection named in words ("光枪街机", "PICO-8") whose files say nothing: the system from its name, set
+                // only now so it adds no stray archives above, and an emulator to start with when the metadata has none
+                if (p.system.isEmpty()) p.system = systemByName(p.name);
+                if ((p.launch == null || p.launch.isEmpty()) && !p.system.isEmpty()) p.launch = defaultLaunch(p.system);
                 if (!p.games.isEmpty()) platforms.add(p);
             } catch (IOException ignored) {
             }
@@ -1133,6 +1169,18 @@ final class Library {
             case "3DO": return "3DO";
             case "DOS": return "DOS";
             case "ARCADE": return I18n.t(I18n.S.T_ARCADE);
+            case "WIIU": return "Wii U";
+            case "PICO8": return "PICO-8";
+            case "J2ME": return "J2ME";
+            case "EASYRPG": return "EasyRPG";
+            case "ATARI5200": return "Atari 5200";
+            case "ATARI7800": return "Atari 7800";
+            case "SYMBIAN": return I18n.t(I18n.S.T_SYMBIAN);
+            case "MODEL2": return "Sega Model 2";
+            case "MODEL3": return "Sega Model 3";
+            case "FLASH": return "Flash";
+            case "BBK": return I18n.t(I18n.S.T_BBK);
+            case "DINGOO": return "Dingoo";
             case UNSORTED: return I18n.t(I18n.S.T_UNSORTED);
             case "XBOX360": return "Xbox 360";
             case "XBOX": return "Xbox";
@@ -1140,6 +1188,54 @@ final class Library {
             case "APPS": return I18n.t(I18n.S.APPS);
             default: return n;
         }
+    }
+
+    /**
+     * Pictures for platforms named in words rather than by a known folder: Pegasus collections and folders such as
+     * "光枪街机", "合金弹头系列" or "竖版飞机". Arcade series come before the general arcade kinds ("街霸街机" is
+     * Street Fighter, not just any arcade); null when nothing matches.
+     */
+    static String artByName(String name) {
+        if (name == null) return null;
+        String k = name.toLowerCase(Locale.ROOT).replaceAll("[\\s_\\-·.()（）\\[\\]【】]", "");
+        if (k.isEmpty()) return null;
+        if (has(k, "街霸", "streetfighter") || k.equals("sf") || k.startsWith("sf2") || k.startsWith("sfa")) return "sf";
+        if (has(k, "合金弹头", "metalslug", "mslug")) return "mslug";
+        if (has(k, "拳皇", "kingoffighters") || k.equals("kof") || k.startsWith("kof9") || k.startsWith("kof2")) return "kof";
+        if (has(k, "光枪", "lightgun") || k.equals("gun") || k.startsWith("gun街机")) return "arcadegun";
+        if (has(k, "飞机", "竖版", "纵版", "弹幕", "shmup", "shootemup") || k.equals("stg")) return "shmup";
+        if (has(k, "塞班", "symbian", "nokiangage") || k.startsWith("ngage")) return "symbian";
+        if (has(k, "步步高", "bbk")) return "bbk";
+        if (has(k, "丁果", "dingoo")) return "dingoo";
+        if (has(k, "j2me", "java")) return "j2me";
+        if (has(k, "pico8")) return "pico8";
+        if (has(k, "easyrpg", "rpgmaker")) return "easyrpg";
+        if (has(k, "flash")) return "flash";
+        if (has(k, "model2")) return "model2";
+        if (has(k, "model3")) return "model3";
+        if (has(k, "wiiu")) return "wiiu";
+        if (has(k, "atari5200") || k.equals("5200")) return "atari5200";
+        if (has(k, "atari7800") || k.equals("7800")) return "atari7800";
+        if (has(k, "原生", "安卓游戏") || k.equals("native") || k.startsWith("androidnative")) return "android";
+        return null;
+    }
+
+    /** The system a platform named in words belongs to, as far as its name tells; "" when it does not. */
+    static String systemByName(String name) {
+        String k = artByName(name);
+        if (k == null || k.equals("android")) return "";
+        switch (k) {
+            case "arcadegun": case "shmup": case "sf": case "mslug": case "kof": return "ARCADE";
+            default:
+                String u = k.toUpperCase(Locale.ROOT);
+                for (String[] sys : SYSTEMS) if (sys[0].equals(u)) return u;
+                return "";
+        }
+    }
+
+    private static boolean has(String k, String... words) {
+        for (String w : words) if (k.contains(w)) return true;
+        return false;
     }
 
     static String consoleType(String n) {
@@ -1162,8 +1258,13 @@ final class Library {
             case "VB": case "SMS": case "GG": case "32X": case "SEGACD": case "SATURN": case "DC": case "NAOMI": case "PCE":
             case "PCECD": case "PCFX": case "NEOGEOCD": case "NGPC": case "WS": case "WSC": case "POKEMINI": case "LYNX":
             case "ATARI": case "GW": case "3DO": case "DOS": case "ARCADE":
+            case "WIIU": case "PICO8": case "J2ME": case "EASYRPG": case "ATARI5200": case "ATARI7800": case "SYMBIAN":
+            case "MODEL2": case "MODEL3": case "FLASH": case "BBK": case "DINGOO":
                 return u.toLowerCase(Locale.ROOT);
-            default: return "generic";
+            default: {
+                String k = artByName(n);
+                return k != null ? k : "generic";
+            }
         }
     }
 
@@ -1183,6 +1284,22 @@ final class Library {
             case "ps1": return 0xFF607D8B;
             case "ps2": return 0xFF2D3C8F;
             case "ps3": return 0xFF1F2A44;
+            case "wiiu": return 0xFF1E9BD7;
+            case "pico8": return 0xFFE0405E;
+            case "j2me": return 0xFFE07B28;
+            case "easyrpg": return 0xFF3F8F5A;
+            case "atari5200": return 0xFF5D4037;
+            case "atari7800": return 0xFF37474F;
+            case "symbian": return 0xFF2F6FB0;
+            case "model2": case "model3": return 0xFF2A5DA8;
+            case "flash": return 0xFFC62828;
+            case "bbk": return 0xFF1565C0;
+            case "dingoo": return 0xFF455A64;
+            case "arcadegun": return 0xFF6D4C41;
+            case "shmup": return 0xFF3949AB;
+            case "sf": return 0xFFD84315;
+            case "mslug": return 0xFF6B7B3A;
+            case "kof": return 0xFFB71C1C;
             case "ps4": return 0xFF1E4FA3;
             case "ps5": return 0xFF3A6FD8;
             case "psp": return 0xFF37474F;
@@ -1262,6 +1379,158 @@ final class Library {
         return "am start --user 0 -n com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture"
                 + " -e ROM {file.path} -e LIBRETRO /data/data/com.retroarch.aarch64/cores/" + core + "_libretro_android.so"
                 + " -e CONFIGFILE /storage/emulated/0/Android/data/com.retroarch.aarch64/files/retroarch.cfg";
+    }
+
+    // ---- builds of an emulator under another package name (forks, translated or modded builds) ----
+
+    /**
+     * Emulators whose builds keep the activity that starts a game, whatever their package is called: the text that
+     * marks a launch command as that emulator's, and the activity a fork must have. A fork is any installed app with
+     * that activity under another package, so "Azahar RF" or a DraStic with a changed package is offered like the
+     * original, started the same way.
+     */
+    private static final String[][] FAMILIES = {
+            {"org.citra.citra_emu.activities.EmulationActivity", "org.citra.citra_emu.activities.EmulationActivity"},
+            {"org.citra.emu.ui.EmulationActivity", "org.citra.emu.ui.EmulationActivity"},
+            {".DraSticActivity", "com.dsemu.drastic.DraSticActivity"},
+            {"org.dolphinemu.dolphinemu.ui.main.MainActivity", "org.dolphinemu.dolphinemu.ui.main.MainActivity"},
+            {"org.yuzu.yuzu_emu.activities.EmulationActivity", "org.yuzu.yuzu_emu.activities.EmulationActivity"},
+            {".PpssppActivity", "org.ppsspp.ppsspp.PpssppActivity"},
+            {"duckstation/.EmulationActivity", "com.github.stenzek.duckstation.EmulationActivity"},
+            {"RetroActivityFuture", "com.retroarch.browser.retroactivity.RetroActivityFuture"},
+    };
+    /** What a fork is a build of, as people call it (AzaharPlus and Azahar are one family: "Azahar"). */
+    private static final String[] FAMILY_NAMES = {"Azahar", "Citra MMJ", "DraStic", "Dolphin", "Eden / yuzu", "PPSSPP", "DuckStation", "RetroArch"};
+
+    /** Installed forks by family index: {package, app name}. Filled by scanForks, read from any thread. */
+    private static volatile java.util.Map<Integer, List<String[]>> forks;
+    private static volatile long forksAt;
+    /** App names of forks and of apps chosen by hand, for the emulator's name in menus. */
+    private static final java.util.Map<String, String> appNames = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static volatile boolean forksScanning;
+
+    /** Looks at every app on the launcher list for the activity of a known emulator under another package. */
+    static synchronized void scanForks(PackageManager pm) {
+        try {
+            scanForksNow(pm);
+        } catch (RuntimeException e) {
+            // the package manager can fail (it may be restarting); keep what was known
+            if (forks == null) forks = new java.util.HashMap<>();
+        }
+    }
+
+    private static void scanForksNow(PackageManager pm) {
+        java.util.Set<String> known = new java.util.HashSet<>();
+        java.util.Collections.addAll(known, PKG_AZAHAR_PLUS, PKG_AZAHAR, PKG_CITRA, PKG_CITRA_PERF, PKG_DRASTIC, PKG_RETROARCH, PKG_ARMSX2,
+                PKG_AETHERSX2, PKG_VITA3K, PKG_EDEN, PKG_PPSSPP, PKG_DUCKSTATION, PKG_MUPEN, PKG_DOLPHIN_MMJR, PKG_DOLPHIN);
+        java.util.Map<Integer, List<String[]>> found = new java.util.HashMap<>();
+        android.content.Intent main = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
+            String pkg = ri.activityInfo.packageName;
+            if (!seen.add(pkg) || known.contains(pkg)) continue;
+            for (int f = 0; f < FAMILIES.length; f++) {
+                try {
+                    pm.getActivityInfo(new android.content.ComponentName(pkg, FAMILIES[f][1]), 0);
+                } catch (PackageManager.NameNotFoundException e) {
+                    continue;
+                }
+                String name = String.valueOf(ri.loadLabel(pm));
+                appNames.put(pkg, name);
+                found.computeIfAbsent(f, k -> new ArrayList<>()).add(new String[]{pkg, name});
+            }
+        }
+        forks = found;
+        forksAt = System.currentTimeMillis();
+    }
+
+    /**
+     * The forks found. Only the very first call waits for a scan (onResume normally runs one in the background before);
+     * after that an old result is returned at once while a fresh one is made in the background, so a menu never stalls.
+     */
+    private static java.util.Map<Integer, List<String[]>> forks(PackageManager pm) {
+        if (forks == null) scanForks(pm);
+        else if (System.currentTimeMillis() - forksAt > 60_000 && !forksScanning) {
+            forksScanning = true;
+            new Thread(() -> { try { scanForks(pm); } finally { forksScanning = false; } }, "forks").start();
+        }
+        return forks;
+    }
+
+    private static int family(String cmd) {
+        for (int f = 0; f < FAMILIES.length; f++) if (cmd.contains(FAMILIES[f][0])) return f;
+        return -1;
+    }
+
+    /** The same launch, started from another package: the activity given in full, the RetroArch folders moved along. */
+    static String retarget(String cmd, String from, String to) {
+        return cmd.replace("-n " + from + "/.", "-n " + to + "/" + from + ".")
+                .replace("-n " + from + "/", "-n " + to + "/")
+                .replace("/data/data/" + from + "/", "/data/data/" + to + "/")
+                .replace("Android/data/" + from + "/", "Android/data/" + to + "/");
+    }
+
+    /** Forks of the emulators known for this system, as menu rows: {label, command}. */
+    private static List<String[]> forkOptions(String system, PackageManager pm) {
+        List<String[]> out = new ArrayList<>();
+        java.util.Set<String> done = new java.util.HashSet<>();
+        java.util.Map<Integer, List<String[]>> fs = forks(pm);
+        for (String[] o : allOptions(system)) {
+            int f = family(o[1]);
+            List<String[]> list = f < 0 ? null : fs.get(f);
+            if (list == null) continue;
+            for (String[] fork : list) {
+                String cmd = retarget(o[1], o[2], fork[0]);
+                // the family's name, keeping a variant in brackets ("DraStic (plain path)")
+                int br = o[0].indexOf(" (");
+                String of = o[0].contains("·") ? o[0] : FAMILY_NAMES[f] + (br > 0 ? o[0].substring(br) : "");
+                if (done.add(cmd)) out.add(new String[]{fork[1] + "  ·  " + I18n.f(I18n.S.EMU_FORK_OF, of), cmd});
+            }
+        }
+        return out;
+    }
+
+    /**
+     * When the emulator a command names is not installed but a fork of it is, the same command for the fork (the first
+     * one found); otherwise null. So a DraStic installed under another package name just works.
+     */
+    static String installedFork(String cmd, PackageManager pm) {
+        String pkg = packageOf(cmd);
+        int f = cmd == null ? -1 : family(cmd);
+        if (pkg == null || f < 0) return null;
+        List<String[]> list = forks(pm).get(f);
+        if (list != null) for (String[] fork : list) if (installed(pm, fork[0])) return retarget(cmd, pkg, fork[0]);
+        return null;
+    }
+
+    /** Remembers the name of an app chosen by hand as an emulator, for menus. */
+    static void nameApp(String pkg, String name) { appNames.put(pkg, name); }
+
+    /** One of the emulators the launcher knows by package; those keep their own labels ("RetroArch · mgba"). */
+    static boolean knownPackage(String pkg) {
+        return java.util.Arrays.asList(PKG_AZAHAR_PLUS, PKG_AZAHAR, PKG_CITRA, PKG_CITRA_PERF, PKG_DRASTIC, PKG_RETROARCH,
+                PKG_ARMSX2, PKG_AETHERSX2, PKG_VITA3K, PKG_EDEN, PKG_PPSSPP, PKG_DUCKSTATION, PKG_MUPEN, PKG_DOLPHIN_MMJR,
+                PKG_DOLPHIN).contains(pkg);
+    }
+
+    /** A launcher app's name, or null when it is not one we have seen. */
+    static String appName(String pkg) { return pkg == null ? null : appNames.get(pkg); }
+
+    /** The ways a hand-picked app can be started, as {label, command with PKG and ACTIVITY to fill in}. */
+    static List<String[]> startStyles() {
+        List<String[]> s = new ArrayList<>();
+        s.add(new String[]{"Azahar / AzaharPlus", azahar("PKG")});
+        s.add(new String[]{"Citra MMJ", retarget(CITRA, PKG_CITRA, "PKG")});
+        s.add(new String[]{"DraStic", retarget(DRASTIC_SF, PKG_DRASTIC, "PKG")});
+        s.add(new String[]{"DraStic (plain path)", retarget(DRASTIC, PKG_DRASTIC, "PKG")});
+        s.add(new String[]{"Dolphin", dolphin("PKG")});
+        s.add(new String[]{"PPSSPP", retarget(PPSSPP, PKG_PPSSPP, "PKG")});
+        s.add(new String[]{"Eden / yuzu", retarget(EDEN, PKG_EDEN, "PKG")});
+        s.add(new String[]{"DuckStation", retarget(DUCKSTATION, PKG_DUCKSTATION, "PKG")});
+        // anything else: hand the game file to the app's own start screen, the way a file manager opens it
+        s.add(new String[]{"", "am start --user 0 -n PKG/ACTIVITY -a android.intent.action.VIEW -d {file.provider}"});
+        return s;
     }
 
     static String defaultLaunch(String system) {
@@ -1356,6 +1625,11 @@ final class Library {
             case "3DO": ra(o, "Opera", "opera"); break;
             case "DOS": ra(o, "DOSBox Pure", "dosbox_pure"); break;
             case "ARCADE": ra(o, "FinalBurn Neo", "fbneo"); ra(o, "MAME 2003-Plus", "mame2003_plus"); break;
+            case "ATARI5200": ra(o, "a5200", "a5200"); ra(o, "Atari800", "atari800"); break;
+            case "ATARI7800": ra(o, "ProSystem", "prosystem"); break;
+            case "PICO8": ra(o, "FAKE-08", "fake08"); ra(o, "Retro8", "retro8"); break;
+            case "J2ME": ra(o, "FreeJ2ME", "freej2me"); break;
+            case "EASYRPG": ra(o, "EasyRPG", "easyrpg"); break;
             default:
                 break;
         }
@@ -1370,6 +1644,7 @@ final class Library {
     static List<String[]> options(Platform p, PackageManager pm) {
         List<String[]> out = new ArrayList<>();
         for (String[] o : allOptions(p.system)) if (installed(pm, o[2])) out.add(new String[]{o[0], o[1]});
+        out.addAll(forkOptions(p.system, pm));
         return out;
     }
 
@@ -1400,6 +1675,11 @@ final class Library {
 
     static String emulatorLabel(String cmd) {
         if (cmd == null || cmd.isEmpty()) return I18n.t(I18n.S.NOT_SET);
+        String own = appName(packageOf(cmd));   // a fork, or an app chosen by hand
+        if (own != null) {
+            Matcher core = CORE.matcher(cmd);
+            return own + (cmd.contains("RetroActivityFuture") && core.find() ? " · " + core.group(1) : "");
+        }
         if (cmd.contains(PKG_AZAHAR_PLUS)) return "AzaharPlus";
         if (cmd.contains(PKG_AZAHAR)) return "Azahar";
         if (cmd.contains(PKG_CITRA_PERF)) return "Citra MMJ (" + I18n.t(I18n.S.PERF_MODE) + ")";   // before Citra: same activity name

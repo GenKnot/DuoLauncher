@@ -193,7 +193,7 @@ final class TopView extends ViewGroup {
     @Override protected void onMeasure(int ws, int hs) {
         int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs);
         setMeasuredDimension(w, h);
-        float u = w / 1920f, ts = u * Palette.textScale;
+        float u = unit(w, h), ts = u * Palette.textScale;
         title.setTextSize(TypedValue.COMPLEX_UNIT_PX, 62 * ts);
         desc.setTextSize(TypedValue.COMPLEX_UNIT_PX, 27 * ts);
         message.setTextSize(TypedValue.COMPLEX_UNIT_PX, 40 * ts);
@@ -205,7 +205,7 @@ final class TopView extends ViewGroup {
         video.measure(MeasureSpec.makeMeasureSpec((int) (1120 * u), ex), MeasureSpec.makeMeasureSpec((int) (560 * u), ex));
         title.measure(MeasureSpec.makeMeasureSpec((int) (w - 300 * u), ex), MeasureSpec.makeMeasureSpec(h, at));
         desc.measure(MeasureSpec.makeMeasureSpec((int) (1240 * u), ex), MeasureSpec.makeMeasureSpec(h, at));
-        int mw = (int) (msgLayout == MSG_QR ? 960 * u : msgLayout == MSG_TEXT ? 1400 * u : w - 300 * u);
+        int mw = (int) (msgLayout == MSG_QR ? Math.min(960 * u, w * 0.5f) : msgLayout == MSG_TEXT ? Math.min(1400 * u, w - 80 * u) : w - 300 * u);
         if (msgLayout != MSG_LOGO) message.setTextSize(TypedValue.COMPLEX_UNIT_PX, 34 * ts);
         message.measure(MeasureSpec.makeMeasureSpec(mw, ex), MeasureSpec.makeMeasureSpec(h, at));
         chips.measure(MeasureSpec.makeMeasureSpec(w, ex), MeasureSpec.makeMeasureSpec(h, at));
@@ -215,14 +215,15 @@ final class TopView extends ViewGroup {
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int w = r - l, h = b - t;
-        float u = w / 1920f;
+        float u = unit(w, h);
         for (View v : new View[]{dots, bg, scrim, saver, stats}) v.layout(0, 0, w, h);
         if (overlay != null) {
             overlay.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
             overlay.layout(0, 0, w, h);
         }
         boolean hasDesc = desc.getVisibility() == VISIBLE && desc.getText().length() > 0;
-        int hy = (int) ((hasDesc ? 96 : 120) * u);
+        // a screen taller than 16:9 (4:3 on the RG DS, 5:3 on the RG DDS) shares the spare height above and below
+        int hy = (int) ((hasDesc ? 96 : 120) * u + Math.max(0, (h - 1080 * u) / 2f));
         boolean qr = msgLayout == MSG_QR && message.getVisibility() == VISIBLE;
         // beside its explanation, the QR code's centre sits at a quarter of the width
         if (qr) place(hero, (int) (w * 0.25f - hero.getMeasuredWidth() / 2f), (h - hero.getMeasuredHeight()) / 2);
@@ -258,6 +259,16 @@ final class TopView extends ViewGroup {
     }
 
     void stopSaver() { saver.stop(); }
+
+    /**
+     * The layout is drawn on a 1920x1080 canvas. A screen taller than 16:9 has height to spare, so the logo and the
+     * words grow with it, up to a quarter: on a small 4:3 upper screen they would otherwise come out tiny.
+     */
+    static float unit(int w, int h) {
+        if (w <= 0) return 1f;
+        float u = w / 1920f;
+        return u * Math.max(1f, Math.min(1.25f, h / (1080f * u)));
+    }
 
     private static void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 

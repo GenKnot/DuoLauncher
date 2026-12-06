@@ -36,6 +36,8 @@ final class ShelfView extends View {
         void onCheats(Library.Game g);
         void onActivate(Library.Game g);
         void onChoose(Object item, String cmd);
+        /** Any installed app as the emulator, for builds the launcher does not recognise. */
+        void onPickEmulatorApp(Object item, Menu parent);
         String chosenCmd(Object item);
         void onSettings();
         void onSearch();
@@ -1067,6 +1069,7 @@ final class ShelfView extends View {
                     em.add(I18n.f(S.PEGASUS_DEFAULT, Library.emulatorLabel(pl.launch)), cur == null, () -> { listener.onChoose(o, null); closeMenu(); });
                     for (String[] opt : Library.options(pl, getContext().getPackageManager()))
                         em.add(opt[0], opt[1].equals(cur), () -> { listener.onChoose(o, opt[1]); closeMenu(); });
+                    em.add(door(t(S.EMU_OTHER_APP)), false, () -> listener.onPickEmulatorApp(o, em)).hint(t(S.H_EMU_OTHER_APP));
                     showMenu(em);
                 }).hint(t(S.H_PLATFORM_EMULATOR));
             }
@@ -1104,6 +1107,7 @@ final class ShelfView extends View {
                 em.add(t(S.FOLLOW_PLATFORM), cur == null, () -> { listener.onChoose(g, null); closeMenu(); }).hint(t(S.H_FOLLOW_PLATFORM));
                 for (String[] opt : Library.options(g.platform, getContext().getPackageManager()))
                     em.add(opt[0], opt[1].equals(cur), () -> { listener.onChoose(g, opt[1]); closeMenu(); });
+                em.add(door(t(S.EMU_OTHER_APP)), false, () -> listener.onPickEmulatorApp(g, em)).hint(t(S.H_EMU_OTHER_APP));
                 showMenu(em);
             }).hint(t(S.H_EMULATOR));
         }
