@@ -284,7 +284,8 @@ final class Covers {
             case "3DO": return new String[]{"The 3DO Company - 3DO"};
             case "DOS": return new String[]{"DOS"};
             case "MSX": return new String[]{"Microsoft - MSX", "Microsoft - MSX2"};
-            case "ARCADE": return new String[]{"FBNeo - Arcade Games"};
+            case "ARCADE": case "CPS1": case "CPS2": case "CPS3": return new String[]{"FBNeo - Arcade Games"};
+            case "MODEL2": case "MODEL3": return new String[]{"MAME"};
             case "GW": return new String[]{"Handheld Electronic Game"};
             default: return null;
         }

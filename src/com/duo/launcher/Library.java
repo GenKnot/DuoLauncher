@@ -147,7 +147,7 @@ final class Library {
 
     /** key, folder-name aliases, extensions recognised without a folder hint. */
     private static final String[][] SYSTEMS = {
-            {"3DS", "3ds n3ds nintendo3ds", "3ds cci cxi cia 3dsx"},
+            {"3DS", "3ds n3ds nintendo3ds", "3ds cci cxi cia 3dsx zcci zcxi zcia z3dsx"},   // z…: Azahar's compressed files
             {"NDS", "nds ds nintendods", "nds dsi"},
             {"GBA", "gba gameboyadvance mgba gpsp", "gba"},
             {"GBC", "gbc gameboycolor", "gbc"},
@@ -186,7 +186,13 @@ final class Library {
             {"GW", "gw gameandwatch gamewatch", "mgw"},
             {"3DO", "3do panasonic3do", ""},
             {"DOS", "dos msdos pc dosbox", "dosz"},
-            {"ARCADE", "arcade mame fbneo fba neogeo cps1 cps2 cps3 cps fbn mame2003plus mame2000 fba2012 hbmame pgm2 varcade", ""},
+            {"ARCADE", "arcade mame fbneo fba neogeo cps fbn mame2003plus mame2000 fba2012 hbmame pgm2 varcade", ""},
+            // arcade boards with folders of their own, each its own platform
+            {"CPS1", "cps1 cpsi capcomcps1 capcomplaysystem1", ""},
+            {"CPS2", "cps2 cpsii capcomcps2 capcomplaysystem2", ""},
+            {"CPS3", "cps3 cpsiii capcomcps3 capcomplaysystem3", ""},
+            {"MODEL2", "model2 segamodel2 m2emulator", ""},
+            {"MODEL3", "model3 segamodel3 supermodel", ""},
             // more of what Pegasus packs carry; Chinese folder and collection names are matched by artByName
             {"WIIU", "wiiu nintendowiiu", "wud wux wua rpx"},
             {"PICO8", "pico8 pico p8 fake08", "p8 p8.png"},
@@ -281,6 +287,9 @@ final class Library {
             case "PICO8": return "PICO-8";
             case "WIIU": return "Wii U";
             case "EASYRPG": return "EasyRPG";
+            case "CPS1": return "CPS1";
+            case "CPS2": return "CPS2";
+            case "CPS3": return "CPS3";
             case "MODEL2": return "Model 2";
             case "MODEL3": return "Model 3";
             case "SYMBIAN": case "BBK": return platformTitle(name);
@@ -397,7 +406,7 @@ final class Library {
             case "GW": return "Handheld Electronic Game";
             case "3DO": return "The 3DO Company - 3DO";
             case "DOS": return "DOS";
-            case "ARCADE": return "FBNeo - Arcade Games";
+            case "ARCADE": case "CPS1": case "CPS2": case "CPS3": return "FBNeo - Arcade Games";
             case "ATARI5200": return "Atari - 5200";
             case "ATARI7800": return "Atari - 7800";
             case "WIIU": return "Nintendo - Wii U";
@@ -1266,6 +1275,9 @@ final class Library {
             case "ATARI5200": return "Atari 5200";
             case "ATARI7800": return "Atari 7800";
             case "SYMBIAN": return I18n.t(I18n.S.T_SYMBIAN);
+            case "CPS1": return "Capcom CPS-1";
+            case "CPS2": return "Capcom CPS-2";
+            case "CPS3": return "Capcom CPS-3";
             case "MODEL2": return "Sega Model 2";
             case "MODEL3": return "Sega Model 3";
             case "FLASH": return "Flash";
@@ -1303,6 +1315,9 @@ final class Library {
         if (has(k, "pico8")) return "pico8";
         if (has(k, "easyrpg", "rpgmaker")) return "easyrpg";
         if (has(k, "flash")) return "flash";
+        if (has(k, "cps1", "cpsi") && !has(k, "cpsii")) return "cps1";
+        if (has(k, "cps2", "cpsii") && !has(k, "cpsiii")) return "cps2";
+        if (has(k, "cps3", "cpsiii")) return "cps3";
         if (has(k, "model2")) return "model2";
         if (has(k, "model3")) return "model3";
         if (has(k, "wiiu")) return "wiiu";
@@ -1351,7 +1366,7 @@ final class Library {
             case "PCECD": case "PCFX": case "NEOGEOCD": case "NGPC": case "WS": case "WSC": case "POKEMINI": case "LYNX":
             case "ATARI": case "GW": case "3DO": case "DOS": case "ARCADE":
             case "WIIU": case "PICO8": case "J2ME": case "EASYRPG": case "ATARI5200": case "ATARI7800": case "SYMBIAN":
-            case "MODEL2": case "MODEL3": case "FLASH": case "BBK": case "DINGOO": case "MSX": case "OPENBOR":
+            case "CPS1": case "CPS2": case "CPS3": case "MODEL2": case "MODEL3": case "FLASH": case "BBK": case "DINGOO": case "MSX": case "OPENBOR":
                 return u.toLowerCase(Locale.ROOT);
             default: {
                 String k = artByName(n);
@@ -1384,6 +1399,9 @@ final class Library {
             case "atari7800": return 0xFF37474F;
             case "symbian": return 0xFF2F6FB0;
             case "model2": case "model3": return 0xFF2A5DA8;
+            case "cps1": return 0xFFE0861A;
+            case "cps2": return 0xFF3F4BB8;
+            case "cps3": return 0xFF6A3DB8;
             case "flash": return 0xFFC62828;
             case "bbk": return 0xFF1565C0;
             case "dingoo": return 0xFF455A64;
@@ -1755,6 +1773,10 @@ final class Library {
             case "3DO": ra(o, "Opera", "opera"); break;
             case "DOS": ra(o, "DOSBox Pure", "dosbox_pure"); break;
             case "ARCADE": ra(o, "FinalBurn Neo", "fbneo"); ra(o, "MAME 2003-Plus", "mame2003_plus"); ex(o, "NEO.emu", "com.explusalpha.NeoEmu"); break;
+            case "CPS1": case "CPS2": ra(o, "FinalBurn Neo", "fbneo"); ra(o, "MAME 2003-Plus", "mame2003_plus"); break;
+            case "CPS3": ra(o, "FinalBurn Neo", "fbneo"); break;
+            // no Android emulator runs Model 3; MAME runs part of Model 2. "Other app…" stays open for both
+            case "MODEL2": ra(o, "MAME", "mame"); break;
             case "MSX": ex(o, "MSX.emu", "com.explusalpha.MsxEmu"); ra(o, "blueMSX", "bluemsx"); ra(o, "fMSX", "fmsx"); break;
             case "ATARI5200": ra(o, "a5200", "a5200"); ra(o, "Atari800", "atari800"); break;
             case "ATARI7800": ra(o, "ProSystem", "prosystem"); break;
