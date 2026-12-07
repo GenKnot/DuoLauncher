@@ -185,23 +185,46 @@ final class RaCheats {
         return m;
     }
 
-    private static String fetch(String url) {
-        HttpURLConnection con = null;
-        try {
-            con = (HttpURLConnection) new URL(url).openConnection();
-            con.setConnectTimeout(15000);
-            con.setReadTimeout(30000);
-            if (con.getResponseCode() != 200) return null;
-            ByteArrayOutputStream b = new ByteArrayOutputStream();
-            try (InputStream in = con.getInputStream()) {
-                Backups.copy(in, b);
-            }
-            return b.toString("UTF-8");
-        } catch (IOException e) {
-            return null;
-        } finally {
-            if (con != null) con.disconnect();
+    private static String fetch(String url) { return Sources.text(url); }
+
+    private static final String SUPERFW = "https://raw.githubusercontent.com/davidgfnet/superfw-cheats/master/cheats/";
+
+    /**
+     * GBA cheats from SuperFW's collection, found by the first three letters of the game code (all regions of a
+     * game share one file). The bundled list cheats/GBA-superfw.tsv names the file for each code.
+     */
+    static List<Cheats.Cheat> fromSuperFw(Context ctx, String code) {
+        List<Cheats.Cheat> out = new ArrayList<>();
+        if (code == null || code.length() < 3) return out;
+        String file = null;
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(ctx.getAssets().open("cheats/GBA-superfw.tsv"), StandardCharsets.UTF_8))) {
+            for (String line; (line = r.readLine()) != null; )
+                if (line.startsWith(code.substring(0, 3) + "\t")) { file = line.substring(4); break; }
+        } catch (IOException ignored) {
         }
+        if (file == null) return out;
+        String text;
+        try {
+            text = Sources.text(SUPERFW + URLEncoder.encode(file, "UTF-8").replace("+", "%20"));
+        } catch (IOException e) {
+            return out;
+        }
+        if (text == null) return out;
+        try {
+            org.json.JSONArray codes = new org.json.JSONObject(text).getJSONArray("codes");
+            for (int i = 0; i < codes.length(); i++) {
+                org.json.JSONObject o = codes.getJSONObject(i);
+                String name = o.optString("title").trim(), cb = o.optString("code").trim();
+                if (name.isEmpty() || cb.isEmpty()) continue;
+                Cheats.Cheat c = new Cheats.Cheat();
+                c.name = name;
+                // "8200055C+0000 82013290+423F": RetroArch keeps every word joined by +
+                c.props.put("code", cb.replaceAll("\\s+", "+"));
+                out.add(c);
+            }
+        } catch (org.json.JSONException ignored) {
+        }
+        return out;
     }
 
     /** The cheat store for one game started through RetroArch. */
@@ -225,36 +248,40 @@ final class RaCheats {
                 return c;
             }
 
-            /** Copies cheats from the Chinese packs or another core first, then libretro's database. */
+            /**
+             * Gathers cheats from every source switched on in Settings: the Chinese packs or another core's folder on
+             * the device, libretro's database, and SuperFW for GBA. The same code from two places is added once.
+             */
             @Override public int download() {
                 List<Cheats.Cheat> have = load();
-                List<Cheats.Cheat> found = new ArrayList<>();
-                File src = local(g, cmd);
-                if (src != null) found.addAll(read(src));
-                String sys = SYSTEMS.get(g.platform.system.toUpperCase(Locale.ROOT));
+                boolean any = false;
+                int added = 0;
+                if (Sources.on(Sources.LOCAL)) {
+                    File src = local(g, cmd);
+                    List<Cheats.Cheat> got = src == null ? new ArrayList<>() : read(src);
+                    if (!got.isEmpty()) { any = true; added += Sources.merge(have, got, src.getParentFile().getName()); }
+                }
+                String sysKey = g.platform.system.toUpperCase(Locale.ROOT);
+                String sys = SYSTEMS.get(sysKey);
                 String code = Covers.code(g);
-                if (found.isEmpty() && sys != null && code != null) {
-                    String name = index(ctx, g.platform.system.toUpperCase(Locale.ROOT)).get(code);
+                if (Sources.on(Sources.LIBRETRO_CHT) && sys != null && code != null) {
+                    String name = Covers.byCode(index(ctx, sysKey), code);
                     if (name != null) {
                         try {
                             String text = fetch(LIBRETRO + URLEncoder.encode(sys, "UTF-8").replace("+", "%20") + "/"
                                     + URLEncoder.encode(name, "UTF-8").replace("+", "%20"));
-                            if (text != null) found.addAll(parse(text));
+                            List<Cheats.Cheat> got = text == null ? new ArrayList<>() : parse(text);
+                            if (!got.isEmpty()) { any = true; added += Sources.merge(have, got, "libretro"); }
                         } catch (IOException ignored) {
                         }
                     }
                 }
-                if (found.isEmpty()) return -1;
-                java.util.Set<String> names = new java.util.HashSet<>();
-                for (Cheats.Cheat c : have) names.add(c.name);
-                int added = 0;
-                for (Cheats.Cheat c : found) {
-                    if (!c.props.containsKey("code") || !names.add(c.name)) continue;
-                    c.enabled = false;
-                    have.add(c);
-                    added++;
+                if (Sources.on(Sources.SUPERFW) && sysKey.equals("GBA")) {
+                    List<Cheats.Cheat> got = fromSuperFw(ctx, code);
+                    if (!got.isEmpty()) { any = true; added += Sources.merge(have, got, "SuperFW"); }
                 }
-                if (added > 0 && !save(have)) return -1;
+                if (!any) return -1;
+                if (added > 0 && !save(have)) return -2;
                 return added;
             }
         };

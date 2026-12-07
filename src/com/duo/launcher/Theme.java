@@ -53,30 +53,52 @@ final class Theme {
 
     private static void put(String key, int color) { props.put(key, String.format("#%08X", color)); }
 
+    /** How much of the background colour reaches backgrounds and cards: 0 none (neutral grey) .. 3 strong. */
+    static final float[] TINTS = {0f, 0.45f, 1f, 1.5f};
+    /** How light or deep backgrounds and cards are: lighter, normal, deeper, deepest. */
+    static final float[] DEPTHS = {-1f, 0f, 1f, 2f};
+    private static float tint = 1f, depth = 0f;
+
+    /** The background colour with its colour turned down (or up): mixed with the grey of the same brightness. */
+    private static int tinted(int base) {
+        int r = (base >> 16) & 255, g = (base >> 8) & 255, b = base & 255;
+        int grey = Math.round(r * 0.3f + g * 0.59f + b * 0.11f);
+        return 0xFF000000 | ch(grey + (r - grey) * tint) << 16 | ch(grey + (g - grey) * tint) << 8 | ch(grey + (b - grey) * tint);
+    }
+
+    private static int ch(float v) { return Math.max(0, Math.min(255, Math.round(v))); }
+
+    /** A surface's mix towards white (light mode) or black (dark mode), moved by the depth setting. */
+    private static float d(float f, boolean dark) { return Math.max(0.5f, Math.min(0.97f, f - depth * 0.045f)); }
+
+    /** The same for dark mode: a deeper surface is mixed further towards black. */
+    private static float dd(float f) { return Math.max(0.55f, Math.min(0.96f, f + depth * 0.035f)); }
+
     /** Fills every colour key of a full theme from a main and a background colour, for light and dark mode. */
     private static void derive(int accent, int base) {
         int white = 0xFFFFFFFF, black = 0xFF000000;
+        base = tinted(base);
         put("color.accent", accent);
-        put("color.shelf-top", mix(base, white, 0.93f));
-        put("color.shelf-bottom", mix(base, white, 0.83f));
-        put("color.card-soft", mix(base, white, 0.9f));
+        put("color.shelf-top", mix(base, white, d(0.93f, false)));
+        put("color.shelf-bottom", mix(base, white, d(0.83f, false)));
+        put("color.card-soft", mix(base, white, d(0.9f, false)));
         put("color.pill-text", mix(base, black, 0.62f));
         put("color.text", mix(base, black, 0.78f));
         put("color.text2", mix(base, black, 0.45f));
         put("color.key", mix(base, black, 0.5f));
-        put("color.footer-line", mix(base, white, 0.72f));
-        put("color.top-bg", mix(base, white, 0.9f));
+        put("color.footer-line", mix(base, white, d(0.72f, false)));
+        put("color.top-bg", mix(base, white, d(0.9f, false)));
         put("color.top-title", mix(base, black, 0.75f));
         put("color.top-text", mix(base, black, 0.45f));
-        put("color.backdrop-paper", mix(base, white, 0.9f));
+        put("color.backdrop-paper", mix(base, white, d(0.9f, false)));
         put("color.backdrop-ink", mix(base, black, 0.55f));
         put("dark.color.accent", mix(accent, white, 0.12f));
-        put("dark.color.shelf-top", mix(base, black, 0.82f));
-        put("dark.color.shelf-bottom", mix(base, black, 0.9f));
-        put("dark.color.card", mix(base, black, 0.76f));
-        put("dark.color.card-soft", mix(base, black, 0.7f));
-        put("dark.color.pill", mix(base, black, 0.72f));
-        put("dark.color.footer", mix(base, black, 0.87f));
+        put("dark.color.shelf-top", mix(base, black, dd(0.82f)));
+        put("dark.color.shelf-bottom", mix(base, black, dd(0.9f)));
+        put("dark.color.card", mix(base, black, dd(0.76f)));
+        put("dark.color.card-soft", mix(base, black, dd(0.7f)));
+        put("dark.color.pill", mix(base, black, dd(0.72f)));
+        put("dark.color.footer", mix(base, black, dd(0.87f)));
         put("dark.color.footer-line", mix(base, black, 0.7f));
         put("dark.color.text", mix(base, white, 0.9f));
         put("dark.color.text2", mix(base, white, 0.6f));
@@ -85,8 +107,8 @@ final class Theme {
         put("dark.color.key-text", mix(base, black, 0.85f));
         put("dark.color.top-title", mix(base, white, 0.92f));
         put("dark.color.top-text", mix(base, white, 0.65f));
-        put("dark.color.top-bg", mix(base, black, 0.88f));
-        put("dark.color.backdrop-paper", mix(base, black, 0.84f));
+        put("dark.color.top-bg", mix(base, black, dd(0.88f)));
+        put("dark.color.backdrop-paper", mix(base, black, dd(0.84f)));
         put("dark.color.backdrop-ink", mix(base, white, 0.82f));
     }
 
@@ -95,6 +117,8 @@ final class Theme {
         assets = c.getAssets();
         android.content.SharedPreferences prefs = c.getSharedPreferences("duo", Context.MODE_PRIVATE);
         String chosen = prefs.getString("theme", "");
+        tint = TINTS[Math.max(0, Math.min(TINTS.length - 1, prefs.getInt("theme.tint", 2)))];
+        depth = DEPTHS[Math.max(0, Math.min(DEPTHS.length - 1, prefs.getInt("theme.depth", 1)))];
         pack = null;
         for (File t : packs(c)) if (t.getName().equals(chosen)) pack = t;
         props.clear();
@@ -144,7 +168,7 @@ final class Theme {
      * A theme shared as <name>.zip in that folder is unpacked into <name>/ the first time it is seen.
      */
     static java.util.List<File> packs(Context c) {
-        java.util.List<File> out = new java.util.ArrayList<>();
+        java.util.List<File> out = new java.util.ArrayList<>(builtIn(c));
         android.os.storage.StorageManager sm = c.getSystemService(android.os.storage.StorageManager.class);
         for (android.os.storage.StorageVolume v : sm.getStorageVolumes()) {
             File themes = v.getDirectory() == null ? null : new File(v.getDirectory(), "DuoLauncher/themes");
@@ -166,6 +190,49 @@ final class Theme {
     }
 
     static File packDir() { return pack; }
+
+    /** Whether the colours come from a main and a background colour (a colour theme), so tint and depth apply. */
+    static boolean derived() { return props.containsKey("color.shelf-top") && (pack == null || props.containsKey("base-color")); }
+
+    /**
+     * Whole looks that come with the app (assets/themes/<name>/, laid out like a theme pack): unpacked into the app's
+     * own folder once per install or update, so they load the same way as packs the player adds.
+     */
+    static java.util.List<File> builtIn(Context c) {
+        java.util.List<File> out = new java.util.ArrayList<>();
+        try {
+            String[] names = c.getAssets().list("themes");
+            if (names == null) return out;
+            long stamp = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+            File root = new File(c.getFilesDir(), "themes");
+            for (String n : names) {
+                File d = new File(root, n), mark = new File(d, ".installed-" + stamp);
+                if (!mark.isFile()) {
+                    deleteTree(d);
+                    copyAssets(c.getAssets(), "themes/" + n, d);
+                    mark.createNewFile();
+                }
+                if (new File(d, "theme.txt").isFile()) out.add(d);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    static boolean isBuiltIn(Context c, File pack) {
+        return pack != null && pack.getParentFile() != null && pack.getParentFile().equals(new File(c.getFilesDir(), "themes"));
+    }
+
+    private static void copyAssets(AssetManager am, String path, File dest) throws IOException {
+        String[] kids = am.list(path);
+        if (kids != null && kids.length > 0) {
+            dest.mkdirs();
+            for (String k : kids) copyAssets(am, path + "/" + k, new File(dest, k));
+            return;
+        }
+        dest.getParentFile().mkdirs();
+        try (InputStream in = am.open(path); java.io.OutputStream o = new FileOutputStream(dest)) { Backups.copy(in, o); }
+    }
 
     /** Unpacks a theme zip; a zip holding a single top folder is flattened into {@code dest}. */
     private static void deleteTree(File f) {
@@ -233,12 +300,18 @@ final class Theme {
 
     /** Display name of a theme folder (its "name:" line, else the folder name). */
     static String packName(File t) {
+        // "name.zh-CN: 像素" in the player's language wins over the plain "name:"
+        String own = "name." + I18n.code().toLowerCase(java.util.Locale.ROOT) + ":", plain = null;
         try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(new File(t, "theme.txt")), java.nio.charset.StandardCharsets.UTF_8))) {
             String line;
-            while ((line = r.readLine()) != null) if (line.toLowerCase(java.util.Locale.ROOT).startsWith("name:")) return line.substring(5).trim();
+            while ((line = r.readLine()) != null) {
+                String low = line.toLowerCase(java.util.Locale.ROOT);
+                if (low.startsWith(own)) return line.substring(own.length()).trim();
+                if (low.startsWith("name:") && plain == null) plain = line.substring(5).trim();
+            }
         } catch (IOException ignored) {
         }
-        return t.getName();
+        return plain != null ? plain : t.getName();
     }
 
     /**

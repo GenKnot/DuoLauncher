@@ -156,7 +156,8 @@ final class Sniff {
     private static String zip(File f) throws IOException {
         String found = null;
         int files = 0;
-        try (ZipFile z = new ZipFile(f)) {
+        // names inside may be GBK or Shift-JIS: read as Latin-1 (UTF-8 would fail on them), only the extension matters
+        try (ZipFile z = new ZipFile(f, java.nio.charset.StandardCharsets.ISO_8859_1)) {
             for (Enumeration<? extends ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
                 ZipEntry e = en.nextElement();
                 if (e.isDirectory()) continue;

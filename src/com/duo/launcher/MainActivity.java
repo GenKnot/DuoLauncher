@@ -75,6 +75,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Library.detectDevice(this);
         // emulators such as DraStic take plain file paths in extras; allow file:// data too
         StrictMode.setVmPolicy(new StrictMode.VmPolicy.Builder().build());
         prefs = getSharedPreferences("duo", MODE_PRIVATE);
@@ -102,6 +103,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         Storage.init(this);
         prefs.registerOnSharedPreferenceChangeListener(copyWatch);
         TopView.prefs = prefs;
+        Sources.prefs = prefs;
         loadSeenNew();
         // RetroArch keeps the config file the game's launch line names (its own retroarch.cfg): that one shows Retroid's
         // per-system frames at full size. Retroid's per-screen retroarch1920x1080.cfg draws every game small inside
@@ -126,6 +128,24 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (top != null) top.resumeTick();
         hideBars();
         applyDisplayMode();
+        // an emulator that ignored the screen it was given covered this window instead: back to normal
+        if (gameElsewhere && GameHost.gameOnTop()) {
+            // back from an app opened here while the game still runs on the other screen: the shelf (or the black
+            // page) comes back here, and the game's screen is left alone
+            if (elsewhereMode().equals("launcher")) shelfHere();
+            lastInput = SystemClock.uptimeMillis();
+            main.removeCallbacks(elsewhereIdle);
+            main.postDelayed(elsewhereIdle, 30_000);
+            return;
+        }
+        if (gameElsewhere) {
+            // the emulator ignored the screen it was given and covered this window instead: back to normal
+            gameElsewhere = false;
+            GameHost.close();
+            main.removeCallbacks(dimNote);
+            main.removeCallbacks(elsewhereIdle);
+            if (elsewhereNote != null) { host.removeView(elsewhereNote); elsewhereNote = null; elsewhereText = null; }
+        }
         finishPlaySession();
         if (sfx != null) sfx.resumeMusic();
         lastInput = SystemClock.uptimeMillis();
@@ -188,7 +208,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         Library.paused = true;
         if (icons != null) icons.trim();
         // emulators drive the second screen themselves
-        if (pres != null) { pres.dismiss(); pres = null; shelf = null; }
+        // (with the screens swapped the shelf is in this window, not the second one: take it out before forgetting it)
+        if (pres != null) { pres.dismiss(); pres = null; if (!swapped) shelf = null; }
         if (swapped && shelf != null) { host.removeView(shelf); shelf = null; }
         getSystemService(DisplayManager.class).unregisterDisplayListener(displays);
         super.onPause();
@@ -253,7 +274,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     }
 
     private void showShelf() {
-        if (pres != null) return;
+        // a game has the other screen: a second window there now would cover it
+        if (pres != null || gameElsewhere) return;
         DisplayManager dm = getSystemService(DisplayManager.class);
         Display mine = windowDisplay();
         Display target = null;
@@ -280,10 +302,12 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         swapped = mine != null && shelfInThisWindow(mine, target);
         if (swapped) {
             if (top.getParent() != null) ((android.view.ViewGroup) top.getParent()).removeView(top);
+            if (shelf != null && shelf.getParent() != host) shelf = null;
             if (shelf == null) {
                 shelf = new ShelfView(this, shelfState, icons, this);
-                host.addView(shelf, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                host.addView(shelf, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
             }
+            dropStrayShelves();
         } else if (top.getParent() != host) {
             if (shelf != null) { host.removeView(shelf); shelf = null; }
             if (top.getParent() != null) ((android.view.ViewGroup) top.getParent()).removeView(top);
@@ -593,6 +617,224 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         return null;
     }
 
+    // ---- which screen a game opens on ----
+
+    /** "upper" or "lower" as chosen for the game, else for its console; null: the emulator's own (main) screen. */
+    private String chosenScreen(Object item) {
+        if (item instanceof Library.Game) {
+            Library.Game g = (Library.Game) item;
+            String own = prefs.getString("scr:" + g.key(), null);
+            String p = own != null ? own : g.platform == null ? null : prefs.getString("pscr:" + g.platform.name, null);
+            return p != null ? p : prefs.getString("screenAll", null);
+        }
+        return item instanceof Library.Platform ? prefs.getString("pscr:" + ((Library.Platform) item).name, prefs.getString("screenAll", null)) : null;
+    }
+
+    /** The screen Android opens apps on (where this window is) is the upper one: true on the Duo, false on the RG DS. */
+    private boolean mainIsUpper() { return !swapped; }
+
+    /** Where games open when neither they nor their console say: the general setting, else Android's main screen. */
+    private boolean defaultUpper() {
+        String all = prefs.getString("screenAll", null);
+        return all != null ? all.equals("upper") : mainIsUpper();
+    }
+
+    private String screenName(boolean upper) { return t(upper ? S.SCREEN_UPPER : S.SCREEN_LOWER); }
+
+    @Override public String screenLabel(Object item) {
+        if (pres == null) return null;
+        String own = item instanceof Library.Game ? prefs.getString("scr:" + ((Library.Game) item).key(), null) : chosenScreen(item);
+        if (own != null) return screenName(own.equals("upper"));
+        if (item instanceof Library.Game) {
+            String p = chosenScreen(item);
+            return I18n.f(S.SCREEN_FOLLOW, screenName(p != null ? p.equals("upper") : defaultUpper()));
+        }
+        return screenName(own != null ? own.equals("upper") : defaultUpper());
+    }
+
+    @Override public void onPickScreen(Object item, ShelfView.Menu parent) {
+        if (shelf == null) return;
+        boolean game = item instanceof Library.Game;
+        String title = game ? ((Library.Game) item).title : ((Library.Platform) item).title();
+        ShelfView.Menu m = new ShelfView.Menu(t(S.GAME_SCREEN), title);
+        m.parent = parent;
+        String key = game ? "scr:" + ((Library.Game) item).key() : "pscr:" + ((Library.Platform) item).name;
+        String cur = prefs.getString(key, null);
+        Runnable back = () -> { if (parent != null && parent.reopen != null) parent.reopen.run(); else shelf.closeMenu(); };
+        java.util.function.Consumer<String> set = v -> {
+            SharedPreferences.Editor e = prefs.edit();
+            if (v == null) e.remove(key); else e.putString(key, v);
+            if (!game) for (Library.Platform src : ((Library.Platform) item).mergedFrom) {
+                if (v == null) e.remove("pscr:" + src.name); else e.putString("pscr:" + src.name, v);
+            }
+            e.apply();
+            shelf.closeMenu();
+            shelf.openEmulatorMenu();
+        };
+        if (game) {
+            String p = chosenScreen(((Library.Game) item).platform);
+            m.add(I18n.f(S.SCREEN_FOLLOW, screenName(p != null ? p.equals("upper") : defaultUpper())), cur == null, () -> set.accept(null))
+                    .hint(t(S.H_FOLLOW_PLATFORM));
+        }
+        boolean upperNow = cur != null ? cur.equals("upper") : !game && defaultUpper();
+        boolean lowerNow = cur != null ? cur.equals("lower") : !game && !defaultUpper();
+        // a console set to what the general setting says follows it (and any later change of it)
+        m.add(screenName(true), upperNow, () -> set.accept(!game && defaultUpper() ? null : "upper")).hint(t(S.H_SCREEN_UPPER));
+        m.add(screenName(false), lowerNow, () -> set.accept(!game && !defaultUpper() ? null : "lower")).hint(t(S.H_SCREEN_LOWER));
+        m.onBack = back;
+        shelf.showMenu(m);
+    }
+
+    // ---- a game on the other screen: this window stays up, so Android does not pause it ----
+
+    /** A game runs on the screen of the second window (the presentation, taken down for it). */
+    private boolean gameElsewhere;
+    private long lastTouchAt;
+    private android.view.View elsewhereNote, elsewhereText;
+
+    /** What this screen does while the game is on the other one: "note" (words, then black), "black", or "launcher". */
+    private String elsewhereMode() { return prefs.getString("elsewhere", "note"); }
+
+    /**
+     * This window goes quiet as if a game had covered it. Its screen then shows a note that fades to black, stays
+     * black, or stays the launcher, free for other apps (a video, a browser) while the game runs on the other screen.
+     */
+    private void enterGameElsewhere(boolean onUpper) {
+        gameElsewhere = true;
+        elsewhereUpper = onUpper;
+        if (pres != null) { try { pres.dismiss(); } catch (RuntimeException ignored) { } pres = null; if (!swapped) shelf = null; }
+        if (shelf != null && shelfState.menu != null) shelf.closeMenu();
+        boolean useHere = elsewhereMode().equals("launcher");
+        if (useHere) shelfHere();
+        main.removeCallbacks(copyTick);
+        stopBanner();
+        main.removeCallbacks(idleCheck);
+        if (saving) stopSaver();
+        if (sfx != null) sfx.pauseMusic();
+        if (voice != null) { voice.stop(); voice = null; }
+        closeChat();
+        closeKeyboard();
+        if (top != null) { top.reset(); top.pauseTick(); }
+        stopRepeat();
+        if (useHere) {
+            // left to the player; after a while untouched it goes black, so a still picture cannot mark an OLED screen
+            lastInput = SystemClock.uptimeMillis();
+            main.removeCallbacks(elsewhereIdle);
+            main.postDelayed(elsewhereIdle, 30_000);
+            return;
+        }
+        Library.paused = true;
+        if (icons != null) icons.trim();
+        showElsewhereNote(elsewhereMode().equals("black"));
+    }
+
+    private boolean elsewhereUpper;
+
+    /** "launcher" mode: the shelf on this screen (on the Duo it lived in the second window) until the game is over. */
+    private void shelfHere() {
+        if (shelf == null || shelf.getParent() != host) {
+            if (top.getParent() != null) ((android.view.ViewGroup) top.getParent()).removeView(top);
+            if (shelf != null && shelf.getParent() != null) ((android.view.ViewGroup) shelf.getParent()).removeView(shelf);
+            shelf = new ShelfView(this, shelfState, icons, this);
+            host.addView(shelf, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            fillNewShelf();
+        }
+        dropStrayShelves();
+    }
+
+    /**
+     * Only the shelf the keys go to may be on this screen: one left over from an earlier layout would show menus the
+     * gamepad no longer moves.
+     */
+    private void dropStrayShelves() {
+        for (int i = host.getChildCount() - 1; i >= 0; i--) {
+            android.view.View v = host.getChildAt(i);
+            if (v instanceof ShelfView && v != shelf) host.removeViewAt(i);
+        }
+    }
+
+    /** In "launcher" mode: two minutes without a touch or key here, and the screen goes black until the next one. */
+    private final Runnable elsewhereIdle = new Runnable() {
+        @Override public void run() {
+            if (!gameElsewhere || elsewhereNote != null) return;
+            if (SystemClock.uptimeMillis() - lastInput > 120_000) showElsewhereNote(true);
+            else main.postDelayed(this, 30_000);
+        }
+    };
+
+    /** The black page over this screen, its words shown for a moment unless it starts dark. */
+    private void showElsewhereNote(boolean dark) {
+        if (elsewhereNote != null) return;
+        android.widget.TextView note = new android.widget.TextView(this);
+        note.setTextColor(0xFF9AA0A6);
+        note.setGravity(android.view.Gravity.CENTER);
+        note.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getResources().getDisplayMetrics().widthPixels / 34f);
+        int pad = getResources().getDisplayMetrics().widthPixels / 12;
+        note.setPadding(pad, 0, pad, 0);
+        note.setLineSpacing(0, 1.3f);
+        boolean useHere = elsewhereMode().equals("launcher");
+        note.setText(I18n.f(S.PLAYING_ELSEWHERE, screenName(elsewhereUpper)) + "\n\n"
+                + t(useHere ? S.H_PLAYING_ELSEWHERE_USE : S.H_PLAYING_ELSEWHERE));
+        // a lit line left on for a whole game marks an OLED screen: the words fade out and the screen stays black
+        // (pixels off); a touch shows them for a moment, and a touch while they show acts
+        note.setOnClickListener(v -> {
+            if (note.getAlpha() < 0.5f) wakeNote(note);
+            else if (useHere) hideElsewhereNote();
+            else leaveGameElsewhere();
+        });
+        // the black stays when the words fade (only they go transparent)
+        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        box.setBackgroundColor(0xFF000000);
+        box.addView(note, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        elsewhereNote = box;
+        elsewhereText = note;
+        host.addView(box, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        if (dark) note.setAlpha(0f); else wakeNote(note);
+    }
+
+    /** "launcher" mode: the black page goes and the launcher is there to use again. */
+    private void hideElsewhereNote() {
+        main.removeCallbacks(dimNote);
+        if (elsewhereNote != null) { host.removeView(elsewhereNote); elsewhereNote = null; elsewhereText = null; }
+        lastInput = SystemClock.uptimeMillis();
+        main.removeCallbacks(elsewhereIdle);
+        main.postDelayed(elsewhereIdle, 30_000);
+    }
+
+    private final Runnable dimNote = () -> { if (elsewhereText != null) elsewhereText.animate().alpha(0f).setDuration(600).start(); };
+
+    /** The words on the black screen for five seconds. */
+    private void wakeNote(android.view.View note) {
+        note.animate().cancel();
+        note.setAlpha(1f);
+        main.removeCallbacks(dimNote);
+        main.postDelayed(dimNote, 5000);
+    }
+
+    /** The game is over (or the player says so): the session is counted and both screens come back. */
+    private void leaveGameElsewhere() {
+        if (!gameElsewhere) return;
+        gameElsewhere = false;
+        GameHost.close();
+        main.removeCallbacks(dimNote);
+        main.removeCallbacks(elsewhereIdle);
+        if (elsewhereNote != null) { host.removeView(elsewhereNote); elsewhereNote = null; elsewhereText = null; }
+        Library.paused = false;
+        finishPlaySession();
+        if (top != null) top.resumeTick();
+        if (sfx != null) sfx.resumeMusic();
+        lastInput = SystemClock.uptimeMillis();
+        main.removeCallbacks(idleCheck);
+        main.postDelayed(idleCheck, 15_000);
+        main.removeCallbacks(copyTick);
+        main.postDelayed(copyTick, 30_000);
+        showShelf();
+        if (shelf != null && lib != null) {
+            shelf.setRecent(recentGames());
+            if (shelfState.menu == null) onFocus(shelf.selected());
+        }
+    }
+
     @Override public void onChoose(Object item, String cmd) {
         String k = item instanceof Library.Game ? "emu:" + ((Library.Game) item).key() : "pemu:" + ((Library.Platform) item).name;
         SharedPreferences.Editor e = prefs.edit();
@@ -629,12 +871,80 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         String mode = prefs.getString("mode", "system");
         look.add(t(S.DISPLAY_MODE) + "  ·  " + t(mode.equals("dark") ? S.MODE_DARK : mode.equals("light") ? S.MODE_LIGHT : S.MODE_SYSTEM),
                 false, () -> showDisplayModeMenu(look));
+        String styleNow = prefs.getString("homeStyle", "");
+        int styleIdx = styleNow.equals("pages") ? 1 : styleNow.equals("cross") ? 2 : 0;
+        S[] styleNames = {S.STYLE_FOLDERS, S.STYLE_PAGES, S.STYLE_CROSS}, styleHints = {S.H_STYLE_FOLDERS, S.H_STYLE_PAGES, S.H_STYLE_CROSS};
+        look.add(t(S.HOME_STYLE) + "  ·  " + t(styleNames[styleIdx]), false, () -> {
+            ShelfView.Menu hm = new ShelfView.Menu(t(S.HOME_STYLE), null);
+            hm.parent = look;
+            String[] ids = {"", "pages", "cross"};
+            for (int k = 0; k < ids.length; k++) {
+                String id = ids[k];
+                hm.add(t(styleNames[k]), k == styleIdx, () -> setHomeStyle(id)).hint(t(styleHints[k]));
+            }
+            hm.sel = styleIdx;
+            shelf.showMenu(hm);
+        }).hint(t(styleHints[styleIdx]));
+        if (styleIdx == 1) {
+            // channel pages: one calm colour unless the player wants it to follow the chosen platform
+            boolean tintOn = ShelfView.pagesTint;
+            look.toggle(t(S.PAGES_TINT), tintOn, () -> {
+                prefs.edit().putBoolean("pagesTint", !tintOn).apply();
+                ShelfView.pagesTint = !tintOn;
+                if (shelf != null) { shelf.invalidate(); shelf.fireFocus(); }
+                onSettings();
+            }).hint(t(S.H_PAGES_TINT));
+        }
+        if (styleIdx == 2) {
+            // the cross menu's own choices: its background and its icons
+            int bgMode = ShelfView.crossBgMode;
+            S[] bgNames = {S.CROSS_BG_FIXED, S.CROSS_BG_MONTH, S.CROSS_BG_FOLLOW}, bgHints = {S.H_CROSS_BG_FIXED, S.H_CROSS_BG_MONTH, S.H_CROSS_BG_FOLLOW};
+            look.add(t(S.CROSS_BG) + "  ·  " + t(bgNames[bgMode]), false, () -> showCrossBgMenu(look)).hint(t(bgHints[bgMode]));
+            look.add(t(S.CROSS_ICONS) + "  ·  " + t(ShelfView.crossWhite ? S.CROSS_ICONS_WHITE : S.CROSS_ICONS_COLOUR), false, () -> {
+                ShelfView.crossWhite = !ShelfView.crossWhite;
+                prefs.edit().putBoolean("crossWhite", ShelfView.crossWhite).apply();
+                onSettings();
+            });
+        }
         look.add(t(S.APPEARANCE), false, () -> showAppearanceMenu(look));
         boolean swapPref = prefs.getBoolean("swapScreens", false);
         look.toggle(t(S.SWAP_SCREENS), swapPref, () -> swapAndConfirm(this::onSettings, this::onSettings))
                 .hint(t(S.H_SWAP_SCREENS));
+        if (pres != null || swapped) {
+            boolean up = defaultUpper();
+            look.add(t(S.SCREEN_ALL) + "  ·  " + screenName(up), false, () -> {
+                ShelfView.Menu sm = new ShelfView.Menu(t(S.SCREEN_ALL), null);
+                sm.parent = look;
+                for (boolean u : new boolean[]{true, false})
+                    sm.add(screenName(u), u == up, () -> {
+                        // Android's own screen needs no setting: it is what every game did before
+                        if (u == mainIsUpper()) prefs.edit().remove("screenAll").apply();
+                        else prefs.edit().putString("screenAll", u ? "upper" : "lower").apply();
+                        onSettings();
+                    }).hint(t(u ? S.H_SCREEN_UPPER : S.H_SCREEN_LOWER));
+                sm.sel = up ? 0 : 1;
+                shelf.showMenu(sm);
+            }).hint(t(S.H_SCREEN_ALL));
+        }
+        S[] modes = {S.ELSEWHERE_NOTE, S.ELSEWHERE_BLACK, S.ELSEWHERE_LAUNCHER};
+        String[] keys = {"note", "black", "launcher"};
+        int now = Math.max(0, java.util.Arrays.asList(keys).indexOf(elsewhereMode()));
+        look.add(t(S.ELSEWHERE) + "  ·  " + t(modes[now]), false, () -> {
+            ShelfView.Menu em = new ShelfView.Menu(t(S.ELSEWHERE), null);
+            em.parent = look;
+            for (int i = 0; i < keys.length; i++) {
+                String k = keys[i];
+                em.add(t(modes[i]), i == now, () -> { prefs.edit().putString("elsewhere", k).apply(); onSettings(); })
+                        .hint(t(i == 0 ? S.H_ELSEWHERE_NOTE : i == 1 ? S.H_ELSEWHERE_BLACK : S.H_ELSEWHERE_LAUNCHER));
+            }
+            em.sel = now;
+            shelf.showMenu(em);
+        }).hint(t(S.H_ELSEWHERE));
         File pack = Theme.packDir();
-        look.add(t(S.THEME) + "  ·  " + (pack == null ? t(S.DEFAULT) : Theme.packName(pack)), false, () -> showThemeMenu(look));
+        String themeNow = prefs.getString("theme", "");
+        String themeName = pack != null ? Theme.packName(pack) : themeNow.equals("custom") ? t(S.CUSTOM_COLORS)
+                : themeNow.startsWith("preset:") ? presetName(themeNow) : t(S.DEFAULT);
+        look.add(t(S.THEME) + "  ·  " + themeName, false, () -> showThemeMenu(look));
         int fontRow = look.labels.size();
         look.add(t(S.FONT_SIZE) + "  ·  " + t(TEXT_SIZE_NAMES[prefs.getInt("textScale", 1)]), false, () -> showTextSizeMenu(fontRow));
         int padRow = look.labels.size();
@@ -695,6 +1005,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 () -> showNameCleanMenu(games, 0, new boolean[1]));
         if (!hiddenGames.isEmpty())
             games.add(t(S.HIDDEN_GAMES) + "  ·  " + hiddenGames.size(), false, () -> showHiddenGamesMenu(games, 0));
+        games.add(t(S.SOURCES) + "  ·  " + Sources.countOn() + " / " + Sources.ALL.length, false, () -> showSourcesMenu(games, 0))
+                .hint(t(S.H_SOURCES));
         boolean badges = prefs.getBoolean("newBadges", true);
         games.toggle(t(S.NEW_BADGES), badges, () -> {
             prefs.edit().putBoolean("newBadges", !badges).apply();
@@ -1074,7 +1386,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 shelf.closeMenu();
                 shelf.refresh();
             });
-            for (int c : Theme.SWATCHES) cm.add(String.format(Locale.ROOT, "#%06X", c & 0xFFFFFF), false, c, null, () -> {
+            for (int c : Theme.SWATCHES) cm.add(colorName(c), false, c, null, () -> {
                 prefs.edit().putInt("tool." + id + ".color", c).apply();
                 loadToolLooks();
                 shelf.closeMenu();
@@ -1147,7 +1459,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 aiNow != null, () -> showAiMenu(m, 0)).hint(t(S.AI_HINT));
         AiImage imgNow = AiImage.from(prefs);
         m.add(t(S.AI_IMAGES) + "  ·  " + (imgNow == null ? t(S.OFF) : imgNow.model.isEmpty() ? AiImage.DEFAULT_MODEL : imgNow.model),
-                imgNow != null, () -> showImageAiMenu(m, 0)).hint(t(S.AI_IMAGES_HINT));
+                imgNow != null, () -> { imageMenuBack = null; showImageAiMenu(m, 0); }).hint(t(S.AI_IMAGES_HINT));
         m.add(t(S.TTS_REPLY) + "  ·  " + ttsName(Speaker.provider(prefs)), Speaker.ready(prefs), () -> showVoiceMenu(m, 0)).hint(t(S.TTS_HINT));
         m.add(t(S.AI_ON_PHONE), false, this::showWifiMenu);
         m.sel = Math.max(0, Math.min(sel, m.labels.size() - 1));
@@ -1219,12 +1531,30 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         shelf.showMenu(m);
     }
 
+    /** Where B leaves the picture settings when they were opened because a picture needed a key; null = Settings. */
+    private Runnable imageMenuBack;
+
+    /** A picture was asked for without a key: the picture settings open right away, and B goes back to where it was. */
+    private void askImageKey() {
+        Toast.makeText(this, t(S.AI_IMAGES_NEEDED), Toast.LENGTH_LONG).show();
+        if (shelf == null) return;
+        final ShelfView.Menu was = shelfState.menu;
+        imageMenuBack = () -> {
+            imageMenuBack = null;
+            if (was != null) shelf.showMenu(was);
+            else shelf.closeMenu();
+        };
+        showImageAiMenu(was, 0);
+    }
+
     private void showImageAiMenu(ShelfView.Menu parent, int sel) {
         String key = prefs.getString("img.key", "");
+        AiImage now = AiImage.from(prefs);
         ShelfView.Menu m = new ShelfView.Menu(t(S.AI_IMAGES), t(S.AI_IMAGES_HINT));
         m.parent = parent;
-        m.onBack = () -> backToSettings(parent);
-        m.add(t(S.API_KEY) + "  ·  " + (key.isEmpty() ? t(S.NOT_SET) : Ai.masked(key)), !key.isEmpty(),
+        final Runnable back = imageMenuBack;
+        m.onBack = back != null ? back : () -> backToSettings(parent);
+        m.add(t(S.API_KEY) + "  ·  " + (!key.isEmpty() ? Ai.masked(key) : now != null && now.shared ? t(S.AI_IMG_SHARED) : t(S.NOT_SET)), now != null,
                 () -> askText(t(S.API_KEY), "", k -> { prefs.edit().putString("img.key", k.trim()).apply(); showImageAiMenu(parent, 0); }));
         String model = prefs.getString("img.model", "");
         m.add(t(S.AI_MODEL) + "  ·  " + (model.isEmpty() ? AiImage.DEFAULT_MODEL : model), false,
@@ -1233,6 +1563,17 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         m.add(t(S.AI_URL) + "  ·  " + (url.isEmpty() ? AiImage.DEFAULT_URL : url), false,
                 () -> askText(t(S.AI_URL), url.isEmpty() ? AiImage.DEFAULT_URL : url, v -> { prefs.edit().putString("img.url", v.trim()).apply(); showImageAiMenu(parent, 2); }));
         m.add(t(S.AI_ON_PHONE), false, this::showWifiMenu);
+        // one small picture: tells at once whether the key can draw, instead of finding out on the first cover
+        m.add(t(S.AI_IMG_TEST), false, () -> {
+            AiImage ai = AiImage.from(prefs);
+            if (ai == null) { Toast.makeText(this, t(S.AI_IMAGES_NEEDED), Toast.LENGTH_LONG).show(); return; }
+            Toast.makeText(this, t(S.AI_DRAWING), Toast.LENGTH_LONG).show();
+            runInBackground(() -> {
+                android.graphics.Bitmap b = ai.generate("A small cute red apple as a glossy 3D clay toy, plain white background, no text.", "1024x1024");
+                return () -> Toast.makeText(this, b != null ? I18n.f(S.AI_IMG_TEST_OK, ai.model) : I18n.f(S.AI_IMG_FAILED, ai.error),
+                        Toast.LENGTH_LONG).show();
+            });
+        });
         if (!key.isEmpty()) m.add(t(S.REMOVE_KEY), false, () -> { prefs.edit().remove("img.key").apply(); showImageAiMenu(parent, 0); });
         m.sel = Math.min(sel, m.labels.size() - 1);
         shelf.showMenu(m);
@@ -1404,7 +1745,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     private void aiPicture(Library.Platform p, String kind, Runnable then) {
         AiImage ai = AiImage.from(prefs);
-        if (ai == null) { Toast.makeText(this, t(S.AI_IMAGES_NEEDED), Toast.LENGTH_LONG).show(); return; }
+        if (ai == null) { askImageKey(); return; }
         boolean icon = kind.equals(Theme.CONSOLE);
         String subject = p.name.startsWith("tool-") ? toolSubject(p.name.substring(5), p.title())
                 : p.isCustom() ? p.title() : p.name.startsWith("series-") ? p.title() + " video game series: one iconic object or creature from it"
@@ -1420,7 +1761,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 }
                 boolean done = ok;
                 main.post(() -> {
-                    Toast.makeText(this, done ? t(S.SAVED) : I18n.f(S.AI_FAILED, ai.error), Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, done ? t(S.SAVED) : I18n.f(S.AI_IMG_FAILED, ai.error), Toast.LENGTH_LONG).show();
                     Theme.forgetPlatform(p.name);
                     if (shelf != null) then.run();
                 });
@@ -1431,7 +1772,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     /** The dark-mode backdrop of an owner, redrawn by the image service from its light one as clean line art. */
     private void aiDarkCut(String owner, android.graphics.Bitmap light, Runnable then) {
         AiImage ai = AiImage.from(prefs);
-        if (ai == null) { Toast.makeText(this, t(S.AI_IMAGES_NEEDED), Toast.LENGTH_LONG).show(); return; }
+        if (ai == null) { askImageKey(); return; }
         if (light == null) { Toast.makeText(this, t(S.NONE_FOUND), Toast.LENGTH_SHORT).show(); return; }
         Toast.makeText(this, t(S.AI_DRAWING), Toast.LENGTH_LONG).show();
         new Thread(() -> {
@@ -1450,7 +1791,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }
             boolean done = ok;
             main.post(() -> {
-                Toast.makeText(this, done ? t(S.SAVED) : I18n.f(S.AI_FAILED, ai.error), Toast.LENGTH_LONG).show();
+                Toast.makeText(this, done ? t(S.SAVED) : I18n.f(S.AI_IMG_FAILED, ai.error), Toast.LENGTH_LONG).show();
                 Theme.forgetPlatform(owner);
                 if (shelf != null) then.run();
             });
@@ -1487,7 +1828,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     }
 
     private void showAiPicturesMenu() {
-        if (AiImage.from(prefs) == null) { Toast.makeText(this, t(S.AI_IMAGES_NEEDED), Toast.LENGTH_LONG).show(); return; }
+        if (AiImage.from(prefs) == null) { askImageKey(); return; }
         ShelfView.Menu m = new ShelfView.Menu(t(S.AI_PICTURES), t(S.AI_PICTURES_HINT));
         m.parent = shelfState.menu;
         // each kind says how many games lack it, so the next page's numbers are no surprise
@@ -1577,7 +1918,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             String err = made < games.size() && !stop.get() ? ai.error : null;
             main.post(() -> {
                 imageJob = null;
-                Toast.makeText(this, I18n.f(S.AI_PICTURES_DONE, made) + (err != null ? "\n" + I18n.f(S.AI_FAILED, err) : ""), Toast.LENGTH_LONG).show();
+                Toast.makeText(this, I18n.f(S.AI_PICTURES_DONE, made) + (err != null ? "\n" + I18n.f(S.AI_IMG_FAILED, err) : ""), Toast.LENGTH_LONG).show();
                 for (Library.Game g : games) icons.forget(g, ownMediaDir(g));
                 if (made > 0) load();
             });
@@ -1780,7 +2121,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         tools.add(t(S.PROBLEMS) + (lastProblems == null || lib != lastProblems.lib ? "" : "  ·  " + lastProblems.total()), false,
                 () -> showProblems(tools)).hint(t(S.H_PROBLEMS));
         tools.add(t(S.STORAGE), false, this::showStorage);
-        tools.add(t(S.FILL_COVERS), false, this::fillCovers);
+        tools.add(t(S.FILL_COVERS), false, () -> fetchCoversHere(tools, () -> shelf.showMenu(tools)));
         data.add(t(S.BACKUP_SAVES), false, () -> runInBackground(() -> {
             File out = Backups.backup(Backups.folder(volumeRoots()));
             prefs.edit().putLong("unbackedPlay", 0).apply();
@@ -2994,7 +3335,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     /** Settings → Tools: a clay icon for every genre folder that has no picture yet. */
     private void confirmGenreIcons() {
-        if (AiImage.from(prefs) == null) { Toast.makeText(this, t(S.AI_IMAGES_NEEDED), Toast.LENGTH_LONG).show(); return; }
+        if (AiImage.from(prefs) == null) { askImageKey(); return; }
         List<String> ids = new ArrayList<>();
         for (Library.Platform g : shelfState.genres) if (!Theme.isCustom(g.name, Theme.CONSOLE)) ids.add(g.name.substring("genre-".length()));
         ShelfView.Menu m = new ShelfView.Menu(t(S.AI_GENRE_ICONS), ids.isEmpty() ? null : I18n.f(S.AI_PICTURES_CONFIRM, ids.size(), Math.max(1, ids.size() / 2)));
@@ -3036,7 +3377,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             String err = made < ids.size() && !stop.get() ? ai.error : null;
             main.post(() -> {
                 imageJob = null;
-                Toast.makeText(this, I18n.f(S.AI_PICTURES_DONE, made) + (err != null ? "\n" + I18n.f(S.AI_FAILED, err) : ""), Toast.LENGTH_LONG).show();
+                Toast.makeText(this, I18n.f(S.AI_PICTURES_DONE, made) + (err != null ? "\n" + I18n.f(S.AI_IMG_FAILED, err) : ""), Toast.LENGTH_LONG).show();
                 if (shelf != null) shelf.refresh();
             });
         }, "genre-icons").start();
@@ -3079,17 +3420,6 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     }
 
     /** Same platform, same file size and the same name once tags and punctuation are ignored. */
-    /** Downloads the covers that are missing, in the background. */
-    private void fillCovers() {
-        runInBackground(() -> {
-            int n = Covers.fetchMissing(this, lib, pct -> { });
-            return () -> {
-                Toast.makeText(this, I18n.f(S.COVERS_DONE, n), Toast.LENGTH_LONG).show();
-                if (n > 0) load();
-            };
-        });
-    }
-
     // ---- the problem centre: everything that may need the player, gathered in one place ----
 
     private static final class Problems {
@@ -3105,14 +3435,18 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     private Problems lastProblems;
 
     /** Looks through the library; slow on a big card (it checks files), so never on the main thread. */
-    private Problems findProblems(Library l) {
+    private Problems findProblems(Library l) { return findProblems(l, (d, n, w) -> { }); }
+
+    private Problems findProblems(Library l, Covers.Progress progress) {
         Problems pr = new Problems();
         pr.lib = l;
         pr.perms = !Environment.isExternalStorageManager() || !hasUsageAccess();
         if (l == null) return pr;
         android.content.pm.PackageManager pm = getPackageManager();
         java.util.Set<Library.Game> seen = new HashSet<>();
+        int at = 0;
         for (Library.Platform p : l.platforms) {
+            progress.at(at++, l.platforms.size(), p.title());
             if (p.isCustom() || p.system.equals("ANDROID") || p.system.equals("APPS") || ShelfView.isGenre(p)) continue;
             boolean unsorted = Library.UNSORTED.equals(p.system);
             for (Library.Game g : p.games) {
@@ -3125,10 +3459,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             if (unsorted || p.games.isEmpty() || p.games.get(0).pkg != null) continue;
             // the console's emulator: the one chosen, else Pegasus' or the built-in default
             String cmd = platformCmd(p), pkg = Library.packageOf(cmd);
-            boolean works = pkg != null ? Library.installed(pm, pkg) || Library.installedFork(cmd, pm) != null : cmd != null && !cmd.isEmpty();
+            boolean works = pkg != null ? Library.installed(pm, pkg) || Library.installedFork(cmd, pm) != null
+                    || Library.installedOption(p.system, pm) != null : cmd != null && !cmd.isEmpty();
             if (!works) pr.noEmu.add(p);
         }
+        progress.at(l.platforms.size(), l.platforms.size(), t(S.MISSING_COVERS));
         for (Library.Game g : Covers.missing(l)) if (!Library.UNSORTED.equals(g.platform.system)) pr.covers.add(g);
+        progress.at(l.platforms.size(), l.platforms.size(), t(S.DUPLICATES));
         pr.dups.addAll(findDuplicates(l));
         return pr;
     }
@@ -3142,7 +3479,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         shelf.showMenu(wait);
         Library l = lib;
         new Thread(() -> {
-            Problems pr = findProblems(l);
+            Problems pr = findProblems(l, liveRow(wait, (d, n, w) -> I18n.f(S.CHECKING_AT, d, n, w)));
             main.post(() -> {
                 lastProblems = pr;
                 if (shelf != null && shelfState.menu == wait) showProblems(parent, pr, 0);
@@ -3195,40 +3532,170 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (n == 0) cm.add(t(S.NO_PROBLEMS), false, null);
         else {
             cm.add(I18n.f(S.SHOW_WHICH, n), false, () -> { shelf.closeMenu(); shelf.showList(t(S.MISSING_COVERS), pr.covers, () -> showProblems(problemsParent)); });
-            cm.add(t(S.FILL_COVERS), false, () -> fetchCoversHere(problemsParent, cm));
+            cm.add(t(S.FILL_COVERS), false, () -> fetchCoversHere(cm, () -> {
+                Problems now = lastProblems != null ? lastProblems : pr;
+                showMissingCovers(problemsParent, now, null);
+            }));
             cm.add(I18n.f(S.AI_DRAW_THESE, n), false, () -> {
-                if (AiImage.from(prefs) == null) { Toast.makeText(this, t(S.AI_IMAGES_NEEDED), Toast.LENGTH_LONG).show(); return; }
+                if (AiImage.from(prefs) == null) { askImageKey(); return; }
                 confirmAiPictures(cm, new ArrayList<>(pr.covers), "box_front");
             });
         }
         shelf.showMenu(cm);
     }
 
-    /** Fetches covers while the menu says so, then checks again and shows the covers menu with the result. */
-    private void fetchCoversHere(ShelfView.Menu problemsParent, ShelfView.Menu from) {
-        ShelfView.Menu wait = new ShelfView.Menu(t(S.MISSING_COVERS), null);
+    /** How a waiting menu's first row reads at a given point. */
+    private interface Line { String text(int done, int total, String what); }
+
+    /**
+     * Progress that keeps the first row of a waiting menu up to date from a background thread (at most five times a
+     * second), as long as that menu is still on screen.
+     */
+    private Covers.Progress liveRow(ShelfView.Menu wait, Line line) {
+        final long[] last = {0};
+        return (d, n, w) -> {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - last[0] < 200 && d < n) return;
+            last[0] = now;
+            String label = line.text(d, n, w == null ? "" : w);
+            main.post(() -> {
+                if (shelf != null && shelfState.menu == wait && !wait.labels.isEmpty()) { wait.labels.set(0, label); shelf.invalidate(); }
+            });
+        };
+    }
+
+    /** Set by the Stop row while covers are being fetched. */
+    private volatile boolean coversStop;
+
+    /**
+     * Fetches the missing covers with the progress on screen (how many of how many, and which game), then rescans and
+     * shows what happened: which games got a cover, which were not found online, which platforms have no picture set
+     * online at all, and which downloads failed. B on the result runs back.
+     */
+    private void fetchCoversHere(ShelfView.Menu from, Runnable back) {
+        ShelfView.Menu wait = new ShelfView.Menu(t(S.FILL_COVERS), t(S.H_COVERS_WAIT));
         wait.parent = from;
         wait.add(t(S.FETCHING_COVERS), false, null);
+        wait.add(t(S.STOP), false, () -> coversStop = true);
+        // AI makes this better: it finds the official English name of games named in Chinese and the like
+        if (Ai.from(prefs) == null) wait.add(t(S.COVERS_AI_TIP), false, () -> showAiMenu(wait, 0)).hint(t(S.H_COVERS_AI_TIP));
+        wait.onBack = () -> coversStop = true;   // leaving stops it too; what was fetched so far stays
+        wait.reopen = () -> shelf.showMenu(wait);
         shelf.showMenu(wait);
+        coversStop = false;
         Library l = lib;
+        Covers.Report r = new Covers.Report();
+        Covers.Progress live = liveRow(wait, (d, n, w) -> d >= n ? t(S.COVERS_RESCAN) : I18n.f(S.COVERS_PROGRESS, d, n, r.got.size(), w));
         new Thread(() -> {
-            int got = Covers.fetchMissing(this, l, pct -> { });
-            String note = got == 0 ? t(S.COVERS_NONE_ONLINE) : I18n.f(S.COVERS_DONE, got);
-            // new covers sit in the games' own media folders, which only a scan picks up: check again after it
-            Runnable recheck = () -> new Thread(() -> {
+            Covers.fetchMissing(this, l, new Covers.Progress() {
+                @Override public void at(int d, int n, String w) { live.at(d, n, w); }
+                @Override public boolean stopped() { return coversStop; }
+            }, r);
+            // new covers sit in the games' own media folders, which only a scan picks up: show the result after it
+            Runnable show = () -> new Thread(() -> {
                 Problems pr = findProblems(lib);
                 main.post(() -> {
                     lastProblems = pr;
-                    if (shelf != null && shelfState.menu == wait) showMissingCovers(problemsParent, pr, note);
+                    if (shelf == null) return;
+                    // still waiting on this page: the result opens; elsewhere (the AI settings, say) it is said briefly
+                    if (shelfState.menu == wait) showCoverReport(from, r, back);
+                    else Toast.makeText(this, I18n.f(S.COVERS_GOT, r.got.size()), Toast.LENGTH_LONG).show();
                 });
             }, "problems").start();
             main.post(() -> {
-                if (got == 0) { recheck.run(); return; }
-                afterLoad.add(recheck);
+                if (r.got.isEmpty()) { show.run(); return; }
+                afterLoad.add(show);
                 quietScan = true;
                 load();
             });
         }, "covers").start();
+    }
+
+    /** AI finds the official English names of these games (and writes their titles and descriptions), then covers again. */
+    private void findNamesThenCovers(ShelfView.Menu from, List<Library.Game> gs, Ai ai, Runnable back) {
+        if (gameTextRunning) { Toast.makeText(this, t(S.WORKING), Toast.LENGTH_SHORT).show(); return; }
+        gameTextRunning = true;
+        ShelfView.Menu wait = new ShelfView.Menu(t(S.FILL_COVERS), null);
+        wait.parent = from;
+        wait.add(I18n.f(S.AI_GAME_TEXT_PROGRESS, 0, gs.size()), false, null);
+        shelf.showMenu(wait);
+        String lang = I18n.code();
+        Covers.Progress live = liveRow(wait, (d, n, w) -> I18n.f(S.AI_GAME_TEXT_PROGRESS, d, n));
+        new Thread(() -> {
+            int seen = 0;
+            for (java.util.Map.Entry<Library.Platform, List<Library.Game>> e : byPlatform(gs).entrySet()) {
+                int base = seen;
+                GameText.translate(ai, e.getKey(), e.getValue(), lang, k -> live.at(base + k, gs.size(), null));
+                seen += e.getValue().size();
+                if (GameText.gaveUp) break;
+            }
+            String err = GameText.gaveUp ? ai.error : null;
+            main.post(() -> {
+                gameTextRunning = false;
+                if (err != null) Toast.makeText(this, I18n.f(S.AI_FAILED, err), Toast.LENGTH_LONG).show();
+                // the new names are read by a scan; then the covers run again over what is still missing
+                afterLoad.add(() -> { if (shelf != null && shelfState.menu == wait) fetchCoversHere(from, back); });
+                quietScan = true;
+                load();
+            });
+        }, "cover-names").start();
+    }
+
+    /** The games of a report as they are in the library now (after the rescan the old objects are stale). */
+    private List<Library.Game> current(List<Library.Game> gs) {
+        java.util.Map<String, Library.Game> byPath = new java.util.HashMap<>();
+        if (lib != null) for (Library.Platform p : lib.platforms) for (Library.Game g : p.games) if (g.path != null) byPath.putIfAbsent(g.path.getPath(), g);
+        List<Library.Game> out = new ArrayList<>();
+        for (Library.Game g : gs) {
+            Library.Game now = g.path == null ? null : byPath.get(g.path.getPath());
+            out.add(now != null ? now : g);
+        }
+        return out;
+    }
+
+    private void showCoverReport(ShelfView.Menu from, Covers.Report r, Runnable back) {
+        ShelfView.Menu m = new ShelfView.Menu(t(S.COVERS_RESULT), null);
+        m.parent = from;
+        m.onBack = back;
+        Runnable again = () -> showCoverReport(from, r, back);
+        m.reopen = again;
+        int all = r.got.size() + r.notFound.size() + r.noSource.size() + r.failed.size();
+        if (r.off) m.add(t(S.COVERS_OFF), false, () -> showSourcesMenu(m, 1)).hint(t(S.H_SOURCES));
+        else if (all == 0) m.add(t(S.NO_PROBLEMS), false, null);
+        if (!r.got.isEmpty()) m.add(I18n.f(S.COVERS_GOT, r.got.size()), true, () -> {
+            shelf.closeMenu();
+            shelf.showList(t(S.COVERS_RESULT), current(r.got), again);
+        });
+        if (!r.notFound.isEmpty()) m.add(I18n.f(S.COVERS_NOT_FOUND, r.notFound.size()), false, () -> {
+            shelf.closeMenu();
+            shelf.showList(t(S.COVERS_RESULT), current(r.notFound), again);
+        }).hint(t(S.H_COVERS_NOT_FOUND));
+        if (!r.noSource.isEmpty()) m.add(I18n.f(S.COVERS_NO_SOURCE, r.noSource.size()), false, () -> {
+            shelf.closeMenu();
+            shelf.showList(t(S.COVERS_RESULT), current(r.noSource), again);
+        }).hint(I18n.f(S.H_COVERS_NO_SOURCE, String.join(I18n.code().startsWith("zh") || I18n.code().equals("ja") ? "、" : ", ", r.noSourcePlatforms)));
+        if (!r.failed.isEmpty()) m.add(I18n.f(S.COVERS_FAILED, r.failed.size()), false, () -> {
+            shelf.closeMenu();
+            shelf.showList(t(S.COVERS_RESULT), current(r.failed), again);
+        }).hint(t(r.limited ? S.H_COVERS_LIMITED : S.H_COVERS_FAILED));
+        if (coversStop) m.add(t(S.COVERS_STOPPED), false, null);
+        // names that did not match: AI can find their official English names, then the search runs again
+        List<Library.Game> unnamed = new ArrayList<>();
+        for (Library.Game g : current(r.notFound)) if (g.original == null || g.original.trim().isEmpty()) unnamed.add(g);
+        if (!unnamed.isEmpty()) {
+            Ai ai = Ai.from(prefs);
+            if (ai == null) m.add(t(S.COVERS_AI_TIP), false, () -> showAiMenu(m, 0)).hint(t(S.H_COVERS_AI_TIP));
+            else m.add(I18n.f(S.COVERS_AI_NAMES, unnamed.size()), false, () -> findNamesThenCovers(from, unnamed, ai, back))
+                    .hint(t(S.H_COVERS_AI_NAMES));
+        }
+        // what is still without a cover can be drawn right here
+        List<Library.Game> left = new ArrayList<>(current(r.notFound));
+        left.addAll(current(r.noSource));
+        if (!left.isEmpty()) m.add(I18n.f(S.AI_DRAW_THESE, left.size()), false, () -> {
+            if (AiImage.from(prefs) == null) { askImageKey(); return; }
+            confirmAiPictures(m, left, "box_front");
+        });
+        shelf.showMenu(m);
     }
 
     /**
@@ -3409,9 +3876,72 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     // ---- Duo Lite: one switch for less work on every screen ----
 
+    /** A colour's name for the menus: a swatch by name, a month colour by its month, anything else as #RRGGBB. */
+    private String colorName(int c) {
+        String[] names = t(S.COLOR_NAMES).split("\\|");
+        for (int i = 0; i < Theme.SWATCHES.length && i < names.length; i++) if (Theme.SWATCHES[i] == c) return names[i];
+        for (int i = 0; i < ShelfView.MONTH_COLORS.length; i++) if (ShelfView.MONTH_COLORS[i] == c) {
+            String month = android.icu.text.DateFormatSymbols.getInstance(Locale.forLanguageTag(I18n.code()))
+                    .getMonths(android.icu.text.DateFormatSymbols.STANDALONE, android.icu.text.DateFormatSymbols.WIDE)[i];
+            return String.format(t(S.COLOR_OF_MONTH), month);
+        }
+        return String.format(Locale.ROOT, "#%06X", c & 0xFFFFFF);
+    }
+
+    /** Cross menu background: one colour (and which), a colour per month, or the platform's. */
+    private void showCrossBgMenu(ShelfView.Menu parent) {
+        ShelfView.Menu m = new ShelfView.Menu(t(S.CROSS_BG), null);
+        m.parent = parent;
+        S[] names = {S.CROSS_BG_FIXED, S.CROSS_BG_MONTH, S.CROSS_BG_FOLLOW}, hints = {S.H_CROSS_BG_FIXED, S.H_CROSS_BG_MONTH, S.H_CROSS_BG_FOLLOW};
+        for (int k = 0; k < 3; k++) {
+            int mode = k;
+            m.add(t(names[k]), ShelfView.crossBgMode == k, () -> {
+                ShelfView.crossBgMode = mode;
+                prefs.edit().putInt("crossBg", mode).apply();
+                shelf.invalidate();
+                showCrossBgMenu(parent);
+            }).hint(t(hints[k]));
+        }
+        if (ShelfView.crossBgMode == 0) {
+            // the month colours, then the usual swatches
+            java.util.LinkedHashSet<Integer> cols = new java.util.LinkedHashSet<>();
+            for (int c : ShelfView.MONTH_COLORS) cols.add(c);
+            for (int c : Theme.SWATCHES) cols.add(c);
+            int row = 3;
+            for (int c : cols) {
+                if (c == ShelfView.crossBgColor) m.sel = row;
+                row++;
+                m.add(colorName(c), c == ShelfView.crossBgColor, c, null, () -> {
+                    ShelfView.crossBgColor = c;
+                    prefs.edit().putInt("crossColor", c).apply();
+                    shelf.invalidate();
+                    showCrossBgMenu(parent);
+                });
+            }
+        }
+        if (ShelfView.crossBgMode != 0 || m.sel < 3) m.sel = ShelfView.crossBgMode;
+        shelf.showMenu(m);
+    }
+
+    /** "" (folders), "pages" (channel pages) or "cross" (cross menu). */
+    private void setHomeStyle(String style) {
+        if (style.isEmpty()) prefs.edit().remove("homeStyle").apply();
+        else prefs.edit().putString("homeStyle", style).apply();
+        ShelfView.pages = style.equals("pages");
+        ShelfView.cross = style.equals("cross");
+        if (shelf != null) shelf.relayout();
+        onSettings();
+    }
+
     private void applyLite() {
         boolean lite = prefs.getBoolean("lite", false);
         ShelfView.lite = lite;
+        ShelfView.pages = prefs.getString("homeStyle", "").equals("pages");
+        ShelfView.cross = prefs.getString("homeStyle", "").equals("cross");
+        ShelfView.crossBgMode = prefs.getInt("crossBg", 0);
+        ShelfView.crossBgColor = prefs.getInt("crossColor", 0xFF2F6FD0);
+        ShelfView.crossWhite = prefs.getBoolean("crossWhite", true);
+        ShelfView.pagesTint = prefs.getBoolean("pagesTint", false);
         TopView.lite = lite;
         if (top != null) top.applyMotion(true);
         TopView.videoEnabled = prefs.getBoolean("videoPreview", true) && !lite;
@@ -3614,7 +4144,10 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                     platforms++;
                     games += p.games.size();
                 }
-                top.showText(I18n.f(S.GUIDE_FOUND_TEXT, platforms, games));
+                top.showText(games == 0 ? t(S.GUIDE_NONE_TEXT) : I18n.f(S.GUIDE_FOUND_TEXT, platforms, games));
+                // nothing found: the folder picker right here, not three menus away
+                if (games == 0) m.add(t(S.ADD_FOLDER), false,
+                        () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_FOLDER));
             }
             m.add(t(S.NEXT), false, () -> showGuide(G_AI));
             m.add(t(S.PROBLEMS), false, () -> showProblems(m)).hint(t(S.H_PROBLEMS));
@@ -3744,6 +4277,52 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         return out;
     }
 
+    /**
+     * The online collections for covers and cheats, each one on or off, and the way files are fetched (GitHub, the
+     * jsDelivr mirror, or GitHub then the mirror). Only collections the launcher knows how to read are listed.
+     */
+    private void showSourcesMenu(ShelfView.Menu parent, int sel) {
+        if (shelf == null) return;
+        ShelfView.Menu m = new ShelfView.Menu(t(S.SOURCES), t(S.H_SOURCES_DEDUPE));
+        m.parent = parent;
+        m.onBack = this::onSettings;
+        String route = Sources.route();
+        S routeName = route.equals("github") ? S.ROUTE_GITHUB : route.equals("cdn") ? S.ROUTE_CDN : S.ROUTE_AUTO;
+        m.add(t(S.SRC_ROUTE) + "  ·  " + t(routeName), false, () -> {
+            ShelfView.Menu rm = new ShelfView.Menu(t(S.SRC_ROUTE), null);
+            rm.parent = m;
+            String[] ids = {"auto", "github", "cdn"};
+            S[] names = {S.ROUTE_AUTO, S.ROUTE_GITHUB, S.ROUTE_CDN}, hints = {S.H_ROUTE_AUTO, S.H_ROUTE_GITHUB, S.H_ROUTE_CDN};
+            for (int i = 0; i < ids.length; i++) {
+                String id = ids[i];
+                rm.add(t(names[i]), id.equals(route), () -> {
+                    if (id.equals("auto")) prefs.edit().remove("srcRoute").apply();
+                    else prefs.edit().putString("srcRoute", id).apply();
+                    showSourcesMenu(parent, 0);
+                }).hint(t(hints[i]));
+                if (id.equals(route)) rm.sel = i;
+            }
+            shelf.showMenu(rm);
+        }).hint(t(route.equals("github") ? S.H_ROUTE_GITHUB : route.equals("cdn") ? S.H_ROUTE_CDN : S.H_ROUTE_AUTO));
+        String[] ids = {Sources.BOXART, Sources.TITLES, Sources.LOGOS, Sources.LOCAL, Sources.LIBRETRO_CHT, Sources.SHARKIVE,
+                Sources.MEGANTR, Sources.SUPERFW, Sources.CWCHEAT};
+        S[] labels = {S.SRC_BOXART, S.SRC_TITLES, S.SRC_LOGOS, S.SRC_LOCAL, S.SRC_LIBRETRO, S.SRC_SHARKIVE, S.SRC_MEGANTR,
+                S.SRC_SUPERFW, S.SRC_CWCHEAT};
+        S[] hints = {S.H_SRC_BOXART, S.H_SRC_TITLES, S.H_SRC_LOGOS, S.H_SRC_LOCAL, S.H_SRC_LIBRETRO, S.H_SRC_SHARKIVE,
+                S.H_SRC_MEGANTR, S.H_SRC_SUPERFW, S.H_SRC_CWCHEAT};
+        for (int i = 0; i < ids.length; i++) {
+            String id = ids[i];
+            int row = i + 1;
+            boolean on = Sources.on(id);
+            m.toggle(t(labels[i]), on, () -> {
+                Sources.set(id, !on);
+                showSourcesMenu(parent, row);
+            }).hint(t(hints[i]));
+        }
+        m.sel = Math.min(sel, m.labels.size() - 1);
+        shelf.showMenu(m);
+    }
+
     private void showNameCleanMenu(ShelfView.Menu parent, int sel, boolean[] changed) {
         if (shelf == null) return;
         Set<String> on = new HashSet<>(prefs.getStringSet("nameClean", new HashSet<>()));
@@ -3803,7 +4382,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             prefs.edit().putBoolean("autoFind", !auto).apply();
             showFoldersMenu(parent);
             load();
-        });
+        }).hint(t(S.H_AUTO_FIND));
         for (String f : folders()) m.add("▸ " + f, false, () -> showFolderMenu(m, f));
         m.add(t(S.ADD_FOLDER), false, () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_FOLDER));
         m.add(t(S.RESCAN), false, () -> {
@@ -3854,7 +4433,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         m.add(t(S.CONSOLE_IMAGE) + " · " + t(S.PICK_IMAGE), false, () -> pickImage(p, Theme.CONSOLE));
         if (customConsole) m.add(t(S.CONSOLE_IMAGE) + " · " + t(S.RESET_DEFAULT), false, () -> {
             Theme.reset(p.name, Theme.CONSOLE);
-            top.showPlatform(p, Library.emulatorLabel(platformCmd(p)), null);
+            top.showPlatform(p, Library.emulatorLabel(runnableCmd(platformCmd(p), p.system)), null);
             showPlatformLookMenu(parent, p);
         });
         m.add(t(S.CONSOLE_IMAGE) + " · ✦ " + t(S.AI_MAKE), false, () -> aiPicture(p, Theme.CONSOLE, () -> showPlatformLookMenu(parent, p)));
@@ -3863,7 +4442,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         m.add(t(S.BACKGROUND_LIGHT) + " · ✦ " + t(S.AI_MAKE), false, () -> aiPicture(p, Theme.BACKGROUND, () -> showPlatformLookMenu(parent, p)));
         if (customBg) m.add(t(S.BACKGROUND_LIGHT) + " · " + t(S.RESET_DEFAULT), false, () -> {
             Theme.reset(p.name, Theme.BACKGROUND);
-            top.showPlatform(p, Library.emulatorLabel(platformCmd(p)), null);
+            top.showPlatform(p, Library.emulatorLabel(runnableCmd(platformCmd(p), p.system)), null);
             showPlatformLookMenu(parent, p);
         });
         m.add(t(S.BACKGROUND_DARK) + " · " + t(S.PICK_IMAGE), false, () -> pickImage(p, Theme.BACKGROUND_DARK));
@@ -3871,13 +4450,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 () -> aiDarkCut(p.name, Theme.lightBackdrop(p.name, p.backdropType()), () -> showPlatformLookMenu(parent, p)));
         if (customDark) m.add(t(S.BACKGROUND_DARK) + " · " + t(S.RESET_DEFAULT), false, () -> {
             Theme.reset(p.name, Theme.BACKGROUND_DARK);
-            top.showPlatform(p, Library.emulatorLabel(platformCmd(p)), null);
+            top.showPlatform(p, Library.emulatorLabel(runnableCmd(platformCmd(p), p.system)), null);
             showPlatformLookMenu(parent, p);
         });
         if (!p.isCustom()) m.add(t(S.COLOR), false, p.accent(), null, () -> showPlatformColors(m, p));
         shelf.showMenu(m);
         // preview this platform on the upper screen while its look is being edited
-        top.showPlatform(p, Library.emulatorLabel(platformCmd(p)), null);
+        top.showPlatform(p, Library.emulatorLabel(runnableCmd(platformCmd(p), p.system)), null);
     }
 
     /** Folder colour of a platform; stored as "pcolor:<name>", 0 = the theme's or built-in colour. */
@@ -3886,14 +4465,14 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         m.parent = parent;
         int cur = prefs.getInt("pcolor:" + p.name, 0);
         m.add(t(S.RESET_DEFAULT), cur == 0, () -> setPlatformColor(p, 0, parent));
-        for (int c : Theme.SWATCHES) m.add(String.format(Locale.ROOT, "#%06X", c & 0xFFFFFF), c == cur, c, null, () -> setPlatformColor(p, c, parent));
+        for (int c : Theme.SWATCHES) m.add(colorName(c), c == cur, c, null, () -> setPlatformColor(p, c, parent));
         shelf.showMenu(m);
     }
 
     private void setPlatformColor(Library.Platform p, int c, ShelfView.Menu parent) {
         if (c == 0) prefs.edit().remove("pcolor:" + p.name).apply(); else prefs.edit().putInt("pcolor:" + p.name, c).apply();
         p.color = c;
-        top.showPlatform(p, Library.emulatorLabel(platformCmd(p)), null);
+        top.showPlatform(p, Library.emulatorLabel(runnableCmd(platformCmd(p), p.system)), null);
         showPlatformLookMenu(parent.parent, p);
     }
 
@@ -3914,7 +4493,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 setFolders(fs);
             }
             final ShelfView.Menu parent = shelfState.menu != null ? shelfState.menu.parent : null;
-            main.post(() -> showFoldersMenu(parent));
+            // from the welcome guide: back to its page, which shows the new count once the scan is done
+            if (guideStep == G_FOUND) main.post(() -> showGuide(G_FOUND));
+            else main.post(() -> showFoldersMenu(parent));
             load();
             return;
         }
@@ -3982,6 +4563,11 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 systemSearch();
             }
             @Override public void onCue(int cue) { MainActivity.this.onCue(cue); }
+            @Override public void onForget(String search) {
+                List<String> h = searchHistory();
+                h.remove(search);
+                prefs.edit().putString("searchHistory", String.join("\n", h)).apply();
+            }
             @Override public int resultCount() { return shelfState.results.games.size(); }
         });
         top.setOverlay(kb);
@@ -4597,12 +5183,43 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         for (File f : Theme.packs(this)) {
             int row = m.labels.size();
             m.add(Theme.packName(f), f.getName().equals(cur), () -> applyTheme(f.getName(), row));
+            // a whole look (its own console pictures and backdrops), not only colours
+            if (Theme.isBuiltIn(this, f)) m.hint(t(S.THEME_SET_HINT));
+        }
+        // fine-tuning any colour theme: how much colour reaches the backgrounds, and how light or deep they are
+        if (Theme.derived()) {
+            S[] tints = {S.TINT_NONE, S.TINT_LIGHT, S.TINT_NORMAL, S.TINT_STRONG}, depths = {S.DEPTH_LIGHTER, S.TINT_NORMAL, S.DEPTH_DEEPER, S.DEPTH_DEEPEST};
+            int tint = prefs.getInt("theme.tint", 2), depth = prefs.getInt("theme.depth", 1);
+            m.add(t(S.THEME_TINT) + "  ·  " + t(tints[tint]), false, () -> pickThemeLevel("theme.tint", t(S.THEME_TINT), t(S.H_THEME_TINT), tints, 2, m))
+                    .hint(t(S.H_THEME_TINT));
+            m.add(t(S.THEME_DEPTH) + "  ·  " + t(depths[depth]), false, () -> pickThemeLevel("theme.depth", t(S.THEME_DEPTH), t(S.H_THEME_DEPTH), depths, 1, m))
+                    .hint(t(S.H_THEME_DEPTH));
         }
         if (sel >= 0) m.sel = Math.min(sel, m.labels.size() - 1);
         shelf.showMenu(m);
     }
 
+    /** One of the colour fine-tunings: each step is applied at once, so moving the cursor shows how it looks. */
+    private void pickThemeLevel(String key, String title, String hint, S[] names, int normal, ShelfView.Menu themeMenu) {
+        ShelfView.Menu m = new ShelfView.Menu(title, hint);
+        m.parent = themeMenu;
+        int cur = prefs.getInt(key, normal), themeRow = themeMenu.sel;
+        for (int i = 0; i < names.length; i++) {
+            int v = i;
+            m.add(t(names[i]), i == cur, () -> {
+                prefs.edit().putInt(key, v).apply();
+                applyTheme(prefs.getString("theme", ""), themeRow);
+            });
+        }
+        m.sel = cur;
+        shelf.showMenu(m);
+    }
+
     private void showThemeMenu(ShelfView.Menu parent) { showThemeMenu(parent, -1); }
+
+    private static String presetName(String id) {
+        try { return t(PRESET_NAMES[Integer.parseInt(id.substring(7))]); } catch (RuntimeException e) { return t(S.DEFAULT); }
+    }
 
     /** Own colour theme: a main colour (selection, buttons) and a background colour (both screens). */
     private void showCustomColors(int themeRow) {
@@ -4619,7 +5236,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         m.parent = shelfState.menu;
         int cur = prefs.getInt(key, key.equals("custom.accent") ? Theme.PRESETS[0][0] : Theme.PRESETS[0][1]);
         for (int c : Theme.SWATCHES) {
-            m.add(String.format(Locale.ROOT, "#%06X", c & 0xFFFFFF), c == cur, c, null, () -> {
+            m.add(colorName(c), c == cur, c, null, () -> {
                 prefs.edit().putInt(key, c).apply();
                 applyTheme("custom", themeRow);
                 showCustomColors(themeRow);
@@ -4676,17 +5293,20 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         } else if (item == ShelfView.STORAGE) {
             TopView.storageInfo = storageLines();
             top.showTool(item);
-        } else if (item == ShelfView.SETTINGS || item == ShelfView.SEARCH || item == ShelfView.DESKTOP || item == ShelfView.RANDOM) {
+        } else if (item == ShelfView.SETTINGS || item == ShelfView.ADD || item == ShelfView.SEARCH || item == ShelfView.DESKTOP || item == ShelfView.RANDOM) {
             top.showTool(item);
+        } else if (item == shelfState.tools) {
+            top.showToolbox(item, shelf.crossToolNames());
         } else if (item instanceof Library.Game) {
             Library.Game g = (Library.Game) item;
-            String emu = g.pkg != null ? null : Library.emulatorLabel(effectiveCmd(g));
+            String emu = g.pkg != null ? null : Library.emulatorLabel(runnableCmd(effectiveCmd(g), g.platform == null ? null : g.platform.system));
             top.showGame(g, emu, playedTags(g));
             lookUpLastShot(g);
         } else if (item instanceof Library.Platform) {
             Library.Platform p = (Library.Platform) item;
+            if (ShelfView.pages) plazaFor(p);
             if (ShelfView.isGenre(p)) top.showPlatform(p, playTimeOf(p.games), "genre");
-            else top.showPlatform(p, Library.emulatorLabel(platformCmd(p)),
+            else top.showPlatform(p, Library.emulatorLabel(runnableCmd(platformCmd(p), p.system)),
                     p == shelfState.recent ? "recent" : p == shelfState.favorites ? "favorites" : p == shelfState.results ? "search" : null);
         }
         maybeTip(item);
@@ -4742,6 +5362,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                     Toast.makeText(this, I18n.f(S.FILE_MISSING, g.path.getAbsolutePath()), Toast.LENGTH_LONG).show();
                     return;
                 }
+                // a cheat list from an older version may not have reached DraStic yet: loading it hands it over
+                if (NdsCheats.isDrastic(cmd) && g.path != null && NdsCheats.library(g).isFile()) NdsCheats.store(this, g).load();
                 it = Launch.build(cmd, g);
                 pkg = it.getComponent() != null ? it.getComponent().getPackageName() : it.getPackage() != null ? it.getPackage() : "";
                 if (!pkg.isEmpty()) {
@@ -4749,7 +5371,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                         getPackageManager().getPackageInfo(pkg, 0);
                     } catch (android.content.pm.PackageManager.NameNotFoundException nf) {
                         // the emulator under another package name (a fork, a translated build) starts the same way
-                        String fork = Library.installedFork(cmd, getPackageManager());
+                        String fork = runnableCmd(cmd, g.platform == null ? null : g.platform.system);
+                        if (fork.equals(cmd)) fork = null;
                         if (fork == null) {
                             Toast.makeText(this, I18n.f(S.EMULATOR_MISSING, Library.emulatorLabel(cmd), pkg), Toast.LENGTH_LONG).show();
                             return;
@@ -4759,10 +5382,39 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                     }
                 }
             }
+            if (gameElsewhere) {
+                // the game on the other screen is still running: this opens here, beside it, and is not timed
+                startActivity(it, ActivityOptions.makeBasic().setLaunchDisplayId(windowDisplay().getDisplayId()).toBundle());
+                return;
+            }
             addRecent(g);
             prefs.edit().putString("running", g.key() + "\n" + System.currentTimeMillis() + "\n" + pkg).apply();
-            ActivityOptions o = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY);
-            startActivity(it, o.toBundle());
+            // the screen chosen for it: this window's screen as always, or the second window's, taken down for the game
+            String want = pres == null ? null : chosenScreen(g);
+            boolean other = want != null && want.equals("upper") != mainIsUpper();
+            int onDisplay = Display.DEFAULT_DISPLAY;
+            if (other) {
+                onDisplay = pres.getDisplay().getDisplayId();
+                enterGameElsewhere(want.equals("upper"));
+            }
+            ActivityOptions o = ActivityOptions.makeBasic().setLaunchDisplayId(onDisplay);
+            if (other) {
+                // opened from a stand-in page on that screen, which is back in front the moment the game closes
+                GameHost.pending = it;
+                GameHost.onDone = () -> main.post(this::leaveGameElsewhere);
+                GameHost.onFailed = () -> main.post(() -> {
+                    prefs.edit().remove("running").apply();
+                    leaveGameElsewhere();
+                    Toast.makeText(this, t(S.EMULATOR_CANT_OPEN), Toast.LENGTH_LONG).show();
+                });
+                try {
+                    startActivity(new Intent(this, GameHost.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), o.toBundle());
+                } catch (RuntimeException e) {
+                    prefs.edit().remove("running").apply();
+                    leaveGameElsewhere();
+                    throw e;
+                }
+            } else startActivity(it, o.toBundle());
         } catch (android.content.ActivityNotFoundException e) {
             prefs.edit().remove("running").apply();
             Toast.makeText(this, t(S.EMULATOR_CANT_OPEN), Toast.LENGTH_LONG).show();
@@ -4770,6 +5422,24 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             prefs.edit().remove("running").apply();
             Toast.makeText(this, I18n.f(S.LAUNCH_FAILED, e.getMessage()), Toast.LENGTH_LONG).show();
         }
+    }
+
+    /**
+     * The command that really starts a game here: the one set when its emulator is installed, else a fork of it, else
+     * another installed emulator for the system (a handheld that came with its own set). Shown on the upper screen
+     * too, so it names the app that will open (Lime3DS rather than AzaharPlus, say).
+     */
+    private String runnableCmd(String cmd, String system) {
+        if (cmd == null || cmd.isEmpty()) return cmd;
+        String pkg = Library.packageOf(cmd);
+        android.content.pm.PackageManager pm = getPackageManager();
+        if (pkg == null || Library.installed(pm, pkg)) return cmd;
+        String sibling = Library.installedSibling(cmd, system, pm);   // the official build before a fork
+        if (sibling != null) return sibling;
+        String fork = Library.installedFork(cmd, pm);
+        if (fork != null) return fork;
+        String other = Library.installedOption(system, pm);
+        return other != null ? other : cmd;
     }
 
     private void addRecent(Library.Game g) {
@@ -4909,6 +5579,30 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     }
 
     /** Total play time of these games ("played 12 h 5 min"), or null when none was played. */
+    /** Channel pages: notes and games to float round a platform on the upper screen. */
+    private void plazaFor(Library.Platform p) {
+        List<Library.Game> played = new ArrayList<>();
+        for (Library.Game g : p.games) if (prefs.getLong("last:" + g.key(), 0) > 0) played.add(g);
+        played.sort((a, b) -> Long.compare(prefs.getLong("last:" + b.key(), 0), prefs.getLong("last:" + a.key(), 0)));
+        int playedN = Math.min(played.size(), 12);
+        List<Library.Game> row = new ArrayList<>(played.subList(0, playedN));
+        // the row is always full: picks the player has not tried yet, from this platform first, then the
+        // whole library; a new set each day, the same set all day
+        java.util.Random rnd = new java.util.Random(System.currentTimeMillis() / 86_400_000L * 31 + p.name.hashCode());
+        List<Library.Game> pool = new ArrayList<>();
+        for (Library.Game g : p.games) if (!row.contains(g) && g.pkg == null) pool.add(g);
+        java.util.Collections.shuffle(pool, rnd);
+        for (Library.Game g : pool) { if (row.size() >= 12) break; row.add(g); }
+        if (row.size() < 12 && shelfState.lib != null) {
+            List<Library.Game> more = new ArrayList<>();
+            for (Library.Platform q : shelfState.lib.platforms) if (q != p) for (Library.Game g : q.games) if (g.pkg == null && prefs.getLong("last:" + g.key(), 0) == 0) more.add(g);
+            java.util.Collections.shuffle(more, rnd);
+            for (Library.Game g : more) { if (row.size() >= 12) break; if (!row.contains(g)) row.add(g); }
+        }
+        String label = playedN == 0 ? t(S.PLAZA_PICKS) : playedN >= row.size() ? t(S.RECENT) : t(S.RECENT) + "  ·  " + t(S.PLAZA_PICKS);
+        top.setPlazaExtras(new String[]{playTimeOf(p.games), label}, row);
+    }
+
     private String playTimeOf(List<Library.Game> games) {
         long ms = 0;
         for (Library.Game g : games) ms += prefs.getLong("time:" + g.key(), 0);
@@ -5137,8 +5831,12 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         m.add("⇣ " + t(S.DOWNLOAD_CHEATS), false, () -> runInBackground(() -> {
             // the store adds what it found; take those back out and let the user choose which to keep
             List<Cheats.Cheat> before = st.load();
+            Cheats.netFailed = false;
+            Sources.origin.clear();
             int n = st.download();
-            if (n <= 0) return () -> Toast.makeText(this, n < 0 ? t(S.CHEATS_NOT_FOUND) : I18n.f(S.CHEATS_ADDED, 0), Toast.LENGTH_LONG).show();
+            boolean offline = Cheats.netFailed;
+            if (n <= 0) return () -> Toast.makeText(this, n == -2 ? t(S.WRITE_FAILED) : n < 0 ? t(offline ? S.CHEATS_NET_FAILED : S.CHEATS_NOT_IN_DB)
+                    : I18n.f(S.CHEATS_ADDED, 0), Toast.LENGTH_LONG).show();
             java.util.Set<String> had = new java.util.HashSet<>();
             for (Cheats.Cheat c : before) had.add(c.name);
             List<Cheats.Cheat> found = new ArrayList<>();
@@ -5166,6 +5864,10 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         final boolean[] picked;
         ShelfView.Menu menu;
         boolean translating;
+        /** Collections the cheats came from, in order; each one's cheats (indexes into found); which are opened. */
+        final List<String> groups = new ArrayList<>();
+        final List<List<Integer>> members = new ArrayList<>();
+        final java.util.Set<String> open = new java.util.HashSet<>();
 
         CheatPick(Library.Game g, Cheats.Store st, List<Cheats.Cheat> have, List<Cheats.Cheat> found, ShelfView.Menu parent) {
             this.g = g;
@@ -5175,7 +5877,22 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             this.parent = parent;
             shown = new String[found.size()];
             picked = new boolean[found.size()];
+            for (int i = 0; i < found.size(); i++)
+                for (String src : Sources.originOf(found.get(i))) {
+                    int k = groups.indexOf(src);
+                    if (k < 0) { groups.add(src); members.add(new ArrayList<>()); k = groups.size() - 1; }
+                    members.get(k).add(i);
+                }
+            // cheats whose collection is not known (a file written by hand) form a group of their own
+            java.util.Set<Integer> placed = new java.util.HashSet<>();
+            for (List<Integer> mem : members) placed.addAll(mem);
+            List<Integer> rest = new ArrayList<>();
+            for (int i = 0; i < found.size(); i++) if (!placed.contains(i)) rest.add(i);
+            if (!rest.isEmpty() && !groups.isEmpty()) { groups.add("?"); members.add(rest); }
         }
+
+        /** Several collections had cheats for the game: the list is grouped by collection. */
+        boolean grouped() { return groups.size() > 1; }
 
         int count() { int n = 0; for (boolean b : picked) if (b) n++; return n; }
     }
@@ -5194,12 +5911,46 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         });
         m.add("☑ " + t(S.SELECT_ALL), false, () -> { java.util.Arrays.fill(p.picked, true); showCheatPick(p, 1); });
         m.add("☐ " + t(S.SELECT_NONE), false, () -> { java.util.Arrays.fill(p.picked, false); showCheatPick(p, 2); });
-        for (int i = 0; i < p.found.size(); i++) {
-            int row = i;
-            m.add(p.shown[i] != null ? p.shown[i] : p.found.get(i).name, p.picked[i], () -> {
-                p.picked[row] = !p.picked[row];
-                showCheatPick(p, PICK_HEAD + row);
-            });
+        if (!p.grouped()) {
+            for (int i = 0; i < p.found.size(); i++) {
+                int row = i;
+                m.add(p.shown[i] != null ? p.shown[i] : p.found.get(i).name, p.picked[i], () -> {
+                    p.picked[row] = !p.picked[row];
+                    showCheatPick(p, PICK_HEAD + row);
+                });
+            }
+        } else {
+            // one folding group per collection: its header opens it, then "tick all of it", then its cheats
+            for (int k = 0; k < p.groups.size(); k++) {
+                String src = p.groups.get(k);
+                List<Integer> idx = p.members.get(k);
+                String label = src.equals("?") ? t(S.PICK_OTHER) : src;
+                int on = 0;
+                for (int i : idx) if (p.picked[i]) on++;
+                boolean opened = p.open.contains(src);
+                int headRow = m.labels.size();
+                m.add((opened ? "▾ " : "▸ ") + I18n.f(S.PICK_FROM, label, on, idx.size()), on == idx.size(), () -> {
+                    if (!p.open.remove(src)) p.open.add(src);
+                    showCheatPick(p, headRow);
+                }).hint(t(S.H_PICK_FROM));
+                if (!opened) continue;
+                boolean all = on == idx.size();
+                int allRow = m.labels.size();
+                m.add("    " + (all ? "☐ " + t(S.SELECT_NONE) : "☑ " + I18n.f(S.PICK_ALL_FROM, label)), false, () -> {
+                    for (int i : idx) p.picked[i] = !all;
+                    showCheatPick(p, allRow);
+                });
+                for (int i : idx) {
+                    int row = m.labels.size();
+                    m.add("    " + (p.shown[i] != null ? p.shown[i] : p.found.get(i).name), p.picked[i], () -> {
+                        p.picked[i] = !p.picked[i];
+                        showCheatPick(p, row);
+                    });
+                    List<String> also = new ArrayList<>(Sources.originOf(p.found.get(i)));
+                    also.remove(src);
+                    if (!also.isEmpty()) m.hint(I18n.f(S.PICK_ALSO_IN, String.join(", ", also)));
+                }
+            }
         }
         m.sel = Math.max(0, Math.min(sel, m.labels.size() - 1));
         if (p.menu != null && shelfState.menu == p.menu) m.top = p.menu.top;   // a refresh keeps the scroll position
@@ -5614,7 +6365,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     /** Y → Game info → AI pictures for this game: each kind with whether it has one; a new one replaces it. */
     @Override public void onAiGamePictures(Library.Game g, ShelfView.Menu parent) {
         if (shelf == null) return;
-        if (AiImage.from(prefs) == null) { Toast.makeText(this, t(S.AI_IMAGES_NEEDED), Toast.LENGTH_LONG).show(); return; }
+        if (AiImage.from(prefs) == null) { askImageKey(); return; }
         ShelfView.Menu m = new ShelfView.Menu(t(S.AI_GAME_PICTURES), g.title);
         m.parent = parent;
         for (String kind : PIC_KINDS) {
@@ -5630,6 +6381,128 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         }
         m.sel = 0;
         shelf.showMenu(m);
+    }
+
+    /** Whether a game's name or description still wants the AI (not in this language, empty, or no English name). */
+    private static boolean needsText(Library.Game g) {
+        String lang = I18n.code();
+        return GameText.foreign(g.title, lang) || GameText.foreign(g.description, lang) || g.description.trim().isEmpty()
+                || g.original == null || g.original.trim().isEmpty();
+    }
+
+    @Override public void onAiGameText(Library.Game g, ShelfView.Menu parent) {
+        if (shelf == null) return;
+        Ai ai = Ai.from(prefs);
+        if (ai == null) { Toast.makeText(this, t(S.FILL_NEEDS_TEXT_AI), Toast.LENGTH_LONG).show(); showAiMenu(parent, 0); return; }
+        Toast.makeText(this, t(S.AI_DRAWING_TEXT), Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            int n = GameText.translate(ai, g.platform, java.util.Collections.singletonList(g), I18n.code(), k -> { });
+            String err = n == 0 ? (ai.error != null ? ai.error : "") : null;
+            main.post(() -> {
+                Toast.makeText(this, err == null ? t(S.FILL_STEP_DONE) + "  ·  " + g.title : I18n.f(S.AI_FAILED, err), Toast.LENGTH_LONG).show();
+                if (err == null) { quietScan = true; load(); }
+            });
+        }, "game-text-one").start();
+    }
+
+    /** Set by the Stop row of a one-game fill. */
+    private volatile boolean fillStop;
+
+    /**
+     * Y → AI helper → fill in this game: a checklist of what it has and what it lacks (name and description, cover,
+     * backdrop, logo). Start fills the gaps one after another, each row saying how it went as it goes: the cover is
+     * looked for online first and drawn only when none is found; nothing it already has is touched.
+     */
+    @Override public void onAiFillGame(Library.Game g, ShelfView.Menu parent) {
+        if (shelf == null) return;
+        Ai ai = Ai.from(prefs);
+        AiImage img = AiImage.from(prefs);
+        ShelfView.Menu m = new ShelfView.Menu(t(S.FILL_GAME), g.title);
+        m.parent = parent;
+        m.reopen = () -> onAiFillGame(g, parent);
+        boolean text = needsText(g);
+        boolean[] pic = new boolean[PIC_KINDS.length];
+        boolean any = text;
+        m.add(t(S.FILL_TEXT) + "  ·  " + (!text ? t(S.PIC_HAVE) : ai != null ? t(S.FILL_TODO) : t(S.FILL_NEEDS_TEXT_AI)), !text,
+                ai == null && text ? () -> showAiMenu(m, 0) : null);
+        for (int i = 0; i < PIC_KINDS.length; i++) {
+            String kind = PIC_KINDS[i];
+            pic[i] = g.asset(kind) == null;
+            String how = !pic[i] ? t(S.PIC_HAVE) : img != null ? t(S.FILL_TODO)
+                    : kind.equals("box_front") ? t(S.FILL_ONLINE_ONLY) : t(S.FILL_NEEDS_IMG_AI);
+            boolean can = pic[i] && (img != null || kind.equals("box_front"));
+            any |= can || (text && ai != null);
+            m.add(picNoun(kind) + "  ·  " + how, !pic[i], pic[i] && img == null ? () -> { imageMenuBack = () -> onAiFillGame(g, parent); showImageAiMenu(m, 0); } : null);
+        }
+        boolean todo = (text && ai != null) || (pic[0]) || (img != null && (pic[1] || pic[2]));
+        if (!todo) m.add(t(S.FILL_NOTHING), false, null);
+        else m.add(t(S.FILL_START), false, () -> runFillGame(g, m, text && ai != null, pic, ai, img)).hint(t(S.H_FILL_GAME));
+        m.sel = todo ? m.labels.size() - 1 : 0;
+        shelf.showMenu(m);
+    }
+
+    private void runFillGame(Library.Game g, ShelfView.Menu m, boolean text, boolean[] pic, Ai ai, AiImage img) {
+        fillStop = false;
+        int startRow = m.labels.size() - 1;
+        m.labels.set(startRow, t(S.STOP));
+        m.actions.set(startRow, () -> fillStop = true);
+        m.onBack = () -> { fillStop = true; shelf.showMenu(m.parent); };
+        shelf.invalidate();
+        // row i of the checklist gets "name · state" while it runs
+        java.util.function.BiConsumer<Integer, String> say = (row, state) -> main.post(() -> {
+            if (shelf == null || row >= m.labels.size()) return;
+            String l = m.labels.get(row);
+            int cut = l.indexOf("  ·  ");
+            m.labels.set(row, (cut < 0 ? l : l.substring(0, cut)) + "  ·  " + state);
+            if (shelfState.menu == m) shelf.invalidate();
+        });
+        new Thread(() -> {
+            int done = 0;
+            if (text && !fillStop) {
+                say.accept(0, t(S.FILL_DOING));
+                int n = GameText.translate(ai, g.platform, java.util.Collections.singletonList(g), I18n.code(), k -> { });
+                if (n > 0) { done++; say.accept(0, t(S.FILL_STEP_DONE)); }
+                else say.accept(0, I18n.f(S.FILL_STEP_FAILED, ai.error != null ? ai.error : "?"));
+            }
+            for (int i = 0; i < PIC_KINDS.length && !fillStop; i++) {
+                String kind = PIC_KINDS[i];
+                if (!pic[i]) continue;
+                int row = i + 1;
+                if (kind.equals("box_front")) {
+                    say.accept(row, t(S.FILL_ONLINE));
+                    Covers.Report r = Covers.fetch(this, java.util.Collections.singletonList(g), (d, n, w) -> { }, new Covers.Report());
+                    if (!r.got.isEmpty()) { done++; say.accept(row, t(S.FILL_STEP_DONE_ONLINE)); continue; }
+                }
+                if (img == null) { say.accept(row, kind.equals("box_front") ? t(S.FILL_NOT_ONLINE) : t(S.FILL_NEEDS_IMG_AI)); continue; }
+                if (kind.equals("logo") && (g.original == null || g.original.trim().isEmpty())) { say.accept(row, t(S.LOGO_NEEDS_NAME)); continue; }
+                say.accept(row, t(S.FILL_DRAWING));
+                android.graphics.Bitmap b = drawGamePicture(img, g, kind);
+                boolean ok = false;
+                if (b != null) {
+                    File dir = ownMediaDir(g);
+                    dir.mkdirs();
+                    try (java.io.FileOutputStream o = new java.io.FileOutputStream(new File(dir, picFile(kind)))) {
+                        o.write(AiImage.png(b));
+                        ok = true;
+                    } catch (IOException e) {
+                        img.error = e.getMessage();
+                    }
+                }
+                if (ok) { done++; say.accept(row, t(S.FILL_STEP_DONE)); }
+                else say.accept(row, I18n.f(S.FILL_STEP_FAILED, img.error != null ? img.error.split("\n")[0] : "?"));
+            }
+            int made = done;
+            boolean stopped = fillStop;
+            main.post(() -> {
+                if (shelf == null) return;
+                m.labels.set(startRow, stopped ? t(S.COVERS_STOPPED) : I18n.f(S.FILL_ALL_DONE, made));
+                m.actions.set(startRow, null);
+                m.onBack = null;
+                if (shelfState.menu == m) shelf.invalidate();
+                else Toast.makeText(this, I18n.f(S.FILL_ALL_DONE, made) + "  ·  " + g.title, Toast.LENGTH_LONG).show();
+                if (made > 0) { quietScan = true; load(); }
+            });
+        }, "fill-game").start();
     }
 
     /** Draws one picture of a game (a logo comes back cut out), or null with the reason in ai.error. */
@@ -5672,7 +6545,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             return;
         }
         AiImage ai = AiImage.from(prefs);
-        if (ai == null) { Toast.makeText(this, t(S.AI_IMAGES_NEEDED), Toast.LENGTH_LONG).show(); return; }
+        if (ai == null) { askImageKey(); return; }
         PicJob j = new PicJob(g, kind);
         picJobs.put(j.id, j);
         File tmp = new File(getCacheDir(), "ai-picture-" + Integer.toHexString(j.id.hashCode()) + "-" + j.start + ".png");   // a cancelled run finishing late must not touch the next one's file
@@ -5694,7 +6567,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 boolean watching = shelf != null && j.menu != null && shelfState.menu == j.menu;
                 if (!made) {
                     picJobs.remove(j.id);
-                    Toast.makeText(this, I18n.f(S.AI_FAILED, err), Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, I18n.f(S.AI_IMG_FAILED, err), Toast.LENGTH_LONG).show();
                     if (watching) shelf.showMenu(parent);
                     return;
                 }
@@ -5797,7 +6670,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         String sz = size >= 1L << 30 ? String.format(Locale.ROOT, "%.2f GB", size / (double) (1L << 30)) : size >= 1L << 20 ? (size >> 20) + " MB" : Math.max(1, size >> 10) + " KB";
         m.add(t(S.SIZE) + "  ·  " + sz + (g.discs.isEmpty() ? "" : "  ·  " + I18n.f(S.DISCS, g.discs.size() + 1)), false, null);
         m.add(t(S.LOCATION) + "  ·  " + g.path.getParent(), false, null);
-        m.add(t(S.EMULATOR) + "  ·  " + Library.emulatorLabel(effectiveCmd(g)), false, null);
+        m.add(t(S.EMULATOR) + "  ·  " + Library.emulatorLabel(runnableCmd(effectiveCmd(g), g.platform == null ? null : g.platform.system)), false, null);
         for (String s : playedTags(g)) if (s != null) m.add(s, false, null);
         int shotRow = m.labels.size();
         m.add(t(S.SCREENSHOTS) + "  ·  …", false, null);
@@ -5856,10 +6729,25 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     // ---- input: gamepad keys and the left stick drive the lower-screen shelf, whichever window has focus ----
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (gameElsewhere) {
+            // the dark note: A (or Start) says the game is over; nothing else moves the hidden shelf
+            int c = e.getKeyCode();
+            if (c == KeyEvent.KEYCODE_VOLUME_UP || c == KeyEvent.KEYCODE_VOLUME_DOWN || c == KeyEvent.KEYCODE_HOME) return super.dispatchKeyEvent(e);
+            if (elsewhereNote == null) { lastInput = SystemClock.uptimeMillis(); return handleKey(e) || super.dispatchKeyEvent(e); }
+            if (e.getAction() == KeyEvent.ACTION_UP) {
+                boolean ok = c == KeyEvent.KEYCODE_BUTTON_A || c == KeyEvent.KEYCODE_BUTTON_START || c == KeyEvent.KEYCODE_ENTER || c == KeyEvent.KEYCODE_DPAD_CENTER;
+                if (!ok || elsewhereText.getAlpha() < 0.5f) wakeNote(elsewhereText);
+                else if (elsewhereMode().equals("launcher")) hideElsewhereNote();
+                else leaveGameElsewhere();
+            }
+            return true;
+        }
         return handleKey(e) || super.dispatchKeyEvent(e);
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        lastTouchAt = SystemClock.uptimeMillis();
+        if (gameElsewhere) { lastInput = lastTouchAt; return super.dispatchTouchEvent(e); }
         if (swapped && noteActivity(e)) return true;
         return super.dispatchTouchEvent(e);
     }

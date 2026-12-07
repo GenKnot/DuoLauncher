@@ -66,7 +66,8 @@ final class Covers {
 
     /** The same header read from the first .gba / .nds file inside a zip. */
     private static String zipCode(Library.Game g) {
-        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(g.path)) {
+        // names inside may be GBK or Shift-JIS (Chinese and Japanese packs): read as Latin-1, only the extension matters
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(g.path, StandardCharsets.ISO_8859_1)) {
             java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries();
             while (en.hasMoreElements()) {
                 java.util.zip.ZipEntry ze = en.nextElement();
@@ -85,7 +86,23 @@ final class Covers {
                     return s.matches("[A-Z0-9]{4}") ? s : null;
                 }
             }
-        } catch (IOException ignored) {
+        } catch (IOException | IllegalArgumentException ignored) {
+        }
+        return null;
+    }
+
+    /**
+     * The entry for a 4-character game code; when the last letter (the region) is not listed, the same game in
+     * another region: Chinese translations often set it to C, which no database lists. USA first, then Europe, Japan.
+     */
+    static <V> V byCode(Map<String, V> m, String code) {
+        if (code == null) return null;
+        V v = m.get(code);
+        if (v != null || code.length() != 4) return v;
+        String head = code.substring(0, 3);
+        for (char r : new char[]{'E', 'P', 'J', 'U', 'X', 'D', 'F', 'S', 'I', 'K'}) {
+            v = m.get(head + r);
+            if (v != null) return v;
         }
         return null;
     }
@@ -103,78 +120,172 @@ final class Covers {
         return m;
     }
 
-    private static boolean download(String url, File out) {
-        HttpURLConnection con = null;
-        try {
-            con = (HttpURLConnection) new URL(url).openConnection();
-            con.setConnectTimeout(15000);
-            con.setReadTimeout(30000);
-            if (con.getResponseCode() != 200) return false;
-            out.getParentFile().mkdirs();
-            File tmp = new File(out.getPath() + ".part");
-            try (InputStream in = con.getInputStream(); OutputStream o = new FileOutputStream(tmp)) { Backups.copy(in, o); }
-            return tmp.renameTo(out);
-        } catch (IOException e) {
-            return false;
-        } finally {
-            if (con != null) con.disconnect();
-        }
+    private static boolean download(String url, File out) { return Sources.save(url, out, 30000); }
+
+    /** Most sets keep their pictures on the master branch; a few newer ones use main. */
+    private static String branch(String repoId) { return repoId.startsWith("Sega_-_Naomi") ? "main" : "master"; }
+
+    private static String art(String repoId, String folder, String name) throws IOException {
+        return RAW + repoId + "/" + branch(repoId) + "/" + folder + "/" + URLEncoder.encode(name + ".png", "UTF-8").replace("+", "%20");
+    }
+
+    /**
+     * Box art, then (when switched on and the game has none yet) the title screen as its background and the logo.
+     * Returns whether the box art came; the other two are extras that many games lack.
+     */
+    private static boolean fetchArt(String repoId, String name, File dir) throws IOException {
+        if (!download(art(repoId, "Named_Boxarts", name), new File(dir, "cover.png"))) return false;
+        if (Sources.on(Sources.TITLES) && !new File(dir, "background.png").isFile())
+            download(art(repoId, "Named_Titles", name), new File(dir, "background.png"));
+        if (Sources.on(Sources.LOGOS) && !new File(dir, "logo.png").isFile())
+            download(art(repoId, "Named_Logos", name), new File(dir, "logo.png"));
+        return true;
     }
 
     /** The DuoLauncher folder for this game's pictures (where the player chose; by default next to the game). */
     private static File ownRoot(Library.Game g) { return Storage.root(Storage.volumeOf(g.path)); }
 
-    /** Fetches pictures for every NDS/GBA game without one; reports progress (0..100). Returns how many got a cover. */
-    static int fetchMissing(Context c, Library lib, IntConsumer progress) {
+    /** What one run of fetching found, game by game, so the player sees what was filled and what was not. */
+    static final class Report {
+        final List<Library.Game> got = new ArrayList<>(), notFound = new ArrayList<>(), noSource = new ArrayList<>(), failed = new ArrayList<>();
+        /** Platforms that have no online picture set at all (their games are in noSource). */
+        final java.util.Set<String> noSourcePlatforms = new java.util.LinkedHashSet<>();
+        /** GitHub turned the cover lists away for now (60 lists an hour per network without an account). */
+        volatile boolean limited;
+        /** Box art is switched off in Settings → Online sources: nothing was fetched. */
+        boolean off;
+    }
+
+    /** Where a run is: games looked at so far, of how many, and what it is doing now (a game, or a list it reads). */
+    interface Progress {
+        void at(int done, int total, String what);
+
+        /** True once the player asked to stop: the games not looked at yet are left out of the report. */
+        default boolean stopped() { return false; }
+    }
+
+    /**
+     * Fetches box art for every game without one: NDS and GBA by the game code in the ROM header, everything else
+     * by name from libretro's thumbnail sets. Every game ends up in one of the report's lists.
+     */
+    static Report fetchMissing(Context c, Library lib, Progress progress, Report rep) {
+        return fetch(c, missing(lib), progress, rep);
+    }
+
+    /** The same for the given games (one game, from its own menu). */
+    static Report fetch(Context c, List<Library.Game> todo, Progress progress, Report rep) {
         Map<String, Map<String, String[]>> tables = new HashMap<>();
         tables.put("NDS", table(c, "NDS"));
         tables.put("GBA", table(c, "GBA"));
-        String[][] repos = {{"NDS", "Nintendo_-_Nintendo_DS"}, {"GBA", "Nintendo_-_Game_Boy_Advance"}};
-        List<Library.Game> todo = missing(lib);
-        int done = 0, added = 0;
+        Map<String, Map<String, List<String>>> sets = new HashMap<>();
+        if (!Sources.on(Sources.BOXART)) { rep.off = true; progress.at(todo.size(), todo.size(), null); return rep; }
+        int done = 0;
         for (Library.Game g : todo) {
-            progress.accept(100 * done++ / Math.max(1, todo.size()));
-            String sys = g.platform.system.toUpperCase(Locale.ROOT);
-            if (!tables.containsKey(sys)) continue;
-            String code = code(g);
-            String[] hit = code == null ? null : tables.get(sys).get(code);
-            if (hit == null) continue;
-            String repo = sys.equals("NDS") ? repos[0][1] : repos[1][1];
-            File dir = new File(ownRoot(g), g.platform.name + "/media/" + new File(g.baseName()).getName());
-            try {
-                String name = URLEncoder.encode(hit[0] + ".png", "UTF-8").replace("+", "%20");
-                if (download(RAW + repo + "/master/Named_Boxarts/" + name, new File(dir, "cover.png"))) {
-                    added++;
-                    if (hit[1].equals("1")) download(RAW + repo + "/master/Named_Titles/" + name, new File(dir, "background.png"));
+            if (progress.stopped()) break;
+            progress.at(done++, todo.size(), g.title);
+            String sys = (g.platform.system.isEmpty() ? g.platform.name : g.platform.system).toUpperCase(Locale.ROOT);
+            String base = new File(g.baseName()).getName();
+            File dir = new File(ownRoot(g), g.platform.name + "/media/" + base);
+            // 1. the game code in the header: exact, whatever the file is called
+            if (tables.containsKey(sys)) {
+                String code = code(g);
+                String[] hit = code == null ? null : byCode(tables.get(sys), code);
+                if (hit != null) {
+                    String repo = sys.equals("NDS") ? "Nintendo_-_Nintendo_DS" : "Nintendo_-_Game_Boy_Advance";
+                    try {
+                        if (fetchArt(repo, hit[0], dir)) {
+                            rep.got.add(g);
+                            continue;
+                        }
+                    } catch (IOException ignored) {
+                    }
                 }
-            } catch (IOException ignored) {
+            }
+            // 2. by name
+            String[] repos = repoNames(sys);
+            if (repos == null) {
+                rep.noSource.add(g);
+                rep.noSourcePlatforms.add(g.platform.title());
+                continue;
+            }
+            String key = String.join("|", repos);
+            Map<String, List<String>> byKey = sets.get(key);
+            if (byKey == null) {
+                progress.at(done - 1, todo.size(), g.platform.title());
+                byKey = new HashMap<>();
+                for (String repo : repos)
+                    for (String f : listing(c, repo, rep)) {
+                        String n = f.substring(0, f.length() - 4);
+                        byKey.computeIfAbsent(nameKey(n), k -> new ArrayList<>()).add(repoId(repo) + "\t" + n);
+                    }
+                sets.put(key, byKey);
+            }
+            if (byKey.isEmpty()) { rep.failed.add(g); continue; }   // the list could not be read: no network
+            String hit = pick(byKey, g.original);
+            if (hit == null && base.matches("[\\x20-\\x7E]+")) hit = pick(byKey, base);
+            if (hit == null && g.title.matches("[\\x20-\\x7E]+")) hit = pick(byKey, g.title);
+            if (hit == null) { rep.notFound.add(g); continue; }
+            String[] rn = hit.split("\t", 2);
+            try {
+                if (fetchArt(rn[0], rn[1], dir)) rep.got.add(g);
+                else rep.failed.add(g);
+            } catch (IOException e) {
+                rep.failed.add(g);
             }
         }
-        added += fetchByName(lib);
-        progress.accept(100);
-        return added;
+        progress.at(todo.size(), todo.size(), null);
+        return rep;
     }
 
     // ---- box art by name, for platforms without a game-code table (PlayStation, Nintendo 64, GameCube…) ----
 
-    private static final String TREE = "https://api.github.com/repos/libretro-thumbnails/%s/git/trees/master?recursive=1";
+    private static final String TREE = "https://api.github.com/repos/libretro-thumbnails/%s/git/trees/%s?recursive=1";
 
-    private static String repoName(String sys) {
+    /** The libretro thumbnail sets for a platform, or null when there is none. */
+    private static String[] repoNames(String sys) {
         switch (sys) {
-            case "PS1": return "Sony - PlayStation";
-            case "PS2": return "Sony - PlayStation 2";
-            case "PSP": return "Sony - PlayStation Portable";
-            case "N64": return "Nintendo - Nintendo 64";
-            case "NGC": case "GC": case "GAMECUBE": return "Nintendo - GameCube";
-            case "WII": return "Nintendo - Wii";
-            case "3DS": return "Nintendo - Nintendo 3DS";
-            case "NDS": return "Nintendo - Nintendo DS";
-            case "GBA": return "Nintendo - Game Boy Advance";
-            case "GBC": return "Nintendo - Game Boy Color";
-            case "GB": return "Nintendo - Game Boy";
-            case "SNES": return "Nintendo - Super Nintendo Entertainment System";
-            case "NES": return "Nintendo - Nintendo Entertainment System";
-            case "MD": return "Sega - Mega Drive - Genesis";
+            case "PS1": return new String[]{"Sony - PlayStation"};
+            case "PS2": return new String[]{"Sony - PlayStation 2"};
+            case "PS3": return new String[]{"Sony - PlayStation 3"};
+            case "PSP": return new String[]{"Sony - PlayStation Portable"};
+            case "PSV": return new String[]{"Sony - PlayStation Vita"};
+            case "N64": return new String[]{"Nintendo - Nintendo 64"};
+            case "NGC": case "GC": case "GAMECUBE": return new String[]{"Nintendo - GameCube"};
+            case "WII": return new String[]{"Nintendo - Wii"};
+            case "WIIU": return new String[]{"Nintendo - Wii U"};
+            case "3DS": return new String[]{"Nintendo - Nintendo 3DS"};
+            case "NDS": return new String[]{"Nintendo - Nintendo DS"};
+            case "GBA": return new String[]{"Nintendo - Game Boy Advance"};
+            case "GBC": return new String[]{"Nintendo - Game Boy Color"};
+            case "GB": return new String[]{"Nintendo - Game Boy"};
+            case "SNES": return new String[]{"Nintendo - Super Nintendo Entertainment System"};
+            case "NES": return new String[]{"Nintendo - Nintendo Entertainment System", "Nintendo - Family Computer Disk System"};
+            case "VB": return new String[]{"Nintendo - Virtual Boy"};
+            case "POKEMINI": return new String[]{"Nintendo - Pokemon Mini"};
+            case "MD": return new String[]{"Sega - Mega Drive - Genesis"};
+            case "SMS": return new String[]{"Sega - Master System - Mark III"};
+            case "GG": return new String[]{"Sega - Game Gear"};
+            case "32X": return new String[]{"Sega - 32X"};
+            case "SEGACD": return new String[]{"Sega - Mega-CD - Sega CD"};
+            case "SATURN": return new String[]{"Sega - Saturn"};
+            case "DC": return new String[]{"Sega - Dreamcast"};
+            case "NAOMI": return new String[]{"Sega - Naomi", "Sega - Naomi 2", "Atomiswave"};
+            case "PCE": return new String[]{"NEC - PC Engine - TurboGrafx 16", "NEC - PC Engine SuperGrafx"};
+            case "PCECD": return new String[]{"NEC - PC Engine CD - TurboGrafx-CD"};
+            case "PCFX": return new String[]{"NEC - PC-FX"};
+            case "NEOGEOCD": return new String[]{"SNK - Neo Geo CD"};
+            case "NGPC": return new String[]{"SNK - Neo Geo Pocket Color", "SNK - Neo Geo Pocket"};
+            case "WS": return new String[]{"Bandai - WonderSwan"};
+            case "WSC": return new String[]{"Bandai - WonderSwan Color"};
+            case "LYNX": return new String[]{"Atari - Lynx"};
+            case "ATARI": return new String[]{"Atari - 2600"};
+            case "ATARI5200": return new String[]{"Atari - 5200"};
+            case "ATARI7800": return new String[]{"Atari - 7800"};
+            case "3DO": return new String[]{"The 3DO Company - 3DO"};
+            case "DOS": return new String[]{"DOS"};
+            case "MSX": return new String[]{"Microsoft - MSX", "Microsoft - MSX2"};
+            case "ARCADE": return new String[]{"FBNeo - Arcade Games"};
+            case "GW": return new String[]{"Handheld Electronic Game"};
             default: return null;
         }
     }
@@ -189,26 +300,75 @@ final class Covers {
     /** The GitHub repository of a thumbnail set: "Sony - PlayStation 2" → Sony_-_PlayStation_2. */
     private static String repoId(String repo) { return repo.replace(' ', '_'); }
 
-    /** Every box-art file name of one libretro thumbnail set (from the repository's file list), or empty. */
-    private static List<String> listing(String repo) {
+    /**
+     * Every box-art file name of one libretro thumbnail set, or empty. The list is kept for 30 days in the app's
+     * cache, so running this again does not ask GitHub again (it allows 60 lists an hour per network).
+     */
+    private static List<String> listing(Context c, String repo, Report rep) {
+        File cache = new File(c.getCacheDir(), "cover-lists/" + repoId(repo) + ".txt");
+        if (!cache.isFile()) {
+            // shipped with the app (assets/covers/names, made from the same sets): no request to GitHub's list API
+            List<String> out = new ArrayList<>();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(new java.util.zip.GZIPInputStream(
+                    c.getAssets().open("covers/names/" + repoId(repo) + ".txt.gz")), StandardCharsets.UTF_8))) {
+                for (String line; (line = r.readLine()) != null; ) if (!line.isEmpty()) out.add(line);
+            } catch (IOException ignored) {
+            }
+            if (!out.isEmpty()) return out;
+        }
+        if (cache.isFile() && System.currentTimeMillis() - cache.lastModified() < 30L * 24 * 3600 * 1000) {
+            List<String> out = new ArrayList<>();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(cache), StandardCharsets.UTF_8))) {
+                for (String line; (line = r.readLine()) != null; ) if (!line.isEmpty()) out.add(line);
+            } catch (IOException ignored) {
+            }
+            if (!out.isEmpty()) return out;
+        }
+        List<String> out = new ArrayList<>();
+        for (int attempt = 0; attempt < 2 && out.isEmpty() && !rep.limited; attempt++) out = fetchListing(repo, rep);
+        if (!out.isEmpty()) {
+            cache.getParentFile().mkdirs();
+            try (java.io.Writer w = new java.io.OutputStreamWriter(new FileOutputStream(cache), StandardCharsets.UTF_8)) {
+                for (String f : out) w.write(f + "\n");
+            } catch (IOException ignored) {
+            }
+        }
+        return out;
+    }
+
+    private static List<String> fetchListing(String repo, Report rep) {
         List<String> out = new ArrayList<>();
         HttpURLConnection con = null;
         try {
-            con = (HttpURLConnection) new URL(String.format(Locale.ROOT, TREE, repoId(repo))).openConnection();
+            con = (HttpURLConnection) new URL(String.format(Locale.ROOT, TREE, repoId(repo), branch(repoId(repo)))).openConnection();
             con.setConnectTimeout(15000);
             con.setReadTimeout(90000);
             con.setRequestProperty("User-Agent", "DuoLauncher");
             con.setRequestProperty("Accept", "application/vnd.github+json");
-            if (con.getResponseCode() != 200) return out;
-            java.util.regex.Pattern path = java.util.regex.Pattern.compile("\"path\"\\s*:\\s*\"Named_Boxarts/([^\"]+\\.png)\"");
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), StandardCharsets.UTF_8))) {
-                StringBuilder all = new StringBuilder();
-                char[] buf = new char[65536];
-                for (int n; (n = r.read(buf)) > 0; ) all.append(buf, 0, n);
-                java.util.regex.Matcher m = path.matcher(all);
-                while (m.find()) out.add(m.group(1));
+            int code = con.getResponseCode();
+            if (code == 403 || code == 429) rep.limited = true;
+            if (code != 200) {
+                android.util.Log.w("Covers", repo + ": HTTP " + code);
+                return out;
             }
-        } catch (IOException | RuntimeException ignored) {
+            // read piece by piece: the list of a big set is around 10 MB
+            java.util.regex.Pattern path = java.util.regex.Pattern.compile("\"path\"\\s*:\\s*\"Named_Boxarts/([^\"]+\\.png)\"");
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), StandardCharsets.UTF_8), 65536)) {
+                StringBuilder part = new StringBuilder();
+                char[] buf = new char[65536];
+                for (int n; (n = r.read(buf)) > 0; ) {
+                    part.append(buf, 0, n);
+                    java.util.regex.Matcher m = path.matcher(part);
+                    int end = 0;
+                    while (m.find()) { out.add(m.group(1)); end = m.end(); }
+                    // keep the unfinished tail (an entry may be cut between two reads)
+                    int keep = Math.max(end, part.length() - 4096);
+                    part.delete(0, keep);
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            android.util.Log.w("Covers", repo + ": " + e);
+            out.clear();
         } finally {
             if (con != null) con.disconnect();
         }
@@ -220,41 +380,8 @@ final class Covers {
         if (name == null) return null;
         List<String> hits = byKey.get(nameKey(name));
         if (hits == null || hits.isEmpty()) return null;
-        for (String region : new String[]{"(USA", "(World", "(Europe", "(Japan"})
+        for (String region : new String[]{"(USA", "(World", "(Europe", "(Japan"})   // entries are "repo<TAB>name"
             for (String h : hits) if (h.contains(region) && !h.contains("(Beta") && !h.contains("(Demo")) return h;
         return hits.get(0);
-    }
-
-    /** Box art for games still without any picture, matched by their English title or an English file name. */
-    private static int fetchByName(Library lib) {
-        Map<String, Map<String, List<String>>> sets = new HashMap<>();
-        int added = 0;
-        for (Library.Game g : missing(lib)) {
-            String sys = (g.platform.system.isEmpty() ? g.platform.name : g.platform.system).toUpperCase(Locale.ROOT);
-            String repo = repoName(sys);
-            if (repo == null) continue;
-            Map<String, List<String>> byKey = sets.get(repo);
-            if (byKey == null) {
-                byKey = new HashMap<>();
-                for (String f : listing(repo)) {
-                    String n = f.substring(0, f.length() - 4);
-                    byKey.computeIfAbsent(nameKey(n), k -> new ArrayList<>()).add(n);
-                }
-                sets.put(repo, byKey);
-            }
-            if (byKey.isEmpty()) continue;
-            String base = new File(g.baseName()).getName();
-            String hit = pick(byKey, g.original);
-            if (hit == null && base.matches("[\\x20-\\x7E]+")) hit = pick(byKey, base);
-            if (hit == null && g.title.matches("[\\x20-\\x7E]+")) hit = pick(byKey, g.title);
-            if (hit == null) continue;
-            File dir = new File(ownRoot(g), g.platform.name + "/media/" + base);
-            try {
-                String url = RAW + repoId(repo) + "/master/Named_Boxarts/" + URLEncoder.encode(hit + ".png", "UTF-8").replace("+", "%20");
-                if (download(url, new File(dir, "cover.png"))) added++;
-            } catch (IOException ignored) {
-            }
-        }
-        return added;
     }
 }

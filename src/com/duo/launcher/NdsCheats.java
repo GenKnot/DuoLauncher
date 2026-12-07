@@ -60,6 +60,29 @@ final class NdsCheats {
         return new File(Environment.getExternalStorageDirectory(), "DuoLauncher/cheats/NDS/" + base(g) + ".cht");
     }
 
+    private static int lines(Cheats.Cheat c) {
+        int n = 0;
+        for (String l : c.lines) if (!l.startsWith("*")) n++;
+        return n;
+    }
+
+    /** What DraStic's own file gets: every cheat that is on, then the others while they fit. */
+    static List<Cheats.Cheat> forDrastic(List<Cheats.Cheat> list) {
+        int used = codeLines(list);
+        java.util.Set<Cheats.Cheat> take = new java.util.HashSet<>();
+        for (Cheats.Cheat c : list) {
+            if (c.enabled) { take.add(c); continue; }
+            int n = lines(c);
+            if (used + n <= DRASTIC_MAX_LINES) { take.add(c); used += n; }
+        }
+        List<Cheats.Cheat> out = new ArrayList<>();
+        for (Cheats.Cheat c : list) if (take.contains(c)) out.add(c);
+        return out;
+    }
+
+    /** How many cheats of the list DraStic's file cannot hold (they are only in the launcher's list). */
+    static int leftOut(List<Cheats.Cheat> list) { return list.size() - forDrastic(list).size(); }
+
     static int codeLines(List<Cheats.Cheat> list) {
         int n = 0;
         for (Cheats.Cheat c : list) if (c.enabled) for (String l : c.lines) if (!l.startsWith("*")) n++;
@@ -217,29 +240,23 @@ final class NdsCheats {
     // ---- libretro's database ----
 
     private static String index(Context c, String code) {
+        java.util.Map<String, String> m = new java.util.HashMap<>();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("cheats/NDS.tsv"), StandardCharsets.UTF_8))) {
             String line;
-            while ((line = r.readLine()) != null) if (line.startsWith(code + "\t")) return line.substring(5);
+            while ((line = r.readLine()) != null) if (line.length() > 5 && line.charAt(4) == '\t') m.put(line.substring(0, 4), line.substring(5));
         } catch (IOException ignored) {
         }
-        return null;
+        return Covers.byCode(m, code);
     }
 
     private static List<Cheats.Cheat> fromLibretro(Context ctx, String code) {
         List<Cheats.Cheat> out = new ArrayList<>();
-        String name = code == null ? null : index(ctx, code);
+        String name = code == null || !Sources.on(Sources.LIBRETRO_CHT) ? null : index(ctx, code);
         if (name == null) return out;
-        HttpURLConnection con = null;
         try {
-            con = (HttpURLConnection) new URL(LIBRETRO + URLEncoder.encode(name, "UTF-8").replace("+", "%20")).openConnection();
-            con.setConnectTimeout(15000);
-            con.setReadTimeout(30000);
-            if (con.getResponseCode() != 200) return out;
-            ByteArrayOutputStream b = new ByteArrayOutputStream();
-            try (InputStream in = con.getInputStream()) {
-                Backups.copy(in, b);
-            }
-            for (Cheats.Cheat c : RaCheats.parse(b.toString("UTF-8"))) {
+            String text = Sources.text(LIBRETRO + URLEncoder.encode(name, "UTF-8").replace("+", "%20"));
+            if (text == null) return out;
+            for (Cheats.Cheat c : RaCheats.parse(text)) {
                 String codeText = c.props.get("code");
                 if (codeText == null) continue;
                 String[] w = codeText.replace(" ", "+").split("\\+");
@@ -251,8 +268,6 @@ final class NdsCheats {
                 if (!d.lines.isEmpty()) out.add(d);
             }
         } catch (IOException ignored) {
-        } finally {
-            if (con != null) con.disconnect();
         }
         return out;
     }
@@ -296,7 +311,12 @@ final class NdsCheats {
                     c.enabled = d != null && d.enabled;
                 }
                 for (Cheats.Cheat d : on) if (names.add(d.name)) all.add(d);
+                // lists saved by older versions gave DraStic only the cheats that were on: hand it the rest now
+                List<Cheats.Cheat> want = forDrastic(all);
+                if (!all.isEmpty() && want.size() > on.size()) write(own, format(want));
                 note = null;
+                int out = leftOut(all);
+                if (out > 0) note = I18n.f(I18n.S.NDS_CHEATS_LEFT_OUT, out);
                 if (all.isEmpty()) {
                     int[] cut = new int[1];
                     List<Cheats.Cheat> there = fromUsrcheat(Covers.code(g), cut);
@@ -307,12 +327,14 @@ final class NdsCheats {
                 return all;
             }
 
-            /** Everything to the launcher's list; only what is on to DraStic, refused when DraStic could not take it. */
+            /**
+             * Everything to the launcher's list. DraStic gets every cheat that is on, and as many of the others (off,
+             * to switch on in its own cheat menu) as fit under its line limit, in the list's order; refused when the
+             * ones that are on alone would not fit.
+             */
             @Override public boolean save(List<Cheats.Cheat> list) {
                 if (codeLines(list) > DRASTIC_MAX_LINES) return false;
-                List<Cheats.Cheat> on = new ArrayList<>();
-                for (Cheats.Cheat c : list) if (c.enabled) on.add(c);
-                return write(lib, format(list)) && write(own, format(on));
+                return write(lib, format(list)) && write(own, format(forDrastic(list)));
             }
 
             @Override public boolean strictCodes() { return true; }
@@ -324,24 +346,20 @@ final class NdsCheats {
                 return c;
             }
 
-            /** usrcheat.dat first (often Chinese), libretro's database when that has nothing. */
+            /**
+             * DraStic's usrcheat.dat first (often Chinese), libretro's database when that has nothing: DraStic takes at
+             * most 256 code lines per game, so two full lists would not fit. Each source can be switched off.
+             */
             @Override public int download() {
                 String code = Covers.code(g);
-                List<Cheats.Cheat> found = fromUsrcheat(code);
-                if (found.isEmpty()) found = fromLibretro(ctx, code);
+                List<Cheats.Cheat> found = Sources.on(Sources.LOCAL) ? fromUsrcheat(code) : new ArrayList<>();
+                String from = "usrcheat";
+                if (found.isEmpty()) { found = fromLibretro(ctx, code); from = "libretro"; }
                 found.removeIf(c -> cartOnly(c.name));
                 if (found.isEmpty()) return -1;
                 List<Cheats.Cheat> have = load();
-                Set<String> names = new HashSet<>();
-                for (Cheats.Cheat c : have) names.add(c.name);
-                int added = 0;
-                for (Cheats.Cheat c : found) {
-                    if (!names.add(c.name)) continue;
-                    c.enabled = false;
-                    have.add(c);
-                    added++;
-                }
-                if (added > 0 && !save(have)) return -1;
+                int added = Sources.merge(have, found, from);
+                if (added > 0 && !save(have)) return -2;
                 return added;
             }
         };

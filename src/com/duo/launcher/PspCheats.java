@@ -128,21 +128,7 @@ final class PspCheats {
     private static File downloadedDb(Context ctx) {
         File f = new File(ctx.getFilesDir(), "psp-cheat.db");
         if (f.isFile() && System.currentTimeMillis() - f.lastModified() < 7L * 24 * 3600 * 1000) return f;
-        HttpURLConnection con = null;
-        try {
-            con = (HttpURLConnection) new URL(DB_URL).openConnection();
-            con.setConnectTimeout(15000);
-            con.setReadTimeout(60000);
-            if (con.getResponseCode() != 200) return f;
-            File tmp = new File(f.getPath() + ".part");
-            try (InputStream in = con.getInputStream(); OutputStream o = new FileOutputStream(tmp)) {
-                Backups.copy(in, o);
-            }
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f); }
-        } catch (IOException ignored) {
-        } finally {
-            if (con != null) con.disconnect();
-        }
+        if (!Sources.save(DB_URL, f, 60000) && !f.isFile()) Cheats.netFailed = true;
         return f;
     }
 
@@ -173,20 +159,19 @@ final class PspCheats {
 
             /** PPSSPP's own cheat.db on the device first, then the downloaded CWCheat database. */
             @Override public int download() {
-                List<Cheats.Cheat> found = fromDb(new File(dir(), "cheat.db"), id);
-                if (found.isEmpty()) found = fromDb(downloadedDb(ctx), id);
-                if (found.isEmpty()) return -1;
                 List<Cheats.Cheat> have = load();
-                Set<String> names = new HashSet<>();
-                for (Cheats.Cheat c : have) names.add(c.name);
+                boolean any = false;
                 int added = 0;
-                for (Cheats.Cheat c : found) {
-                    if (c.lines.isEmpty() || !names.add(c.name)) continue;
-                    c.enabled = false;
-                    have.add(c);
-                    added++;
+                if (Sources.on(Sources.LOCAL)) {
+                    List<Cheats.Cheat> got = fromDb(new File(dir(), "cheat.db"), id);
+                    if (!got.isEmpty()) { any = true; added += Sources.merge(have, got, "PPSSPP"); }
                 }
-                if (added > 0 && !save(have)) return -1;
+                if (Sources.on(Sources.CWCHEAT)) {
+                    List<Cheats.Cheat> got = fromDb(downloadedDb(ctx), id);
+                    if (!got.isEmpty()) { any = true; added += Sources.merge(have, got, "CWCheat"); }
+                }
+                if (!any) return -1;
+                if (added > 0 && !save(have)) return -2;
                 return added;
             }
         };

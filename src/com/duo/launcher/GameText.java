@@ -147,6 +147,7 @@ final class GameText {
                     if (!desc.isEmpty()) sb.append("description.").append(key).append(": ").append(desc).append('\n');
                 }
                 if (!orig.isEmpty()) sb.append("original: ").append(orig).append('\n');
+                if (!orig.isEmpty()) g.original = orig;   // usable at once (a title logo needs it), before the next scan
                 done++;
             }
         } catch (Exception e) {

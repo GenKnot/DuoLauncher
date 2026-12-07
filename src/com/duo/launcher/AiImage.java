@@ -26,6 +26,12 @@ final class AiImage {
     final String url, key;
     String model;
     String error;
+    /** No model chosen by the player: the newest one the key can use is picked, and an older one when it is refused. */
+    boolean auto;
+    /** The key is the OpenAI key of AI translation (no separate picture key was given). */
+    boolean shared;
+    /** The last request was refused for the model (not verified for it, or no such model). */
+    private boolean refused;
 
     private AiImage(String url, String model, String key) {
         this.url = url;
@@ -36,12 +42,72 @@ final class AiImage {
     /** The configured service, or null when no key is set. */
     static AiImage from(SharedPreferences prefs) {
         String key = prefs.getString("img.key", "").trim();
+        String url = prefs.getString("img.url", "").trim();
+        boolean shared = false;
+        // the OpenAI key already given for AI translation draws too: one key, not two
+        if (key.isEmpty() && "openai".equals(prefs.getString("ai.provider", ""))) {
+            key = prefs.getString("ai.key", "").trim();
+            if (url.isEmpty()) url = prefs.getString("ai.url", "").trim();
+            shared = !key.isEmpty();
+        }
         if (key.isEmpty()) return null;
-        String url = prefs.getString("img.url", "").trim(), model = prefs.getString("img.model", "").trim();
-        if (model.isEmpty() || model.equals(DEFAULT_MODEL)) model = p(prefs).getString("img.model.auto", "");
+        String model = prefs.getString("img.model", "").trim();
+        boolean auto = model.isEmpty() || model.equals(DEFAULT_MODEL);
+        if (auto) model = p(prefs).getString("img.model.auto", "");
         AiImage ai = new AiImage((url.isEmpty() ? DEFAULT_URL : url).replaceAll("/+$", ""), model, key);
         ai.prefs = prefs;
+        ai.auto = auto;
+        ai.shared = shared;
         return ai;
+    }
+
+    /** error from a refused request, in words the player can act on, followed by what the service said. */
+    private void fail(int code, JSONObject j) {
+        JSONObject err = j == null ? null : j.optJSONObject("error");
+        String msg = err != null ? err.optString("message", "") : "";
+        String low = (msg + " " + (err != null ? err.optString("code", "") + " " + err.optString("type", "") : "")).toLowerCase(java.util.Locale.ROOT);
+        I18n.S why = null;
+        refused = false;
+        if (code == 401 || low.contains("invalid_api_key") || low.contains("incorrect api key")) why = I18n.S.IMG_ERR_KEY;
+        else if (low.contains("insufficient_quota") || low.contains("billing") || low.contains("quota")) why = I18n.S.IMG_ERR_MONEY;
+        else if (low.contains("safety") || low.contains("content_policy") || low.contains("moderation")) why = I18n.S.IMG_ERR_SAFETY;
+        else if (code == 403 || code == 404 || low.contains("verif") || low.contains("model_not_found") || low.contains("does not exist")
+                || low.contains("does not have access")) {
+            why = I18n.S.IMG_ERR_MODEL;
+            refused = true;
+        }
+        error = (why != null ? I18n.t(why) + "\n" : "") + "HTTP " + code + (msg.isEmpty() ? "" : " · " + msg);
+        android.util.Log.e("DuoLauncher", "image request failed: " + error);
+    }
+
+    private void fail(Exception e) {
+        String raw = e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage());
+        boolean net = e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException
+                || e instanceof java.net.ConnectException || e instanceof javax.net.ssl.SSLException;
+        error = (net ? I18n.t(I18n.S.IMG_ERR_NET) + "\n" : "") + raw;
+        refused = false;
+        android.util.Log.e("DuoLauncher", "image request failed: " + error);
+    }
+
+    /** Picks the model when none is set yet; false with error set when the key can use none. */
+    private boolean haveModel() {
+        if (!model.isEmpty()) return true;
+        String m = newestImageModel();
+        if (m == null) {
+            if (error == null) error = I18n.t(I18n.S.IMG_ERR_MODEL);
+            return false;
+        }
+        model = m;
+        if (prefs != null) prefs.edit().putString("img.model.auto", m).apply();
+        return true;
+    }
+
+    /** gpt-image is refused to OpenAI accounts that are not verified: dall-e-3 draws for every key. */
+    private boolean fallBack() {
+        if (!auto || !refused || !model.startsWith("gpt-image")) return false;
+        model = "dall-e-3";
+        if (prefs != null) prefs.edit().putString("img.model.auto", model).apply();
+        return true;
     }
 
     private static SharedPreferences p(SharedPreferences x) { return x; }
@@ -57,7 +123,11 @@ final class AiImage {
                 con.setConnectTimeout(15000);
                 con.setReadTimeout(30000);
                 con.setRequestProperty("Authorization", "Bearer " + key);
-                if (con.getResponseCode() != 200) return null;
+                int code = con.getResponseCode();
+                if (code != 200) {
+                    try { fail(code, new JSONObject(read(con.getErrorStream()))); } catch (Exception bad) { fail(code, null); }
+                    return null;
+                }
                 text = read(con.getInputStream());
             } finally {
                 con.disconnect();
@@ -71,6 +141,7 @@ final class AiImage {
             }
             return best != null ? best : any;
         } catch (Exception e) {
+            fail(e);
             return null;
         }
     }
@@ -135,13 +206,17 @@ final class AiImage {
      * object itself are not mistaken for background and cut away (the white dice faces were).
      */
     Bitmap generate(String prompt, String size, boolean transparent) {
-        if (model.isEmpty()) {
-            String m = newestImageModel();
-            if (m == null) { error = "no image model available for this key"; return null; }
-            model = m;
-            if (prefs != null) prefs.edit().putString("img.model.auto", m).apply();
-        }
+        error = null;
+        if (!haveModel()) return null;
+        Bitmap b = request(prompt, size, transparent);
+        if (b == null && fallBack()) b = request(prompt, size, transparent);
+        return b;
+    }
+
+    private Bitmap request(String prompt, String size, boolean transparent) {
         try {
+            // dall-e-3 knows only square and 1792-wide sizes
+            if (model.startsWith("dall-e-3")) size = size.equals("1536x1024") ? "1792x1024" : size.equals("1024x1536") ? "1024x1792" : size;
             JSONObject body = new JSONObject().put("model", model).put("prompt", prompt).put("size", size).put("n", 1);
             if (model.startsWith("gpt-image")) body.put("quality", "medium");
             if (transparent && model.startsWith("gpt-image")) body.put("background", "transparent").put("output_format", "png");
@@ -163,11 +238,10 @@ final class AiImage {
             } finally {
                 con.disconnect();
             }
-            JSONObject j = new JSONObject(text);
-            if (code != 200) {
-                JSONObject err = j.optJSONObject("error");
-                error = "HTTP " + code + (err != null ? " · " + err.optString("message", "") : "");
-                android.util.Log.e("DuoLauncher", "image request failed: " + error);
+            JSONObject j;
+            try { j = new JSONObject(text); } catch (Exception notJson) { j = null; }
+            if (code != 200 || j == null) {
+                fail(code, j);
                 return null;
             }
             JSONObject first = j.getJSONArray("data").getJSONObject(0);
@@ -189,19 +263,15 @@ final class AiImage {
             else Usage.image(size);
             return bmp;
         } catch (Exception e) {
-            error = e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage());
-            android.util.Log.e("DuoLauncher", "image request failed: " + error);
+            fail(e);
             return null;
         }
     }
 
     /** A picture redrawn from another one (OpenAI's /images/edits), or null with {@link #error} set. */
     Bitmap edit(Bitmap source, String prompt, String size) {
-        if (model.isEmpty()) {
-            String m = newestImageModel();
-            if (m == null) { error = "no image model available for this key"; return null; }
-            model = m;
-        }
+        error = null;
+        if (!haveModel()) return null;
         String bound = "----duo" + Long.toHexString(System.nanoTime());
         try {
             HttpURLConnection con = (HttpURLConnection) new URL(url + "/images/edits").openConnection();
@@ -231,10 +301,10 @@ final class AiImage {
             } finally {
                 con.disconnect();
             }
-            JSONObject j = new JSONObject(text);
-            if (code != 200) {
-                JSONObject err = j.optJSONObject("error");
-                error = "HTTP " + code + (err != null ? " · " + err.optString("message", "") : "");
+            JSONObject j;
+            try { j = new JSONObject(text); } catch (Exception notJson) { j = null; }
+            if (code != 200 || j == null) {
+                fail(code, j);
                 return null;
             }
             JSONObject first = j.getJSONArray("data").getJSONObject(0);
@@ -244,7 +314,7 @@ final class AiImage {
             else Usage.image(size);
             return bmp;
         } catch (Exception e) {
-            error = e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage());
+            fail(e);
             return null;
         }
     }

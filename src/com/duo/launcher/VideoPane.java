@@ -90,9 +90,14 @@ final class VideoPane extends TextureView implements TextureView.SurfaceTextureL
     private float[] videoRect() {
         float w = getWidth(), h = getHeight();
         if (videoW <= 0 || videoH <= 0 || w <= 0 || h <= 0) return new float[]{0, 0, w, h};
-        float k = Math.min(w / videoW, h / videoH), dw = videoW * k, dh = videoH * k;
+        float k = fill ? Math.max(w / videoW, h / videoH) : Math.min(w / videoW, h / videoH), dw = videoW * k, dh = videoH * k;
         return new float[]{(w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2};
     }
+
+    /** Fill the whole view (cropping the edges) instead of fitting inside it. */
+    boolean fill;
+
+    void setFill(boolean f) { if (fill != f) { fill = f; fit(); } }
 
     private void fit() {
         float w = getWidth(), h = getHeight();

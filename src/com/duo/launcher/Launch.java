@@ -71,6 +71,7 @@ final class Launch {
         return t.replace("{file.path}", path.getAbsolutePath())
                 .replace("{file.provider}", RomProvider.uriFor(g.path).toString())
                 .replace("{vita.titleid}", vitaTitleId(g))
+                .replace("{file.fileuri}", Uri.fromFile(path).toString())
                 .replace("{file.uri}", uri)
                 .replace("{file.documenturi}", uri)
                 .replace("{file.name}", g.path.getName())
@@ -102,6 +103,7 @@ final class Launch {
     }
 
     static Intent build(String cmd, Library.Game g) {
+        cmd = Library.forDevice(cmd);
         List<String> t = tokenize(cmd);
         java.io.File path = g.path == null ? null : launchFile(cmd, g);
         Intent it = new Intent();

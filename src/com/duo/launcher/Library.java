@@ -149,16 +149,16 @@ final class Library {
     private static final String[][] SYSTEMS = {
             {"3DS", "3ds n3ds nintendo3ds", "3ds cci cxi cia 3dsx"},
             {"NDS", "nds ds nintendods", "nds dsi"},
-            {"GBA", "gba gameboyadvance", "gba"},
+            {"GBA", "gba gameboyadvance mgba gpsp", "gba"},
             {"GBC", "gbc gameboycolor", "gbc"},
-            {"GB", "gb gameboy", "gb"},
-            {"NES", "nes fc famicom fchd fchack neshack", "nes fds unf"},
-            {"SNES", "snes sfc superfamicom supernintendo sfchack sfcmsu1 sneshack snesmsu1", "sfc smc"},
+            {"GB", "gb gameboy sgb supergameboy", "gb"},
+            {"NES", "nes fc famicom fchd fchack neshack fds nintendoentertainmentsystem nestopia", "nes fds unf"},
+            {"SNES", "snes sfc superfamicom supernintendo sfchack sfcmsu1 sneshack snesmsu1 snesna supernintendoentertainmentsystem supa msu1", "sfc smc"},
             {"N64", "n64 nintendo64", "n64 z64 v64"},
             {"NGC", "ngc gc gamecube nintendogamecube", "gcm gcz rvz ciso wia"},
             {"WII", "wii nintendowii wiiware", "wbfs wad rvz gcz ciso wia"},
-            {"MD", "md genesis megadrive segagenesis mdhack mdhackpicodrive genesishack", "md gen smd"},
-            {"PS1", "ps1 psx playstation", "pbp"},
+            {"MD", "md genesis megadrive segagenesis mdhack mdhackpicodrive genesishack megadrivejp msumd", "md gen smd"},
+            {"PS1", "ps1 psx playstation ps playstation1", "pbp"},
             {"PS2", "ps2 playstation2", ""},
             {"PSP", "psp", "cso"},
             {"PSV", "psv psvita vita", "vpk psvita"},
@@ -166,41 +166,43 @@ final class Library {
             {"SWITCH", "switch ns nintendoswitch", "nsp xci nsz xcz"},
             // the rest of the Pegasus G pack, with the folder names Pegasus, ES-DE and RetroArch use
             {"VB", "vb virtualboy nintendovirtualboy", "vb vboy"},
-            {"SMS", "sms mastersystem segamastersystem", "sms"},
+            {"SMS", "sms mastersystem segamastersystem ms", "sms"},
             {"GG", "gg gamegear segagamegear", "gg"},
-            {"32X", "32x sega32x md32x mega32x", "32x"},
+            {"32X", "32x sega32x md32x mega32x thirtytwox", "32x"},
             {"SEGACD", "segacd megacd mdcd segamegacd", ""},
             {"SATURN", "saturn ss segasaturn", ""},
             {"DC", "dc dreamcast segadreamcast", "cdi gdi"},
             {"NAOMI", "naomi naomi2 atomiswave", ""},
-            {"PCE", "pce pcengine tg16 turbografx16 turbografx", "pce"},
+            {"PCE", "pce pcengine tg16 turbografx16 turbografx supergrafx sgfx", "pce"},
             {"PCECD", "pcecd pcenginecd tgcd turbografxcd", ""},
             {"PCFX", "pcfx", ""},
             {"NEOGEOCD", "neogeocd ngcd neocd", ""},
             {"NGPC", "ngpc ngp neogeopocket neogeopocketcolor", "ngp ngc"},
-            {"WS", "ws wonderswan", "ws"},
-            {"WSC", "wsc wonderswancolor", "wsc"},
-            {"POKEMINI", "pokemini pokemonmini", "min"},
+            {"WS", "ws wonderswan wswan", "ws"},
+            {"WSC", "wsc wonderswancolor wswanc", "wsc"},
+            {"POKEMINI", "pokemini pokemonmini poke pkm", "min"},
             {"LYNX", "lynx atarilynx", "lnx"},
             {"ATARI", "atari atari2600 a2600 2600", "a26"},
             {"GW", "gw gameandwatch gamewatch", "mgw"},
             {"3DO", "3do panasonic3do", ""},
             {"DOS", "dos msdos pc dosbox", "dosz"},
-            {"ARCADE", "arcade mame fbneo fba neogeo cps1 cps2 cps3", ""},
+            {"ARCADE", "arcade mame fbneo fba neogeo cps1 cps2 cps3 cps fbn mame2003plus mame2000 fba2012 hbmame pgm2 varcade", ""},
             // more of what Pegasus packs carry; Chinese folder and collection names are matched by artByName
             {"WIIU", "wiiu nintendowiiu", "wud wux wua rpx"},
-            {"PICO8", "pico8", "p8 p8.png"},
+            {"PICO8", "pico8 pico p8 fake08", "p8 p8.png"},
             {"J2ME", "j2me javame java", "jar jad"},
             {"EASYRPG", "easyrpg rpgmaker rpgmaker2000 rpgmaker2003", "easyrpg"},
-            {"ATARI5200", "atari5200 a5200 5200", "a52"},
-            {"ATARI7800", "atari7800 a7800 7800", "a78"},
+            {"ATARI5200", "atari5200 a5200 5200 fiftytwohundred", "a52"},
+            {"ATARI7800", "atari7800 a7800 7800 seventyeighthundred", "a78"},
             {"SYMBIAN", "symbian ngage nokiangage", ""},
             {"FLASH", "flash adobeflash swf", "swf"},
             {"BBK", "bbk bubugao", ""},
             {"DINGOO", "dingoo dingux a320", ""},
+            {"MSX", "msx msx1 msx2 msx2plus msxturbor", "mx1 mx2 rom dsk cas"},
+            {"OPENBOR", "openbor bor", "pak"},
     };
     /** Extensions of one system that still need its folder: a tool .jar or a stray .swf elsewhere is no game. */
-    private static final Set<String> FOLDER_ONLY = new HashSet<>(Arrays.asList("jar", "jad", "swf", "easyrpg"));
+    private static final Set<String> FOLDER_ONLY = new HashSet<>(Arrays.asList("jar", "jad", "swf", "easyrpg", "rom", "dsk", "cas", "pak"));
     /** Extensions accepted only when the folder name tells the system. */
     private static final Set<String> GENERIC = new HashSet<>(Arrays.asList("zip", "7z", "chd", "cue", "iso", "m3u"));
     private static final Set<String> SKIP_DIRS = new HashSet<>(Arrays.asList(
@@ -216,9 +218,43 @@ final class Library {
     }
 
     private static String systemForFolder(String folderName) {
+        String sys = systemForAlias(norm(folderName));
+        if (sys != null) return sys;
+        // MinUI / NextUI: "Game Boy Advance (GBA)", only the tag counts
+        int open = folderName.lastIndexOf('('), close = folderName.lastIndexOf(')');
+        if (open >= 0 && close > open) {
+            sys = systemForAlias(norm(folderName.substring(open + 1, close)));
+            if (sys != null) return sys;
+        }
+        // "Nintendo Game Boy Advance", "Sony PlayStation", "Sega Dreamcast"
         String n = norm(folderName);
+        for (String maker : new String[]{"nintendo", "sega", "sony", "nec", "snk", "bandai", "microsoft", "panasonic"}) {
+            if (n.startsWith(maker) && n.length() > maker.length()) {
+                sys = systemForAlias(n.substring(maker.length()));
+                if (sys != null) return sys;
+            }
+        }
+        return null;
+    }
+
+    private static String systemForAlias(String n) {
+        if (n.isEmpty()) return null;
         for (String[] s : SYSTEMS) for (String a : s[1].split(" ")) if (n.equals(a)) return s[0];
         return null;
+    }
+
+    /** Names other frontends give the folder that holds the system folders (ES-DE, Batocera, Onion, MinUI, muOS …). */
+    private static boolean romsFolderName(String name) {
+        String n = norm(name);
+        return n.equals("roms") || n.equals("roms2");
+    }
+
+    /** The folders in d named after a system ("gba", "FC", "Game Boy (GB)" …). */
+    private static List<File> systemFolders(File d) {
+        List<File> out = new ArrayList<>();
+        File[] kids = d.listFiles();
+        if (kids != null) for (File k : kids) if (k.isDirectory() && !k.isHidden() && systemForFolder(k.getName()) != null) out.add(k);
+        return out;
     }
 
     private static String systemForFile(String ext, String hint) {
@@ -248,6 +284,7 @@ final class Library {
             case "MODEL2": return "Model 2";
             case "MODEL3": return "Model 3";
             case "SYMBIAN": case "BBK": return platformTitle(name);
+            case "OPENBOR": return "OpenBOR";
             default: return name;
         }
     }
@@ -366,6 +403,7 @@ final class Library {
             case "WIIU": return "Nintendo - Wii U";
             case "PICO8": return "PICO-8";
             case "EASYRPG": return "RPG Maker";
+            case "MSX": return "Microsoft - MSX2";
             default: return null;
         }
     }
@@ -413,12 +451,27 @@ final class Library {
     private static void applyGamelists(File dir, List<Game> games) {
         if (games.isEmpty()) return;
         List<File> lists = new ArrayList<>();
+        List<String> prefixes = new ArrayList<>();
         lists.add(new File(dir, "gamelist.xml"));
-        for (File root : esdeRoots) lists.add(new File(root, "gamelists/" + dir.getName() + "/gamelist.xml"));
-        Map<String, Game> byFile = new HashMap<>();
-        for (Game g : games) byFile.put(g.file, g);
-        for (File gl : lists) {
+        prefixes.add("");
+        for (File root : esdeRoots) {
+            lists.add(new File(root, "gamelists/" + dir.getName() + "/gamelist.xml"));
+            prefixes.add("");
+        }
+        // a gamelist one or two folders up names games in sub folders as "./msx/game.zip"
+        String sub = dir.getName() + "/";
+        for (File up = dir.getParentFile(); up != null && prefixes.size() < 20 && sub.split("/").length <= 2; up = up.getParentFile()) {
+            lists.add(new File(up, "gamelist.xml"));
+            prefixes.add(sub);
+            sub = up.getName() + "/" + sub;
+        }
+        for (int li = 0; li < lists.size(); li++) {
+            File gl = lists.get(li);
             if (!gl.isFile()) continue;
+            Map<String, Game> byFile = new HashMap<>();
+            for (Game g : games) byFile.put(prefixes.get(li) + g.file, g);
+            // a copy in a sub folder that the list does not name takes the entry of the same file one level up
+            if (!prefixes.get(li).isEmpty()) for (Game g : games) byFile.putIfAbsent(g.file, g);
             try (FileInputStream in = new FileInputStream(gl)) {
                 XmlPullParser x = Xml.newPullParser();
                 x.setInput(in, null);
@@ -471,7 +524,26 @@ final class Library {
                 File root = v.getDirectory();
                 File[] top = root == null ? null : root.listFiles();
                 if (top == null) continue;
-                for (File d : top) if (d.isDirectory() && norm(d.getName()).equals("roms")) roots.add(d);
+                List<File> found = new ArrayList<>();
+                for (File d : top) {
+                    if (!d.isDirectory() || d.isHidden() || d.getName().equals("Android")) continue;
+                    if (romsFolderName(d.getName())) { found.add(d); continue; }
+                    File[] inner = d.listFiles();
+                    if (inner != null) for (File e : inner) if (e.isDirectory() && romsFolderName(e.getName())) found.add(e);
+                }
+                if (found.isEmpty()) {
+                    // no Roms folder: system folders right at the top of the card (the Anbernic RG DS and other
+                    // handhelds sold with games), or in one folder at the top. Several are needed, so an emulator's
+                    // own "PSP" or "3DS" data folder in the internal storage is not mistaken for games
+                    List<File> systems = systemFolders(root);
+                    if (systems.size() >= 5) found.addAll(systems);
+                    else for (File d : top) {
+                        if (!d.isDirectory() || d.isHidden() || d.getName().equals("Android")) continue;
+                        List<File> inner = systemFolders(d);
+                        if (inner.size() >= 5) found.addAll(inner);
+                    }
+                }
+                roots.addAll(found);
             }
         }
         for (String f : folders) roots.add(new File(f));
@@ -637,11 +709,11 @@ final class Library {
             lib.signature = d.readUTF();
             for (int i = d.readInt(); i > 0; i--) {
                 Platform p = new Platform();
-                p.name = str(d); p.sortBy = str(d); p.launch = str(d); p.system = str(d);
+                p.name = str(d); p.sortBy = str(d); p.launch = forDevice(str(d)); p.system = str(d);
                 p.scanned = d.readBoolean();
                 for (int j = d.readInt(); j > 0; j--) {
                     Game g = new Game();
-                    g.title = str(d); g.file = str(d); g.developer = str(d); g.description = str(d); g.launch = str(d); g.pkg = str(d);
+                    g.title = str(d); g.file = str(d); g.developer = str(d); g.description = str(d); g.launch = forDevice(str(d)); g.pkg = str(d);
                     g.path = file(d); g.dir = file(d); g.ownMedia = file(d);
                     g.volumeId = str(d); g.relDir = str(d); g.treeDir = str(d); g.titleId = str(d);
                     g.scanned = d.readBoolean();
@@ -805,7 +877,25 @@ final class Library {
             "org.ppsspp.ppsspp", "org.ppsspp.ppssppgold", "xyz.aethersx2.android", "com.github.stenzek.duckstation",
             "org.vita3k.emulator", "com.retroidpocket.gamelauncher", "com.android.launcher3", "com.teslacoilsw.launcher",
             "com.armsx2", "dev.eden.eden_emulator", "com.flycast.emulator", "org.dolphinemu.mmjr", "org.dolphinemu.dolphinemu",
-            "org.mupen64plusae.v3.fzurita.pro", "org.mupen64plusae.v3.fzurita"));
+            "org.mupen64plusae.v3.fzurita.pro", "org.mupen64plusae.v3.fzurita",
+            // emulators and frontends other handhelds come with (Anbernic, Retroid, AYN) or people add
+            "io.github.lime3ds.android", "org.citra.citra_emu", "org.citra.citra_emu.canary", "io.github.mandarine3ds.mandarine",
+            "io.github.borked3ds.android", "com.explusalpha.GbaEmu", "com.explusalpha.GbcEmu", "com.explusalpha.NesEmu",
+            "com.explusalpha.Snes9xPlus", "com.explusalpha.MdEmu", "com.explusalpha.NgpEmu", "com.explusalpha.NeoEmu",
+            "com.explusalpha.MsxEmu", "com.explusalpha.Saturn", "com.explusalpha.C64Emu", "com.explusalpha.SwanEmu",
+            "com.explusalpha.LynxEmu", "com.explusalpha.A2600Emu", "com.explusalpha.PceEmu", "com.PceEmu",
+            "io.recompiled.redream", "org.devmiyax.yabasanshioro2.pro", "org.devmiyax.yabasanshioro2", "org.easyrpg.player",
+            "xyz.aethersx2.android", "xyz.nethersx2.android", "org.yuzu.yuzu_emu", "org.sudachi.sudachi_emu", "org.citron.citron_emu",
+            "skyline.emu", "com.winlator", "com.magneticchen.daijishou", "org.es_de.frontend", "com.ylm.launcher", "com.ylm.game",
+            "com.odin2.gameassistant", "com.ayn.launcher"));
+
+    /** An emulator: one the launcher knows, or a build of one found by its game screen (a fork, a translated build). */
+    static boolean hiddenApp(String pkg, PackageManager pm) {
+        if (HIDDEN_APPS.contains(pkg)) return true;
+        java.util.Map<Integer, List<String[]>> f = forks(pm);
+        if (f != null) for (List<String[]> list : f.values()) for (String[] fork : list) if (fork[0].equals(pkg)) return true;
+        return false;
+    }
 
     private static boolean isGame(ApplicationInfo ai) {
         return ai.category == ApplicationInfo.CATEGORY_GAME || (ai.flags & ApplicationInfo.FLAG_IS_GAME) != 0;
@@ -818,7 +908,7 @@ final class Library {
         Set<String> seen = new HashSet<>();
         for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
             ApplicationInfo ai = ri.activityInfo.applicationInfo;
-            if (isGame(ai) || HIDDEN_APPS.contains(ai.packageName) || ai.packageName.equals(ctx.getPackageName())) continue;
+            if (isGame(ai) || hiddenApp(ai.packageName, pm) || ai.packageName.equals(ctx.getPackageName())) continue;
             if (seen.add(ai.packageName)) out.add(new String[]{ri.loadLabel(pm).toString(), ai.packageName});
         }
         Collator col = Collator.getInstance(Locale.forLanguageTag(I18n.code()));
@@ -835,7 +925,7 @@ final class Library {
         for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
             ApplicationInfo ai = ri.activityInfo.applicationInfo;
             String pkg = ai.packageName;
-            if (HIDDEN_APPS.contains(pkg) || pkg.equals(ctx.getPackageName()) || !seen.add(pkg)) continue;
+            if (hiddenApp(pkg, pm) || pkg.equals(ctx.getPackageName()) || !seen.add(pkg)) continue;
             Platform target = isGame(ai) ? games : shownApps.contains(pkg) ? apps : null;
             if (target == null) continue;
             Game g = new Game();
@@ -1050,7 +1140,7 @@ final class Library {
                     break;
                 case "launch":
                 case "command":
-                    if (g == null) p.launch = v; else g.launch = v;
+                    if (g == null) p.launch = forDevice(v); else g.launch = forDevice(v);
                     break;
                 case "sort-by":
                 case "sort_by":
@@ -1181,6 +1271,8 @@ final class Library {
             case "FLASH": return "Flash";
             case "BBK": return I18n.t(I18n.S.T_BBK);
             case "DINGOO": return "Dingoo";
+            case "MSX": return "MSX";
+            case "OPENBOR": return "OpenBOR";
             case UNSORTED: return I18n.t(I18n.S.T_UNSORTED);
             case "XBOX360": return "Xbox 360";
             case "XBOX": return "Xbox";
@@ -1259,7 +1351,7 @@ final class Library {
             case "PCECD": case "PCFX": case "NEOGEOCD": case "NGPC": case "WS": case "WSC": case "POKEMINI": case "LYNX":
             case "ATARI": case "GW": case "3DO": case "DOS": case "ARCADE":
             case "WIIU": case "PICO8": case "J2ME": case "EASYRPG": case "ATARI5200": case "ATARI7800": case "SYMBIAN":
-            case "MODEL2": case "MODEL3": case "FLASH": case "BBK": case "DINGOO":
+            case "MODEL2": case "MODEL3": case "FLASH": case "BBK": case "DINGOO": case "MSX": case "OPENBOR":
                 return u.toLowerCase(Locale.ROOT);
             default: {
                 String k = artByName(n);
@@ -1295,6 +1387,8 @@ final class Library {
             case "flash": return 0xFFC62828;
             case "bbk": return 0xFF1565C0;
             case "dingoo": return 0xFF455A64;
+            case "msx": return 0xFF3E4A5C;
+            case "openbor": return 0xFF8E3B2E;
             case "arcadegun": return 0xFF6D4C41;
             case "shmup": return 0xFF3949AB;
             case "sf": return 0xFFD84315;
@@ -1374,6 +1468,30 @@ final class Library {
     /** The DraStic build shipped for Retroid handhelds expects the path behind a "/sf" prefix. */
     static final String DRASTIC_SF = "am start --user 0 -n com.dsemu.drastic/.DraSticActivity -a android.intent.action.MAIN -e GAMEPATH \"/sf{file.path}\"";
     static final String DRASTIC = "am start --user 0 -n com.dsemu.drastic/.DraSticActivity -a android.intent.action.MAIN -e GAMEPATH \"{file.path}\"";
+
+    /**
+     * A Retroid handheld (the Duo, Pocket 5, Flip ...): its DraStic wants the "/sf" path. Other handhelds (Anbernic,
+     * AYN, AYANEO) ship or install the stock DraStic, which cannot open a "/sf" path and stops at its own menu.
+     */
+    static boolean retroid = has(android.os.Build.MANUFACTURER) || has(android.os.Build.BRAND) || has(android.os.Build.MODEL);
+
+    private static boolean has(String s) { return s != null && s.toLowerCase(Locale.ROOT).contains("retroid"); }
+
+    /** Also counts a device with Retroid's own launcher installed, whatever its build calls itself. */
+    static void detectDevice(Context c) {
+        if (retroid) return;
+        try {
+            c.getPackageManager().getApplicationInfo("com.retroidpocket.gamelauncher", 0);
+            retroid = true;
+        } catch (PackageManager.NameNotFoundException ignored) {
+        }
+    }
+
+    /** A DraStic command as this device needs it: away from Retroid handhelds the "/sf" prefix is dropped. */
+    static String forDevice(String cmd) {
+        if (cmd == null || retroid || !cmd.contains("com.dsemu.drastic")) return cmd;
+        return cmd.replace("\"/sf{file.path}\"", "\"{file.path}\"");
+    }
 
     static String retroArch(String core) {
         return "am start --user 0 -n com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture"
@@ -1522,8 +1640,12 @@ final class Library {
         List<String[]> s = new ArrayList<>();
         s.add(new String[]{"Azahar / AzaharPlus", azahar("PKG")});
         s.add(new String[]{"Citra MMJ", retarget(CITRA, PKG_CITRA, "PKG")});
-        s.add(new String[]{"DraStic", retarget(DRASTIC_SF, PKG_DRASTIC, "PKG")});
-        s.add(new String[]{"DraStic (plain path)", retarget(DRASTIC, PKG_DRASTIC, "PKG")});
+        if (retroid) {
+            s.add(new String[]{"DraStic", retarget(DRASTIC_SF, PKG_DRASTIC, "PKG")});
+            s.add(new String[]{"DraStic (plain path)", retarget(DRASTIC, PKG_DRASTIC, "PKG")});
+        } else {
+            s.add(new String[]{"DraStic", retarget(DRASTIC, PKG_DRASTIC, "PKG")});
+        }
         s.add(new String[]{"Dolphin", dolphin("PKG")});
         s.add(new String[]{"PPSSPP", retarget(PPSSPP, PKG_PPSSPP, "PKG")});
         s.add(new String[]{"Eden / yuzu", retarget(EDEN, PKG_EDEN, "PKG")});
@@ -1549,26 +1671,34 @@ final class Library {
                 o.add(new String[]{"Citra MMJ (" + I18n.t(I18n.S.PERF_MODE) + ")", CITRA_PERF, PKG_CITRA_PERF});
                 break;
             case "NDS":
-                o.add(new String[]{"DraStic", DRASTIC_SF, PKG_DRASTIC});
-                o.add(new String[]{"DraStic (plain path)", DRASTIC, PKG_DRASTIC});
+                if (retroid) {
+                    o.add(new String[]{"DraStic", DRASTIC_SF, PKG_DRASTIC});
+                    o.add(new String[]{"DraStic (plain path)", DRASTIC, PKG_DRASTIC});
+                } else {
+                    o.add(new String[]{"DraStic", DRASTIC, PKG_DRASTIC});
+                }
                 o.add(new String[]{"RetroArch · melonDS DS", retroArch("melondsds"), PKG_RETROARCH});
                 break;
             case "GB":
             case "GBC":
                 o.add(new String[]{"RetroArch · Gambatte", retroArch("gambatte"), PKG_RETROARCH});
                 o.add(new String[]{"RetroArch · mGBA", retroArch("mgba"), PKG_RETROARCH});
+                ex(o, "GBC.emu", "com.explusalpha.GbcEmu");
                 break;
             case "GBA":
                 o.add(new String[]{"RetroArch · mGBA", retroArch("mgba"), PKG_RETROARCH});
                 o.add(new String[]{"RetroArch · gpSP", retroArch("gpsp"), PKG_RETROARCH});
                 o.add(new String[]{"RetroArch · gpSP Rumble", retroArch("gpsp_rumble"), PKG_RETROARCH});
+                ex(o, "GBA.emu", "com.explusalpha.GbaEmu");
                 break;
             case "NES":
                 o.add(new String[]{"RetroArch · FCEUmm", retroArch("fceumm"), PKG_RETROARCH});
                 o.add(new String[]{"RetroArch · Mesen", retroArch("mesen"), PKG_RETROARCH});
+                ex(o, "NES.emu", "com.explusalpha.NesEmu");
                 break;
             case "SNES":
                 o.add(new String[]{"RetroArch · Snes9x", retroArch("snes9x"), PKG_RETROARCH});
+                ex(o, "Snes9x EX+", "com.explusalpha.Snes9xPlus");
                 break;
             case "N64":
                 o.add(new String[]{"RetroArch · Mupen64Plus-Next", retroArch("mupen64plus_next_gles3"), PKG_RETROARCH});
@@ -1605,17 +1735,17 @@ final class Library {
             // RetroArch cores for the rest of the Pegasus G pack (its own metadata usually brings launch lines too)
             case "VB": ra(o, "Beetle VB", "mednafen_vb"); break;
             case "SMS":
-            case "GG": ra(o, "Genesis Plus GX", "genesis_plus_gx"); ra(o, "PicoDrive", "picodrive"); break;
+            case "GG": ra(o, "Genesis Plus GX", "genesis_plus_gx"); ra(o, "PicoDrive", "picodrive"); ex(o, "MD.emu", "com.explusalpha.MdEmu"); break;
             case "32X": ra(o, "PicoDrive", "picodrive"); break;
-            case "SEGACD": ra(o, "Genesis Plus GX", "genesis_plus_gx"); ra(o, "PicoDrive", "picodrive"); break;
+            case "SEGACD": ra(o, "Genesis Plus GX", "genesis_plus_gx"); ra(o, "PicoDrive", "picodrive"); ex(o, "MD.emu", "com.explusalpha.MdEmu"); break;
             case "SATURN": ra(o, "Yaba Sanshiro", "yabasanshiro"); ra(o, "Yabause", "yabause"); break;
             case "DC":
             case "NAOMI": ra(o, "Flycast", "flycast"); break;
             case "PCE":
-            case "PCECD": ra(o, "Beetle PCE Fast", "mednafen_pce_fast"); ra(o, "Beetle PCE", "mednafen_pce"); break;
+            case "PCECD": ra(o, "Beetle PCE Fast", "mednafen_pce_fast"); ra(o, "Beetle PCE", "mednafen_pce"); ex(o, "PCE.emu", "com.PceEmu"); break;
             case "PCFX": ra(o, "Beetle PC-FX", "mednafen_pcfx"); break;
             case "NEOGEOCD": ra(o, "NeoCD", "neocd"); break;
-            case "NGPC": ra(o, "Beetle NeoPop", "mednafen_ngp"); ra(o, "RACE", "race"); break;
+            case "NGPC": ra(o, "Beetle NeoPop", "mednafen_ngp"); ra(o, "RACE", "race"); ex(o, "NGP.emu", "com.explusalpha.NgpEmu"); break;
             case "WS":
             case "WSC": ra(o, "Beetle Cygne", "mednafen_wswan"); break;
             case "POKEMINI": ra(o, "PokeMini", "pokemini"); break;
@@ -1624,7 +1754,8 @@ final class Library {
             case "GW": ra(o, "Game & Watch", "gw"); break;
             case "3DO": ra(o, "Opera", "opera"); break;
             case "DOS": ra(o, "DOSBox Pure", "dosbox_pure"); break;
-            case "ARCADE": ra(o, "FinalBurn Neo", "fbneo"); ra(o, "MAME 2003-Plus", "mame2003_plus"); break;
+            case "ARCADE": ra(o, "FinalBurn Neo", "fbneo"); ra(o, "MAME 2003-Plus", "mame2003_plus"); ex(o, "NEO.emu", "com.explusalpha.NeoEmu"); break;
+            case "MSX": ex(o, "MSX.emu", "com.explusalpha.MsxEmu"); ra(o, "blueMSX", "bluemsx"); ra(o, "fMSX", "fmsx"); break;
             case "ATARI5200": ra(o, "a5200", "a5200"); ra(o, "Atari800", "atari800"); break;
             case "ATARI7800": ra(o, "ProSystem", "prosystem"); break;
             case "PICO8": ra(o, "FAKE-08", "fake08"); ra(o, "Retro8", "retro8"); break;
@@ -1634,6 +1765,30 @@ final class Library {
                 break;
         }
         return o;
+    }
+
+    /** Robert Broglia's EX emulators (GBA.emu, MSX.emu …, preinstalled on Anbernic handhelds) take a file path. */
+    private static void ex(List<String[]> o, String label, String pkg) {
+        o.add(new String[]{label, "am start --user 0 -n " + pkg + "/com.imagine.BaseActivity -a android.intent.action.VIEW -d \"{file.fileuri}\"", pkg});
+    }
+
+    /**
+     * Another emulator for the system that is installed, when the one set is not (and no fork of it is): a
+     * handheld that came with its own set of emulators (MSX.emu rather than RetroArch, say) still starts the game.
+     */
+    /** An installed build of the same emulator that the launcher knows by name (Azahar for AzaharPlus), else null. */
+    static String installedSibling(String cmd, String system, PackageManager pm) {
+        if (system == null || system.isEmpty() || cmd == null) return null;
+        int f = family(cmd);
+        if (f < 0) return null;
+        for (String[] o : allOptions(system)) if (family(o[1]) == f && installed(pm, o[2])) return o[1];
+        return null;
+    }
+
+    static String installedOption(String system, PackageManager pm) {
+        if (system == null || system.isEmpty()) return null;
+        for (String[] o : allOptions(system)) if (installed(pm, o[2])) return o[1];
+        return null;
     }
 
     private static void ra(List<String[]> o, String label, String core) {
@@ -1673,6 +1828,14 @@ final class Library {
     private static final Pattern CORE = Pattern.compile("cores/([A-Za-z0-9_]+?)_libretro");
     private static final Pattern COMPONENT = Pattern.compile("-n\\s+([\\w.]+)/");
 
+    private static final Map<String, String> EX_NAMES = new HashMap<>();
+    static {
+        String[][] ex = {{"com.explusalpha.GbaEmu", "GBA.emu"}, {"com.explusalpha.GbcEmu", "GBC.emu"}, {"com.explusalpha.NesEmu", "NES.emu"},
+                {"com.explusalpha.Snes9xPlus", "Snes9x EX+"}, {"com.explusalpha.MdEmu", "MD.emu"}, {"com.explusalpha.NgpEmu", "NGP.emu"},
+                {"com.explusalpha.NeoEmu", "NEO.emu"}, {"com.explusalpha.MsxEmu", "MSX.emu"}, {"com.PceEmu", "PCE.emu"}};
+        for (String[] e : ex) EX_NAMES.put(e[0], e[1]);
+    }
+
     static String emulatorLabel(String cmd) {
         if (cmd == null || cmd.isEmpty()) return I18n.t(I18n.S.NOT_SET);
         String own = appName(packageOf(cmd));   // a fork, or an app chosen by hand
@@ -1694,6 +1857,8 @@ final class Library {
         if (cmd.contains(PKG_MUPEN)) return "Mupen64Plus FZ";
         if (cmd.contains(PKG_DOLPHIN_MMJR + "/")) return "Dolphin MMJR";
         if (cmd.contains(PKG_DOLPHIN + "/")) return "Dolphin";
+        String exPkg = packageOf(cmd);
+        if (exPkg != null && EX_NAMES.containsKey(exPkg)) return EX_NAMES.get(exPkg);
         if (cmd.contains("retroarch")) {
             Matcher m = CORE.matcher(cmd);
             return "RetroArch" + (m.find() ? " · " + m.group(1) : "");

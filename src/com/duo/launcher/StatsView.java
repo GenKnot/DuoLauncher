@@ -47,6 +47,10 @@ final class StatsView extends View {
     private final Rect src = new Rect();
     private final Path path = new Path();
     private Stats s;
+    /** Cross menu home style: the colour to follow, drawn with the ribbon behind glass cards; 0 for the paper look. */
+    int cross;
+    /** The page's width in layout units (1920 on a 16:9 screen), and one column's width on the overview. */
+    private float W = 1920, col = 830;
 
     private final ReportPainter painter;
 
@@ -89,6 +93,17 @@ final class StatsView extends View {
     }
 
     private void card(Canvas c, RectF r, int color, float u) {
+        if (cross != 0) {
+            // glass over the colour, like the cross menu's panels: a faint fill and a thin light edge
+            p.setColor(Palette.dark ? 0x26FFFFFF : 0x2EFFFFFF);
+            c.drawRoundRect(r, 28 * u, 28 * u, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2 * u);
+            p.setColor(0x4DFFFFFF);
+            c.drawRoundRect(r, 28 * u, 28 * u, p);
+            p.setStyle(Paint.Style.FILL);
+            return;
+        }
         p.setColor(color);
         p.setShadowLayer(24 * u, 0, 6 * u, Palette.dark ? 0x66000000 : 0x22304060);
         c.drawRoundRect(r, 32 * u, 32 * u, p);
@@ -99,7 +114,7 @@ final class StatsView extends View {
     private void drawGame(Canvas c, float u, int title, int sub, int accent, int card) {
         Library.Game g = s.game;
         // header: cover, title, console and the total
-        r.set(100 * u, 90 * u, 1820 * u, 320 * u);
+        r.set(100 * u, 90 * u, (W - 100) * u, 320 * u);
         card(c, r, card, u);
         RectF ic = new RectF(r.left + 36 * u, r.top + 30 * u, r.left + 36 * u + 170 * u, r.top + 200 * u);
         Bitmap b = icons.tile(g, this::invalidate);
@@ -121,7 +136,7 @@ final class StatsView extends View {
         text(c, s.total > 0 ? span(s.total) : t(S.NO_PLAY_YET), tx, r.top + 196 * u, 44 * u, accent, true, Paint.Align.LEFT);
 
         // the last 30 days: one bar a day, today in the accent colour
-        r.set(100 * u, 350 * u, 1820 * u, 750 * u);
+        r.set(100 * u, 350 * u, (W - 100) * u, 750 * u);
         card(c, r, card, u);
         text(c, t(S.LAST_30_DAYS), r.left + 36 * u, r.top + 62 * u, 32 * u, title, true, Paint.Align.LEFT);
         long max = 1;
@@ -140,7 +155,7 @@ final class StatsView extends View {
         String[][] cells = {{t(S.TIMES_PLAYED), String.valueOf(s.plays)},
                 {t(S.LONGEST_SESSION), s.longest > 0 ? span(s.longest) : "–"},
                 {t(S.LAST_TIME), s.last}};
-        float cw = (1720 * u - 2 * 30 * u) / 3;
+        float cw = ((W - 200) * u - 2 * 30 * u) / 3;
         for (int i = 0; i < 3; i++) {
             float x = 100 * u + i * (cw + 30 * u);
             r.set(x, 780 * u, x + cw, 990 * u);
@@ -151,7 +166,14 @@ final class StatsView extends View {
     }
 
     @Override protected void onDraw(Canvas c) {
-        float w = getWidth(), h = getHeight(), u = w / 1920f;
+        float w = getWidth(), h = getHeight();
+        // laid out on a canvas 1080 high and as wide as the screen's shape allows: on a 4:3 screen the words and
+        // cards grow (up to a quarter) and the columns narrow, so the page fills it instead of a 16:9 strip
+        float u = Math.min(h / 1080f, w / 1920f * 1.25f);
+        W = w / u;
+        col = (W - 200 - 60) / 2;
+        float oy = Math.max(0, (h - 1080 * u) / 2);
+        if (cross != 0 && (s == null || s.report == null)) { drawCross(c, w, h, u, oy); return; }
         int paper = Palette.backdropPaper(), ink = Palette.backdropInk();
         c.drawColor(paper);
         // the same kind of line-art backdrop as the other pages, in the theme's paper and ink colours
@@ -173,10 +195,31 @@ final class StatsView extends View {
         int title = Palette.topTitle(), sub = Palette.topText(), accent = Palette.accent();
         int card = Palette.dark ? 0xEE1E2530 : 0xF5FFFFFF;
         if (s.report != null) { painter.draw(c, w, s.report, s.page); return; }
+        c.save();
+        c.translate(0, oy);
+        drawPages(c, u, title, sub, accent, card);
+        c.restore();
+    }
+
+    private int crossFrom;
+    private final Path ribbon = new Path();
+
+    /** Cross menu: its colour and moving ribbon of light, the same numbers on glass cards in white. */
+    private void drawCross(Canvas c, float w, float h, float u, float oy) {
+        int target = CrossLook.target(cross);
+        crossFrom = ShelfView.lite ? target : CrossLook.toward(crossFrom, target, 0.12f);
+        p.setColor(0xFF000000);   // the shader takes the paint's alpha: keep it opaque
+        CrossLook.background(c, p, w, h, crossFrom);
+        CrossLook.ribbon(c, p, ribbon, w, h, u * 1.4f, h * 0.68f, h * 0.11f);
+        if (s != null) { c.save(); c.translate(0, oy); drawPages(c, u, 0xFFFFFFFF, 0xC8FFFFFF, 0xFFFFFFFF, 0); c.restore(); }
+        if (!ShelfView.lite) postInvalidateDelayed(crossFrom != target ? 16 : 50);
+    }
+
+    private void drawPages(Canvas c, float u, int title, int sub, int accent, int card) {
         if (s.game != null) { drawGame(c, u, title, sub, accent, card); return; }
 
         // header: title and the total, with the accent as a side stripe
-        r.set(100 * u, 90 * u, 940 * u, 320 * u);
+        r.set(100 * u, 90 * u, (100 + col) * u, 320 * u);
         card(c, r, card, u);
         p.setColor(accent);
         c.drawRoundRect(new RectF(r.left + 36 * u, r.top + 44 * u, r.left + 46 * u, r.bottom - 44 * u), 5 * u, 5 * u, p);
@@ -185,12 +228,12 @@ final class StatsView extends View {
         text(c, s.total > 0 ? duration(s.total).replaceFirst("^\\D+", "") : t(S.NO_PLAY_YET), r.left + 76 * u, r.top + 200 * u, 50 * u, accent, true, Paint.Align.LEFT);
 
         // this week: seven bars
-        r.set(100 * u, 350 * u, 940 * u, 750 * u);
+        r.set(100 * u, 350 * u, (100 + col) * u, 750 * u);
         card(c, r, card, u);
         text(c, t(S.THIS_WEEK), r.left + 36 * u, r.top + 62 * u, 32 * u, title, true, Paint.Align.LEFT);
         long max = 1;
         for (long v : s.week) max = Math.max(max, v);
-        float bw = 64 * u, gap = (r.width() - 72 * u - 7 * bw) / 6, base = r.bottom - 70 * u, top = r.top + 110 * u;
+        float bw = Math.min(64, (col - 72) / 7 * 0.72f) * u, gap = (r.width() - 72 * u - 7 * bw) / 6, base = r.bottom - 70 * u, top = r.top + 110 * u;
         for (int i = 0; i < 7; i++) {
             float x = r.left + 36 * u + i * (bw + gap), bh = (base - top) * s.week[i] / max;
             RectF bar = new RectF(x, base - Math.max(bh, 8 * u), x + bw, base);
@@ -200,7 +243,7 @@ final class StatsView extends View {
         }
 
         // platforms: one stacked bar with a legend
-        r.set(100 * u, 780 * u, 940 * u, 990 * u);
+        r.set(100 * u, 780 * u, (100 + col) * u, 990 * u);
         card(c, r, card, u);
         long sum = 0;
         for (long v : s.platformTimes) sum += v;
@@ -225,7 +268,7 @@ final class StatsView extends View {
         }
 
         // most played
-        r.set(1000 * u, 90 * u, 1820 * u, 990 * u);
+        r.set((W - 100 - col) * u, 90 * u, (W - 100) * u, 990 * u);
         card(c, r, card, u);
         text(c, t(S.TOP_GAMES), r.left + 40 * u, r.top + 70 * u, 34 * u, title, true, Paint.Align.LEFT);
         float rowH = 148 * u, y = r.top + 110 * u;

@@ -36,6 +36,15 @@ final class Cheats {
     }
 
     /** Where one game's cheats live: Azahar/Citra text files, or a RetroArch .cht. */
+    /**
+     * Set when a cheat download could not reach its database (no network, a server error), as opposed to the
+     * database simply having nothing for the game: the two get different messages.
+     */
+    static volatile boolean netFailed;
+
+    /** Whether an HTTP answer means "not there" (the database has no such file) rather than a failed download. */
+    static boolean missing(int code) { return code == 404 || code == 410; }
+
     interface Store {
         String id();
         List<Cheat> load();
@@ -66,15 +75,56 @@ final class Cheats {
         };
     }
 
-    /** Emulator homes that exist on this device: AzaharPlus / Azahar use "azahar", Citra MMJ "citra-emu". */
+    /**
+     * The cheat folders of every Azahar / Citra data folder on the device. Their default homes are "azahar" and
+     * "citra-emu", but the player can point the emulator at any folder (a "3DS" or "3ds" folder on the SD card, as some
+     * handhelds ship it): any folder near the top of a storage that holds the emulator's own layout (nand, sysdata,
+     * config) counts, so cheats are read from and written to the folder the emulator really uses.
+     */
     static List<File> dirs() {
-        List<File> out = new ArrayList<>();
+        if (cachedDirs != null && System.currentTimeMillis() - cachedAt < 60_000) return cachedDirs;
+        java.util.Map<String, File> homes = new java.util.LinkedHashMap<>();
         File ext = Environment.getExternalStorageDirectory();
-        for (String home : new String[]{"azahar", "citra-emu"}) {
+        for (String home : new String[]{"azahar", "citra-emu", "lime3ds-emu", "Lime3DS", "citra"}) {
             File h = new File(ext, home);
-            if (h.isDirectory()) out.add(new File(h, "cheats"));
+            if (h.isDirectory()) put(homes, h);
         }
+        java.util.List<File> roots = new ArrayList<>();
+        roots.add(ext);
+        File[] vols = new File("/storage").listFiles();
+        if (vols != null) for (File v : vols) if (v.isDirectory() && !v.getName().equals("emulated") && !v.getName().equals("self")) roots.add(v);
+        for (File r : roots) {
+            File[] kids = r.listFiles(File::isDirectory);
+            if (kids == null) continue;
+            for (File k : kids) {
+                if (looksLikeHome(k)) put(homes, k);
+                else if (!k.getName().startsWith(".") && !k.getName().equals("Android")) {
+                    File[] deeper = k.listFiles(File::isDirectory);   // one level down, e.g. Emulation/3ds
+                    if (deeper != null && deeper.length < 200) for (File d : deeper) if (looksLikeHome(d)) put(homes, d);
+                }
+            }
+        }
+        List<File> out = new ArrayList<>();
+        for (File h : homes.values()) out.add(new File(h, "cheats"));
+        cachedDirs = out;
+        cachedAt = System.currentTimeMillis();
         return out;
+    }
+
+    private static List<File> cachedDirs;
+    private static long cachedAt;
+
+    /** An Azahar / Citra data folder: its system folders, and a log or config written by the emulator. */
+    private static boolean looksLikeHome(File d) {
+        return new File(d, "nand").isDirectory() && new File(d, "sysdata").isDirectory()
+                && (new File(d, "config").isDirectory() || new File(d, "log").isDirectory());
+    }
+
+    /** One entry per real folder: "azahar" and "Azahar" are the same folder on a phone's storage. */
+    private static void put(java.util.Map<String, File> homes, File f) {
+        File c;
+        try { c = f.getCanonicalFile(); } catch (java.io.IOException e) { c = f; }
+        homes.putIfAbsent(c.getPath().toLowerCase(Locale.ROOT), c);
     }
 
     /** 16-digit title ID of a 3DS game, from the launcher's data or the ROM header; null when unreadable (encrypted). */
@@ -251,40 +301,28 @@ final class Cheats {
         return ok;
     }
 
+    private static final String MEGANTR = "https://raw.githubusercontent.com/StonedModder/MegaNTR/master/Cheats/";
+
     /**
-     * Fetches the game's cheats from Sharkive and adds the ones not already there (existing cheats and their
-     * on/off state stay as they are). Returns how many were added; 0 when the database has nothing new;
-     * -1 when the database has no file for this game or the download failed.
+     * Fetches the game's cheats from the 3DS collections switched on in Settings (Sharkive, MegaNTR) and adds the
+     * ones not already there; the same code from two collections is added once. Existing cheats and their on/off
+     * state stay as they are. Returns how many were added; 0 when nothing is new; -1 when no collection has the
+     * game (or none could be reached); -2 when the file could not be written.
      */
     static int download(String tid) {
-        String text;
-        HttpURLConnection con = null;
-        try {
-            con = (HttpURLConnection) new URL(SHARKIVE + tid + ".txt").openConnection();
-            con.setConnectTimeout(15000);
-            con.setReadTimeout(30000);
-            if (con.getResponseCode() != 200) return -1;
-            try (InputStream in = con.getInputStream()) {
-                ByteArrayOutputStream b = new ByteArrayOutputStream();
-                Backups.copy(in, b);
-                text = b.toString("UTF-8");
-            }
-        } catch (IOException e) {
-            return -1;
-        } finally {
-            if (con != null) con.disconnect();
-        }
-        List<Cheat> have = load(tid), fetched = parse(text);
-        Set<String> names = new HashSet<>();
-        for (Cheat c : have) names.add(c.name.toLowerCase(Locale.ROOT));
+        List<Cheat> have = load(tid);
+        boolean any = false;
         int added = 0;
-        for (Cheat c : fetched) {
-            if (c.lines.isEmpty() || !names.add(c.name.toLowerCase(Locale.ROOT))) continue;   // headings without codes, duplicates
-            c.enabled = false;
-            have.add(c);
-            added++;
+        String[][] from = {{Sources.SHARKIVE, SHARKIVE, "Sharkive"}, {Sources.MEGANTR, MEGANTR, "MegaNTR"}};
+        for (String[] f : from) {
+            if (!Sources.on(f[0])) continue;
+            String text = Sources.text(f[1] + tid + ".txt");
+            if (text == null) continue;
+            any = true;
+            added += Sources.merge(have, parse(text), f[2]);
         }
-        if (added > 0 && !save(tid, have)) return -1;
+        if (!any) return -1;
+        if (added > 0 && !save(tid, have)) return -2;
         return added;
     }
 }

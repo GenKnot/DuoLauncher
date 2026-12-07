@@ -1,0 +1,11 @@
+# Duo Launcher theme: pixel art consoles and pixel-sky backdrops
+name: Pixel
+name.zh-cn: 像素
+name.zh-tw: 像素
+name.ja: ピクセル
+name.ko: 픽셀
+name.es: Píxel
+name.ru: Пиксели
+base-color: #29ADFF
+color.accent: #FF004D
+dark.color.accent: #FF77A8

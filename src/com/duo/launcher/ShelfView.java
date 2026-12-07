@@ -39,6 +39,9 @@ final class ShelfView extends View {
         /** Any installed app as the emulator, for builds the launcher does not recognise. */
         void onPickEmulatorApp(Object item, Menu parent);
         String chosenCmd(Object item);
+        /** Which screen a game (or a console's games) opens on, for its menu row; null with only one screen. */
+        String screenLabel(Object item);
+        void onPickScreen(Object item, Menu parent);
         void onSettings();
         void onSearch();
         void onAddFolder();
@@ -106,6 +109,12 @@ final class ShelfView extends View {
         void onDeleteGame(Library.Game g, Menu parent);
         /** Y → Game info → AI pictures for this game: cover, backdrop, title logo. */
         void onAiGamePictures(Library.Game g, Menu parent);
+
+        /** Y → AI helper → fill in everything this game lacks (name and description, cover, backdrop, logo). */
+        void onAiFillGame(Library.Game g, Menu parent);
+
+        /** Y → AI helper → the official English name, name and description for this one game. */
+        void onAiGameText(Library.Game g, Menu parent);
     }
 
     /** The user's own names and colours for the built-in home tiles, by tool id; filled from Settings. */
@@ -241,6 +250,10 @@ final class ShelfView extends View {
 
         /** Search results are shown as a pseudo-platform. */
         final Library.Platform results = new Library.Platform();
+        /** Cross menu: the tools gathered into one category of their own. */
+        final Library.Platform tools = new Library.Platform();
+        /** The cross menu's tools category; kept here so a rebuilt shelf (screens swapped) still has it. */
+        final List<Object> crossTools = new ArrayList<>();
         String query = "";
         /** Title of the results page when it shows a list instead of a search. */
         String listTitle;
@@ -290,7 +303,7 @@ final class ShelfView extends View {
     private final GestureDetector gd;
     private final OverScroller scroller;
     private final RectF hitHome = new RectF(), hitL = new RectF(), hitR = new RectF(), hitZoom = new RectF(), hitSort = new RectF(),
-            hitSearch = new RectF();
+            hitSearch = new RectF(), hitPrev = new RectF(), hitNext = new RectF();
     private final Runnable redraw = this::invalidate;
 
     ShelfView(Context c, State st, Icons icons, Listener l) {
@@ -304,6 +317,19 @@ final class ShelfView extends View {
 
             @Override public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
                 if (st.menu != null) return true;
+                if (cross) {
+                    float step = crossStep();
+                    st.scroll = st.scrollTarget = Math.max(-step / 2, Math.min(maxScroll() + step / 2, st.scroll + (st.current == null ? dx : dy)));
+                    swiping = true;
+                    invalidate();
+                    return true;
+                }
+                if (paged()) {
+                    st.scroll = st.scrollTarget = Math.max(-80 * u(), Math.min(maxScroll() + 80 * u(), st.scroll + dx));
+                    swiping = true;
+                    invalidate();
+                    return true;
+                }
                 st.scroll = st.scrollTarget = clamp(st.scroll + dy);
                 invalidate();
                 return true;
@@ -311,6 +337,18 @@ final class ShelfView extends View {
 
             @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
                 if (st.menu != null) return true;
+                if (cross) {
+                    swiping = false;
+                    crossSnap(st.scroll - (st.current == null ? vx : vy) * 0.2f);
+                    return true;
+                }
+                if (paged()) {
+                    swiping = false;
+                    int from = Math.round(st.scroll / getWidth());
+                    if (Math.abs(vx) > Math.abs(vy)) turnTo(vx < 0 ? (int) Math.floor(st.scroll / getWidth()) + 1 : (int) Math.ceil(st.scroll / getWidth()) - 1);
+                    else turnTo(from);
+                    return true;
+                }
                 scroller.fling(0, (int) st.scroll, 0, (int) -vy, 0, 0, 0, (int) maxScroll());
                 postInvalidateOnAnimation();
                 return true;
@@ -351,7 +389,7 @@ final class ShelfView extends View {
     }
 
     /** True for the pages that are lists of games from several platforms rather than a platform. */
-    boolean isPseudo(Library.Platform p) { return p == st.recent || p == st.results || p == st.favorites || isGenre(p); }
+    boolean isPseudo(Library.Platform p) { return p == st.recent || p == st.results || p == st.favorites || p == st.tools || isGenre(p); }
 
     static boolean isGenre(Library.Platform p) { return p != null && p.system.equals("GENRE"); }
 
@@ -462,6 +500,19 @@ final class ShelfView extends View {
         List<Object> ordered = inHomeOrder(st.items);
         st.items.clear();
         st.items.addAll(ordered);
+        st.crossTools.clear();
+        if (cross) {
+            // cross menu: the tools become one category at the end of the row, as on the handheld
+            for (Object o : ordered) if (isDockTool(o)) st.crossTools.add(o);
+            st.items.removeAll(st.crossTools);
+            if (!st.crossTools.isEmpty()) st.items.add(st.tools);
+        } else if (pages) {
+            // channel pages: the tools go to the dock after the grid, in their own order
+            List<Object> dock = new ArrayList<>();
+            for (Object o : ordered) if (isDockTool(o)) dock.add(o);
+            st.items.removeAll(dock);
+            st.items.addAll(dock);
+        }
     }
 
     /** Stable key of a home tile: "tool:<id>" for the built-in ones, "p:<name>" for platforms and folders. */
@@ -508,6 +559,7 @@ final class ShelfView extends View {
     /** Moves the lifted tile to index {@code to}, the others close up around it. */
     private void moveTileTo(int to) {
         to = clampSel(to);
+        if (docked()) { int gn = gridN(); to = st.sel < gn ? Math.min(to, gn - 1) : Math.max(to, gn); }
         if (to == st.sel) return;
         Object o = st.items.remove(st.sel);
         st.items.add(to, o);
@@ -562,9 +614,15 @@ final class ShelfView extends View {
 
     void goHome() {
         if (st.lib == null) return;
+        Library.Platform was = st.current;
         if (st.current != null) st.lastSel.put(st.current.name, st.sel);
         st.current = null;
         rebuildHome();
+        // cross menu: back on the row at the platform that was open (L/R may have moved on from the one opened)
+        if (cross && was != null && st.items.contains(was)) st.lastSel.put("#home", st.items.indexOf(was));
+        rowItems.clear();
+        rowItems.addAll(st.items);
+        previewOf = null;
         Integer s = st.lastSel.get("#home");
         st.sel = clampSel(s != null ? s : 0);
         jumpTo();
@@ -575,7 +633,7 @@ final class ShelfView extends View {
         st.lastSel.put(st.current == null ? "#home" : st.current.name, st.sel);
         st.current = pl;
         st.items.clear();
-        st.items.addAll(arranged(pl));
+        if (pl == st.tools) st.items.addAll(st.crossTools); else st.items.addAll(arranged(pl));
         Integer s = st.lastSel.get(pl.name);
         st.sel = clampSel(s != null ? s : 0);
         jumpTo();
@@ -681,7 +739,10 @@ final class ShelfView extends View {
 
     private boolean listView() { return st.current != null && ZOOM[st.zoom] == 0; }
 
-    private int cols() { return st.current == null ? 3 : listView() ? 1 : ZOOM[st.zoom]; }
+    private int cols() {
+        if (cross) return st.current == null ? Math.max(1, st.items.size()) : 1;
+        return st.current == null ? (pages ? (getWidth() >= getHeight() * 1.25f ? 5 : 4) : 3) : listView() ? 1 : ZOOM[st.zoom];
+    }
 
     private int clampSel(int i) { return Math.max(0, Math.min(i, st.items.size() - 1)); }
 
@@ -700,12 +761,14 @@ final class ShelfView extends View {
 
     private void move(int dx, int dy) {
         if (st.items.isEmpty()) return;
+        if (cross) { crossMove(dx, dy); return; }
         if (listView() && dx != 0) {
             // one column: left/right turn a page
             int page = Math.max(1, (int) (viewH() / cellH()));
             setSel(st.sel + dx * page);
             return;
         }
+        if (paged()) { movePaged(dx, dy); return; }
         int c = cols(), n = st.items.size(), i = st.sel + dx;
         if (dy != 0) {
             int ni = i + dy * c;
@@ -714,6 +777,61 @@ final class ShelfView extends View {
             i = ni;
         }
         setSel(i);
+    }
+
+    private void movePaged(int dx, int dy) {
+        int gn = gridN();
+        if (docked() && st.sel >= gn) {
+            // in the dock: along it, or up into the grid where we left it
+            if (dx != 0) { int ni = st.sel + dx; if (ni >= gn && ni < st.items.size()) setSel(ni); }
+            else if (dy > 0 && gn > 0) {
+                int pg = Math.round(st.scroll / getWidth());
+                int back = pageOf(lastGridSel) == pg ? lastGridSel : Math.min(gn - 1, pg * perPage());
+                setSel(back);
+            }
+            return;
+        }
+        int c = cols(), per = perPage(), n = gn;
+        int pg = pageOf(st.sel), k = st.sel % per, col = k % c, row = k / c;
+        if (dx != 0) {
+            col += dx;
+            if (col < 0) { if (pg == 0) return; pg--; col = c - 1; }
+            else if (col >= c) { if ((pg + 1) * per >= n) return; pg++; col = 0; }
+        }
+        if (dy != 0) {
+            row += dy;
+            if (row >= pageRowsN() || (dy > 0 && pg * per + row * c + col >= n)) return;
+            if (row < 0) {
+                // up off the grid: the nearest tool button along the top
+                if (!docked() || n >= st.items.size()) return;
+                lastGridSel = st.sel;
+                tileRect(st.sel, r);
+                float x = r.centerX();
+                int best = n;
+                for (int i = n; i < st.items.size(); i++) {
+                    dockRect(i, r2);
+                    dockRect(best, r);
+                    if (Math.abs(r2.centerX() - x) < Math.abs(r.centerX() - x)) best = i;
+                }
+                setSel(best);
+                return;
+            }
+        }
+        int ni = pg * per + row * c + col;
+        if (ni >= n) {
+            // an empty slot on the last page: the last tile, unless that is where we already are
+            if (dy > 0) return;
+            ni = n - 1;
+        }
+        setSel(ni);
+    }
+
+    /** Pages: turn one page (L/R on the touch screen's arrows, or a swipe). */
+    private void turnPage(int d) {
+        int pg = Math.max(0, Math.min(pageCount() - 1, pageOf(st.sel) + d));
+        if (pg == pageOf(st.sel)) { st.scrollTarget = clamp(pg * (float) getWidth()); invalidate(); return; }
+        int k = st.sel % perPage();
+        setSel(Math.min(gridN() - 1, pg * perPage() + k));
     }
 
     private void activate() {
@@ -732,7 +850,7 @@ final class ShelfView extends View {
     }
 
     private void zoom() {
-        if (st.current == null) return;
+        if (st.current == null || cross) return;
         st.zoom = (st.zoom + 1) % ZOOM.length;
         jumpTo();
         invalidate();
@@ -933,7 +1051,7 @@ final class ShelfView extends View {
         out.set(pageSplit() + 18 * u, 128 * u, getWidth() - 40 * u, getHeight() - footerH() - 28 * u);
         // a category with explained rows keeps a line at the bottom of its card for the explanation
         Menu m = st.menu;
-        if (m != null && m.isPage() && !m.tabs.get(m.tab).hints.isEmpty()) out.bottom -= 62 * u;
+        if (m != null && m.isPage() && !m.tabs.get(m.tab).hints.isEmpty()) out.bottom -= 88 * u;
     }
 
     private float pageSplit() { return 40 * u() + 340 * u(); }
@@ -1026,8 +1144,11 @@ final class ShelfView extends View {
             String hint = m.inRows ? t.hints.get(t.sel) : null;
             p.setColor(Palette.footerLine());
             c.drawRect(area.left + 20 * u, area.bottom + 22 * u, area.right - 8 * u, area.bottom + 24 * u, p);
-            if (hint != null)
-                text(c, ellipsize(hint, area.width() - 40 * u, 22 * u), area.left + 26 * u, area.bottom + 60 * u, 22 * u, Palette.text3(), false, Paint.Align.LEFT);
+            if (hint != null) {
+                List<String> ls = wrap(hint, area.width() - 40 * u, 22 * u, 2);
+                for (int k = 0; k < ls.size(); k++)
+                    text(c, ls.get(k), area.left + 26 * u, area.bottom + 56 * u + k * 29 * u, 22 * u, Palette.text3(), false, Paint.Align.LEFT);
+            }
         }
         // the keys, like the home footer
         float top = h - footerH(), cy = top + footerH() / 2, x = pad();
@@ -1041,9 +1162,9 @@ final class ShelfView extends View {
     }
 
     /** Y: emulator choice (and folder actions) for a game, emulator default for a platform, or edit a custom folder. */
-    private void openEmulatorMenu() {
+    void openEmulatorMenu() {
         Object o = selected();
-        String tool = st.current == null ? toolId(o) : null;
+        String tool = st.current == null || st.current == st.tools ? toolId(o) : null;
         if (tool != null) {
             String label = o == st.recent ? toolName(tool, t(S.RECENT)) : o == st.favorites ? toolName(tool, t(S.FAVORITES))
                     : o == CONTINUE ? toolName(tool, t(S.CONTINUE)) : o == ADD ? toolName(tool, t(S.NEW_FOLDER))
@@ -1072,6 +1193,8 @@ final class ShelfView extends View {
                     em.add(door(t(S.EMU_OTHER_APP)), false, () -> listener.onPickEmulatorApp(o, em)).hint(t(S.H_EMU_OTHER_APP));
                     showMenu(em);
                 }).hint(t(S.H_PLATFORM_EMULATOR));
+                String scr = listener.screenLabel(pl);
+                if (scr != null) m.add(door(t(S.GAME_SCREEN) + "  ·  " + scr), false, () -> listener.onPickScreen(pl, m)).hint(t(S.H_GAME_SCREEN));
             }
             m.add(t(S.RENAME), false, () -> listener.onRenamePlatform(pl)).hint(t(S.H_RENAME_PLATFORM));
             if (!isNative(pl)) m.add(door(t(S.MERGE_FOLDER)), false, () -> listener.onMergePlatform(pl, m)).hint(t(S.H_MERGE));
@@ -1110,6 +1233,8 @@ final class ShelfView extends View {
                 em.add(door(t(S.EMU_OTHER_APP)), false, () -> listener.onPickEmulatorApp(g, em)).hint(t(S.H_EMU_OTHER_APP));
                 showMenu(em);
             }).hint(t(S.H_EMULATOR));
+            String scr = listener.screenLabel(g);
+            if (scr != null) m.add(door(t(S.GAME_SCREEN) + "  ·  " + scr), false, () -> listener.onPickScreen(g, m)).hint(t(S.H_GAME_SCREEN));
         }
         boolean fav = listener.isFavorite(g);
         m.add(t(fav ? S.REMOVE_FAVORITE : S.ADD_FAVORITE), false, () -> { closeMenu(); listener.onToggleFavorite(g); }).hint(t(S.H_FAVORITE));
@@ -1123,6 +1248,10 @@ final class ShelfView extends View {
             am.parent = m;
             am.add(door(t(S.ASK_AI)), false, () -> listener.onAskAi(g, am)).hint(t(S.H_ASK_AI));
             am.add(t(S.HOW_TO), false, () -> listener.onHowTo(g)).hint(t(S.H_HOW_TO));
+            // the same as in Game info: more than one way in, so it is found where it is looked for
+            am.add(door(t(S.FILL_GAME)), false, () -> listener.onAiFillGame(g, am)).hint(t(S.H_FILL_GAME));
+            am.add(t(S.AI_GAME_TEXT_ONE), false, () -> listener.onAiGameText(g, am)).hint(t(S.H_AI_GAME_TEXT_ONE));
+            am.add(door(t(S.AI_GAME_PICTURES)), false, () -> listener.onAiGamePictures(g, am)).hint(t(S.H_AI_GAME_PICTURES));
             showMenu(am);
         }).hint(t(S.H_AI));
         m.add(door(t(S.GROUP_INFO)), false, () -> showInfoMenu(g, m)).hint(t(S.H_INFO));
@@ -1226,7 +1355,7 @@ final class ShelfView extends View {
         fireFocus();
     }
 
-    private void fireFocus() {
+    void fireFocus() {
         listener.onFocus(selected());
         invalidate();
     }
@@ -1330,15 +1459,117 @@ final class ShelfView extends View {
     private float u() { return getWidth() / 1280f; }
     private float headerH() { return 96 * u(); }
     private float footerH() { return 76 * u(); }
-    private float pad() { return 30 * u(); }
+    private float pad() { return (paged() ? 58 : 30) * u(); }
     private float cellW() { return (getWidth() - 2 * pad()) / cols(); }
-    private float cellH() { return st.current == null ? cellW() * 0.8f : listView() ? 116 * u() * Palette.textScale : cellW(); }
+    private float cellH() { return st.current == null ? cellW() * (pages ? 1f : 0.8f) : listView() ? 116 * u() * Palette.textScale : cellW(); }
     private float viewH() { return getHeight() - headerH() - footerH(); }
     private float contentH() { int rows = (st.items.size() + cols() - 1) / cols(); return rows * cellH() + 40 * u(); }
-    private float maxScroll() { return Math.max(0, contentH() - viewH()); }
+    private float maxScroll() { if (cross) return Math.max(0, (st.items.size() - 1) * crossStep()); return paged() ? (pageCount() - 1) * getWidth() : Math.max(0, contentH() - viewH()); }
+
+    // pages: rows that fit above the page dots, the grid centred in what is left
+    private float dotsH() { return 56 * u() + dockH(); }
+    private int pageRowsN() { return Math.max(1, (int) ((viewH() - dotsH()) / cellH())); }
+    private int perPage() { return cols() * pageRowsN(); }
+    private int pageCount() { return Math.max(1, (gridN() + perPage() - 1) / perPage()); }
+    private int pageOf(int i) { return Math.min(i, Math.max(0, gridN() - 1)) / perPage(); }
+    private float gridTop() { return headerH() + (viewH() - dotsH() - pageRowsN() * cellH()) / 2; }
+
+    // pages on the home page: the tools sit in a dock of round buttons along the bottom, the rest in the grid
+
+    private static boolean isDockTool(Object o) {
+        return o == SEARCH || o == STATS || o == STORAGE || o == RANDOM || o == SETTINGS || o == DESKTOP || o == ADD;
+    }
+    private boolean docked() { return paged() && st.current == null; }
+    private float dockH() { return 0; }
+    /** Pages home: the tools sit as round buttons along the top, where the tabs are elsewhere. */
+    private boolean topDock() { return docked() && gridN() < st.items.size(); }
+    /** Items in the grid; those after it are in the dock. */
+    private int gridN() {
+        if (!docked()) return st.items.size();
+        int n = 0;
+        for (Object o : st.items) if (!isDockTool(o)) n++;
+        return n;
+    }
+    private int lastGridSel;
+
+    /** Slot i of the paged grid, whether or not anything is in it. */
+    private void slotRect(int i, RectF out) {
+        int per = perPage(), k = i % per, col = k % cols(), row = k / cols();
+        float x = (i / per) * getWidth() - st.scroll + pad() + col * cellW(), y = gridTop() + row * cellH();
+        float g = cellW() * 0.06f;
+        out.set(x + g, y + g, x + cellW() - g, y + cellH() - g);
+    }
+
+    /** The rest of the last page: empty slots, faintly, as on the console's menu. */
+    private void emptySlots(Canvas c) {
+        int n = gridN(), per = perPage(), end = pageCount() * per;
+        float u = u();
+        for (int i = n; i < end; i++) {
+            slotRect(i, r);
+            if (r.right < 0 || r.left > getWidth()) continue;
+            float rad = r.width() * 0.11f;
+            p.setColor(Palette.dark ? 0x14FFFFFF : 0x0D1F2A36);
+            c.drawRoundRect(r, rad, rad, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2 * u);
+            p.setColor(Palette.dark ? 0x22FFFFFF : 0x1A1F2A36);
+            c.drawRoundRect(r, rad, rad, p);
+            p.setStyle(Paint.Style.FILL);
+        }
+    }
+
+    /** The dock: a light bar along the bottom with the tools as round buttons. */
+    private void drawDock(Canvas c) {
+        int gn = gridN();
+        if (gn >= st.items.size()) return;
+        for (int i = gn; i < st.items.size(); i++) drawItem(c, i, i == st.sel && st.menu == null);
+    }
+
+    private void dockButton(Canvas c, Object o, boolean selected) {
+        float u = u(), cx = r.centerX(), cy = r.centerY(), rad = r.width() / 2;
+        String id = toolId(o);
+        if (moving() && selected) { c.save(); c.scale(1.15f, 1.15f, cx, cy); }
+        String pic = id == null ? "apps" : id.equals("add") ? "custom" : id;
+        String glyph = id == null ? "apps" : id.equals("add") ? "folder-add" : id.equals("random") ? "dice" : id.equals("desktop") ? "phone" : id;
+        // one set of line icons along the top, so they read as a family (own pictures still show elsewhere)
+        if (WiiLook.icon(glyph) != null) WiiLook.roundButton(c, p, r, glyph, u);
+        else {
+            // the player's own picture for this tool, or no line icon yet: the picture on the round button
+            WiiLook.roundButton(c, p, r, "none", u);
+            Bitmap b = Theme.toolIcon(pic);
+            ConsoleDrawable d = new ConsoleDrawable("apps", b != null ? b : Theme.toolIcon("apps"), false);
+            float in = rad * 0.3f;
+            d.setBounds((int) (r.left + in), (int) (r.top + in), (int) (r.right - in), (int) (r.bottom - in));
+            d.draw(c);
+        }
+        if (selected) {
+            float a = lite ? 1f : 0.75f + 0.25f * (float) Math.sin(SystemClock.uptimeMillis() / 220.0);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(6 * u);
+            p.setColor(GLOW);
+            p.setAlpha((int) (255 * a));
+            p.setShadowLayer(12 * u, 0, 0, GLOW);
+            c.drawCircle(cx, cy, rad + 6 * u, p);
+            p.clearShadowLayer();
+            p.setStyle(Paint.Style.FILL);
+            p.setAlpha(255);
+            if (!dimmed && !lite) postInvalidateDelayed(40);
+        }
+        if (moving() && selected) c.restore();
+    }
+
+    private void dockRect(int i, RectF out) {
+        int k = i - gridN(), n = st.items.size() - gridN();
+        float u = u(), d = 66 * u, gap = 20 * u, x0 = pad();
+        float cy = 22 * u + 31 * u;
+        out.set(x0 + k * (d + gap), cy - d / 2, x0 + k * (d + gap) + d, cy + d / 2);
+    }
     private float clamp(float s) { return Math.max(0, Math.min(maxScroll(), s)); }
 
     private void tileRect(int i, RectF out) {
+        if (cross) { crossRect(i, out); return; }
+        if (docked() && i >= gridN()) { dockRect(i, out); return; }
+        if (paged()) { slotRect(i, out); return; }
         int c = i % cols(), row = i / cols();
         float x = pad() + c * cellW(), y = headerH() + 18 * u() + row * cellH() - st.scroll;
         float g = listView() ? 8 * u() : cellW() * (st.current == null ? 0.04f : 0.07f);
@@ -1347,6 +1578,17 @@ final class ShelfView extends View {
 
     private void ensureVisible() {
         if (getWidth() == 0) return;
+        if (cross) {
+            st.scrollTarget = clamp(st.sel * crossStep());
+            postInvalidateOnAnimation();
+            return;
+        }
+        if (paged()) {
+            if (docked() && st.sel >= gridN()) return;   // the dock stays put under every page
+            st.scrollTarget = clamp(pageOf(st.sel) * (float) getWidth());
+            postInvalidateOnAnimation();
+            return;
+        }
         float top = (st.sel / cols()) * cellH(), bottom = top + cellH() + 40 * u();
         float t = st.scrollTarget;
         if (top < t) t = top;
@@ -1363,6 +1605,16 @@ final class ShelfView extends View {
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) { jumpTo(); }
 
+    /** After the home style changed: the same selection, shown the new way. */
+    void relayout() {
+        // the tools category exists only in the cross menu: leaving that style while in it goes back home
+        if (st.lib != null && st.current == st.tools && !cross) { goHome(); return; }
+        if (st.lib != null && st.current == null) { Object o = selected(); rebuildHome(); st.sel = clampSel(st.items.indexOf(o)); }
+        rowItems.clear();
+        jumpTo();
+        fireFocus();
+    }
+
     @Override public void computeScroll() {
         if (scroller.computeScrollOffset()) {
             st.scroll = st.scrollTarget = clamp(scroller.getCurrY());
@@ -1377,6 +1629,8 @@ final class ShelfView extends View {
         p.setShader(new LinearGradient(0, 0, 0, h, Palette.shelfTop(), Palette.shelfBottom(), Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
         p.setShader(null);
+        if (pages) pagesBackground(c, w, h);
+        else if (cross) crossBackground(c, w, h);
 
         if (st.lib == null || st.message != null) {
             String m = st.message != null ? st.message : t(S.LOADING);
@@ -1396,15 +1650,26 @@ final class ShelfView extends View {
             st.scroll = st.scrollTarget;
         }
 
+        if (cross) drawCross(c);
+        else {
         c.save();
         c.clipRect(0, headerH(), w, h - footerH());
         int c0 = cols();
-        int firstRow = (int) Math.max(0, (st.scroll - 18 * u) / cellH()), lastRow = (int) ((st.scroll + viewH()) / cellH()) + 1;
-        for (int i = firstRow * c0; i < Math.min(st.items.size(), (lastRow + 1) * c0); i++) {
-            if (i != st.sel) drawItem(c, i, false);
+        if (paged()) {
+            int per = perPage(), p0 = (int) Math.max(0, Math.floor(st.scroll / w)), p1 = (int) Math.ceil(st.scroll / w);
+            emptySlots(c);
+            for (int i = p0 * per; i < Math.min(gridN(), (p1 + 1) * per); i++) if (i != st.sel) drawItem(c, i, false);
+        } else {
+            int firstRow = (int) Math.max(0, (st.scroll - 18 * u) / cellH()), lastRow = (int) ((st.scroll + viewH()) / cellH()) + 1;
+            for (int i = firstRow * c0; i < Math.min(st.items.size(), (lastRow + 1) * c0); i++) {
+                if (i != st.sel) drawItem(c, i, false);
+            }
         }
-        if (st.sel < st.items.size()) drawItem(c, st.sel, st.menu == null);
+        if (st.sel < st.items.size() && !(docked() && st.sel >= gridN())) drawItem(c, st.sel, st.menu == null);
         c.restore();
+        if (docked()) drawDock(c);
+        }
+        if (paged()) { drawPageDots(c); if (st.menu == null && !moving()) drawBubble(c); }
         if (st.lib.platforms.isEmpty() || (st.current == st.results && st.items.isEmpty())) {
             // explain why the page is empty
             float y = headerH() + (st.items.isEmpty() ? 160 * u : cellH() + 90 * u);
@@ -1416,7 +1681,8 @@ final class ShelfView extends View {
         }
 
         drawLetter(c);
-        drawHeader(c);
+        if (!cross) drawHeader(c);
+        else if (st.menu == null || !st.menu.isPage()) crossClock(c);
         drawFooter(c);
         drawTip(c);
         if (st.menu != null) drawMenu(c);
@@ -1426,6 +1692,447 @@ final class ShelfView extends View {
     private boolean dimmed;
     /** Duo Lite (set from Settings): no pulsing selection frame. */
     static boolean lite;
+
+    /**
+     * Settings → Look → Home style "channels": pages of framed tiles turned left and right (like a console's channel
+     * menu) instead of one long grid scrolled up and down. The list view of a folder stays a scrolled list.
+     */
+    static boolean pages;
+    /** Pages style: the backdrop takes the chosen platform's colour (off: one fixed colour). */
+    static boolean pagesTint;
+
+    private boolean paged() { return pages && !listView(); }
+
+    // ---- home style "cross": a modern take on the handheld cross menu. Categories float in a row across; the
+    // chosen one's games hang in a column below it (the one before it above the row); the background takes the
+    // colour of the chosen platform, with a glowing ribbon of fine lines drifting through it ----
+
+    /** Settings → Look → Home style "cross menu". */
+    static boolean cross;
+    /** Cross menu background: 0 one colour, 1 a colour per month, 2 the chosen platform's colour. */
+    static int crossBgMode;
+    static int crossBgColor = 0xFF2F6FD0;
+    /** Cross menu icons all in white (one family), or in their own colours. */
+    static boolean crossWhite = true;
+    /** A colour for each month, January to December. */
+    static final int[] MONTH_COLORS = {0xFFA9AEB6, 0xFFC9A43A, 0xFF8DB93E, 0xFFE58FB0, 0xFF3E9F4B, 0xFF9B5FC0,
+            0xFF2FA9B8, 0xFF2F6FD0, 0xFF6A4CB8, 0xFFD98C2B, 0xFF9B6A3E, 0xFFC23B3B};
+    /** The tools that sit in the cross menu's tools category. */
+
+    /** The home row as it was last shown, so the row stays put over a platform's games. */
+    private final List<Object> rowItems = new ArrayList<>();
+    /** Touch: the row's icons as drawn, and what they are. */
+    private final List<RectF> barHits = new ArrayList<>();
+    private final List<Object> shownBar = new ArrayList<>();
+    /** Position of the row in items (animated), and of the background colour. */
+    private float rowPos = -1;
+    private int bgFrom = 0;
+    /** Home: the chosen folder's games, sorted as they will be when it opens. */
+    private Library.Platform previewOf;
+    private final List<Library.Game> preview = new ArrayList<>();
+
+    private float crossStep() { return (st.current == null ? 178 : 116) * u(); }
+    private float crossAnchor() { return 250 * u(); }
+    private float rowY() { return 196 * u(); }
+    private float focusY() { return 418 * u(); }
+
+    private List<Object> rowList() {
+        if (st.current == null) return st.items;
+        if (rowItems.isEmpty()) {
+            List<Object> keep = new ArrayList<>(st.items);
+            Library.Platform cur = st.current;
+            st.current = null;
+            rebuildHome();
+            rowItems.addAll(st.items);
+            st.current = cur;
+            st.items.clear();
+            st.items.addAll(keep);
+        }
+        return rowItems;
+    }
+
+    private void crossMove(int dx, int dy) {
+        if (st.current == null) {
+            if (dx != 0) setSel(st.sel + dx);
+            else if (dy > 0 && selected() instanceof Library.Platform) { listener.onCue(Sfx.OPEN); open((Library.Platform) selected()); }
+            return;
+        }
+        if (dy != 0) {
+            // up from the first game: back onto the row
+            if (dy < 0 && st.sel == 0) {
+                listener.onCue(Sfx.BACK);
+                Runnable back = st.current == st.results ? st.listBack : null;
+                st.listBack = null;
+                goHome();
+                if (back != null) back.run();
+            }
+            else setSel(st.sel + dy);
+            return;
+        }
+        // left / right: the next thing on the row, a platform's games or a tool
+        List<Object> row = rowList();
+        int at = row.indexOf(st.current);
+        if (at < 0) return;
+        int k = at + dx;
+        if (k < 0 || k >= row.size()) return;
+        Object o = row.get(k);
+        listener.onCue(Sfx.MOVE);
+        if (o instanceof Library.Platform) open((Library.Platform) o);
+        else { goHome(); st.sel = clampSel(st.items.indexOf(o)); jumpTo(); fireFocus(); }
+    }
+
+    /** After a swipe: the item nearest to where the row or column stopped. */
+    private void crossSnap(float pos) {
+        int i = clampSel(Math.round(pos / crossStep()));
+        if (i != st.sel) {
+            st.sel = i;
+            listener.onCue(Sfx.MOVE);
+            fireFocus();
+        }
+        ensureVisible();
+    }
+
+    /** Where item i is now (home: its icon on the row; in a platform: its line in the column). */
+    private void crossRect(int i, RectF out) {
+        float u = u(), a = crossAnchor();
+        if (st.current == null) {
+            float d = i - st.scroll / crossStep(), k = Math.max(0, 1 - Math.abs(d)), s = 112 * u + 52 * u * k;
+            float x = a + d * crossStep() + Math.max(-1, Math.min(1, d)) * 26 * u;
+            out.set(x - s / 2, rowY() - s / 2, x + s / 2, rowY() + s / 2);
+            return;
+        }
+        float d = i - st.scroll / crossStep();
+        float cy = columnY(d), s = 92 * u + 58 * u * Math.max(0, 1 - Math.abs(d));
+        out.set(a - 75 * u, cy - s / 2, getWidth() - pad(), cy + s / 2);
+    }
+
+    /** Centre line of a game d places after the chosen one; the one before sits above the row. */
+    private float columnY(float d) {
+        float u = u(), f = focusY(), above = rowY() - 152 * u;
+        if (d >= 0) return f + d * 112 * u + (st.current != null ? Math.min(1, d) * 36 * u : 0);
+        if (d >= -1) return f + (f - above) * d;
+        return above + (d + 1) * 112 * u;
+    }
+
+    private int crossColor(Object o) {
+        if (o == st.recent) return toolColor("recent", RECENT_COLOR);
+        if (o == st.favorites) return toolColor("favorites", FAVORITES_COLOR);
+        if (o == st.results) return toolColor("search", SEARCH_COLOR);
+        if (o == st.tools) return toolColor("settings", SETTINGS_COLOR);
+        if (o instanceof Library.Platform) return ((Library.Platform) o).accent();
+        String id = toolId(o);
+        if (id == null) return SEARCH_COLOR;
+        switch (id) {
+            case "continue": return toolColor(id, CONTINUE_COLOR);
+            case "add": return toolColor(id, ADD_COLOR);
+            case "settings": return toolColor(id, SETTINGS_COLOR);
+            case "desktop": return toolColor(id, DESKTOP_COLOR);
+            case "stats": return toolColor(id, STATS_COLOR);
+            case "random": return toolColor(id, RANDOM_COLOR);
+            case "storage": return toolColor(id, STORAGE_COLOR);
+            default: return toolColor(id, SEARCH_COLOR);
+        }
+    }
+
+
+    /** Pages style: the moving backdrop of the upper screen, in the chosen platform's colour (easing to a new one). */
+    private void pagesBackground(Canvas c, float w, float h) {
+        Object focus = st.current == null ? selected() : st.current;
+        int target = pagesTint && focus instanceof Library.Platform && focus != st.tools ? ((Library.Platform) focus).accent() : WiiLook.CYAN;
+        bgFrom = lite || bgFrom == 0 ? target : CrossLook.toward(bgFrom, target, 0.12f);
+        if (bgFrom != target) postInvalidateOnAnimation();
+        WiiLook.backdrop(c, p, path, w, h, lite ? 0 : android.os.SystemClock.uptimeMillis() / 1000f, bgFrom, u(), 12);
+        if (!lite && !dimmed) postInvalidateDelayed(50);
+    }
+
+    /** The background colour (moving gently to a new one), and the ribbon of light over it. */
+    private void crossBackground(Canvas c, float w, float h) {
+        Object focus = st.current == null ? selected() : st.current;
+        int target = CrossLook.target(crossColor(focus));
+        bgFrom = lite ? target : CrossLook.toward(bgFrom, target, 0.12f);
+        if (bgFrom != target) postInvalidateOnAnimation();
+        CrossLook.background(c, p, w, h, bgFrom);
+        CrossLook.ribbon(c, p, path, w, h, u(), h * 0.6f, h * 0.09f);
+        if (!lite && !dimmed) postInvalidateDelayed(50);
+    }
+
+    /** White text with a soft shadow, readable on any of the colours. */
+    private void glowText(Canvas c, String s, float x, float y, float size, int alpha, boolean bold, Paint.Align a) {
+        tp.setShadowLayer(5 * u(), 0, 2 * u(), 0x55000000);
+        text(c, s, x, y, size, (alpha << 24) | 0xFFFFFF, bold, a);
+        tp.clearShadowLayer();
+    }
+
+    /** The icon of a row item: a console, a tool's picture, or the last game for "continue". */
+    private void rowIcon(Canvas c, Object o, RectF box) {
+        if (o == CONTINUE && !st.recent.games.isEmpty() && !crossWhite) {
+            r2.set(box);
+            r2.inset(box.width() * 0.12f, box.height() * 0.12f);
+            gameIcon(c, st.recent.games.get(0), r2);
+            // a play mark on its corner
+            float br = r2.width() * 0.2f, bx = r2.right - br * 0.6f, by = r2.bottom - br * 0.6f;
+            p.setColor(0xFFFFFFFF);
+            p.setShadowLayer(4 * u(), 0, 2 * u(), 0x44000000);
+            c.drawCircle(bx, by, br, p);
+            p.clearShadowLayer();
+            p.setColor(toolColor("continue", CONTINUE_COLOR));
+            path.reset();
+            path.moveTo(bx - br * 0.32f, by - br * 0.45f);
+            path.lineTo(bx + br * 0.5f, by);
+            path.lineTo(bx - br * 0.32f, by + br * 0.45f);
+            path.close();
+            c.drawPath(path, p);
+            return;
+        }
+        ConsoleDrawable d;
+        if (crossWhite && !(o instanceof Library.Platform && o != st.recent && o != st.favorites && o != st.results && o != st.tools)) {
+            // the cross menu's own white icons, drawn for it (not a recoloured picture)
+            Bitmap w = CrossLook.icon(o == st.results ? "search" : o == st.favorites ? "favorites" : o == st.recent ? "recent"
+                    : o == st.tools ? "toolbox" : o == CONTINUE ? "continue" : toolId(o));
+            if (w != null) {
+                d = new ConsoleDrawable("apps", w, true);
+                d.setBounds((int) box.left, (int) box.top, (int) box.right, (int) box.bottom);
+                d.draw(c);
+                return;
+            }
+        }
+        if (o instanceof Library.Platform && o != st.recent && o != st.favorites && o != st.results && o != st.tools) {
+            Bitmap w = CrossLook.icon((Library.Platform) o);
+            if (w != null) {
+                d = new ConsoleDrawable("apps", w, true);
+                d.setBounds((int) box.left, (int) box.top, (int) box.right, (int) box.bottom);
+                d.draw(c);
+                return;
+            }
+            d = ConsoleDrawable.of((Library.Platform) o, !crossWhite);
+        }
+        else {
+            String id = o == st.results ? "search" : o == st.favorites ? "custom" : o == st.tools ? "settings" : toolId(o);
+            String pic = id == null ? "apps" : id.equals("add") || id.equals("favorites") ? "custom" : id.equals("continue") ? "recent" : id;
+            Bitmap b = Theme.toolIcon(pic);
+            d = new ConsoleDrawable("apps", b != null ? b : Theme.toolIcon("apps"), !crossWhite);
+        }
+        d.setBounds((int) box.left, (int) box.top, (int) box.right, (int) box.bottom);
+        if (!crossWhite) { d.draw(c); return; }
+        // one family: every icon turned to soft white porcelain, its own shading kept as light grey
+        int save = c.saveLayer(box.left - 8 * u(), box.top - 8 * u(), box.right + 8 * u(), box.bottom + 12 * u(), whitePaint());
+        d.draw(c);
+        c.restoreToCount(save);
+    }
+
+    private Paint whiteP;
+    private Paint whitePaint() {
+        if (whiteP == null) {
+            whiteP = new Paint();
+            whiteP.setColorFilter(CrossLook.white());
+        }
+        return whiteP;
+    }
+
+    /** The names of the tools in the cross menu's tools category, joined for one line. */
+    String crossToolNames() {
+        StringBuilder b = new StringBuilder();
+        for (Object o : st.crossTools) {
+            String n = rowLabel(o);
+            if (n.isEmpty()) continue;
+            if (b.length() > 0) b.append("  ·  ");
+            b.append(n);
+        }
+        return b.toString();
+    }
+
+    private String rowLabel(Object o) {
+        if (o == CONTINUE) return toolName("continue", t(S.CONTINUE));
+        if (o == st.recent) return toolName("recent", t(S.RECENT));
+        if (o == st.favorites) return toolName("favorites", t(S.FAVORITES));
+        if (o == st.tools) return t(S.CROSS_TOOLS);
+        if (o == st.results) return st.listTitle != null ? st.listTitle : I18n.f(S.SEARCH_RESULTS, st.query);
+        if (o instanceof Library.Platform) return ((Library.Platform) o).title();
+        String id = toolId(o);
+        if (id == null) return "";
+        switch (id) {
+            case "add": return toolName(id, t(S.NEW_FOLDER));
+            case "search": return toolName(id, t(S.SEARCH));
+            case "settings": return toolName(id, t(S.SETTINGS));
+            case "desktop": return toolName(id, t(S.ANDROID_DESKTOP));
+            case "stats": return toolName(id, t(S.STATS));
+            case "random": return toolName(id, t(S.RANDOM_GAME));
+            case "storage": return toolName(id, t(S.STORAGE));
+            default: return "";
+        }
+    }
+
+    /** A game's picture with rounded corners, or its coloured card with the first letters. */
+    private void gameIcon(Canvas c, Library.Game g, RectF box) {
+        float rad = box.width() * 0.14f;
+        p.setShadowLayer(8 * u(), 0, 3 * u(), 0x40000000);
+        p.setColor(0xFFFFFFFF);
+        c.drawRoundRect(box, rad, rad, p);
+        p.clearShadowLayer();
+        c.save();
+        path.reset();
+        path.addRoundRect(box, rad, rad, Path.Direction.CW);
+        c.clipPath(path);
+        Bitmap b = icons.tile(g, redraw);
+        if (b != null) {
+            src.set(0, 0, b.getWidth(), b.getHeight());
+            c.drawBitmap(b, src, box, p);
+        } else {
+            p.setColor(0xFF000000 | (g.title.hashCode() & 0x7F7F7F) | 0x404040);
+            c.drawRect(box, p);
+            String s = g.title.length() > 4 ? g.title.substring(0, 4) : g.title;
+            text(c, s, box.centerX(), box.centerY() + box.height() * 0.08f, box.height() * 0.2f, 0xFFFFFFFF, true, Paint.Align.CENTER);
+        }
+        c.restore();
+    }
+
+    private void drawCross(Canvas c) {
+        float u = u(), w = getWidth(), h = getHeight(), a = crossAnchor();
+        List<Object> row = rowList();
+        Object chosen = st.current == null ? selected() : st.current;
+        int at = row.indexOf(chosen);
+        float target = st.current == null ? st.scroll / crossStep() : at;
+        if (rowPos < 0 || st.current == null) rowPos = target;
+        else if (Math.abs(rowPos - target) > 0.01f) { rowPos += (target - rowPos) * 0.28f; postInvalidateOnAnimation(); }
+        else rowPos = target;
+        float step = 178 * u;
+
+        c.save();
+        c.clipRect(0, 0, w, h - footerH());
+        // the column first, so the row's icons sit over games scrolling up past it
+        List<?> col = st.current != null ? st.items : chosen == st.tools ? st.crossTools : chosen instanceof Library.Platform ? previewFor((Library.Platform) chosen) : null;
+        if (col != null) {
+            float pos = st.current != null ? st.scroll / crossStep() : 0;
+            int f = (int) Math.floor(pos);
+            for (int i = Math.max(0, f - 2); i < Math.min(col.size(), f + 7); i++) {
+                Object o = col.get(i);
+                if (o instanceof Library.Game) crossLine(c, (Library.Game) o, i - pos, st.current != null && i == st.sel);
+                else crossToolLine(c, o, i - pos, st.current != null && i == st.sel);
+            }
+            if (st.current == null && !col.isEmpty())
+                glowText(c, t(S.CROSS_OPEN_HINT), a - 46 * u, columnY(Math.min(col.size(), 6)) - 10 * u, 22 * u, 170, false, Paint.Align.LEFT);
+        } else if (st.current == null && chosen == CONTINUE && !st.recent.games.isEmpty()) {
+            crossLine(c, st.recent.games.get(0), 0, false);
+        }
+
+        // the row
+        barHits.clear();
+        shownBar.clear();
+        if (at < 0 && st.current != null) {
+            // a list of its own (search results): its own icon alone
+            r.set(a - 82 * u, rowY() - 82 * u, a + 82 * u, rowY() + 82 * u);
+            rowIcon(c, st.current, r);
+            glowText(c, ellipsize(rowLabel(st.current), w * 0.5f, 30 * u), a, rowY() + 118 * u, 30 * u, 255, true, Paint.Align.CENTER);
+        } else {
+            int i0 = Math.max(0, (int) rowPos - 2), i1 = Math.min(row.size() - 1, (int) rowPos + 8);
+            for (int i = i0; i <= i1; i++) {
+                float d = i - rowPos, k = Math.max(0, 1 - Math.abs(d)), s = 112 * u + 52 * u * k;
+                float x = a + d * step + Math.max(-1, Math.min(1, d)) * 26 * u;
+                if (x + s / 2 < 0 || x - s / 2 > w) continue;
+                r.set(x - s / 2, rowY() - s / 2, x + s / 2, rowY() + s / 2);
+                barHits.add(new RectF(r));
+                shownBar.add(row.get(i));
+                if (k > 0.5f) {
+                    // a soft light behind the chosen one
+                    p.setShader(new android.graphics.RadialGradient(x, rowY(), s * 0.75f, 0x55FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+                    c.drawCircle(x, rowY(), s * 0.75f, p);
+                    p.setShader(null);
+                }
+                int alpha = (int) (185 + 70 * k);
+                int save = alpha < 255 ? c.saveLayerAlpha(r.left - 4 * u, r.top - 4 * u, r.right + 4 * u, r.bottom + 4 * u, alpha) : -1;
+                RectF box = new RectF(r);
+                rowIcon(c, row.get(i), box);
+                if (save >= 0) c.restoreToCount(save);
+            }
+            if (at >= 0 || st.current == null) {
+                Object o = st.current == null ? selected() : st.current;
+                String label = rowLabel(o);
+                if (o instanceof Library.Platform && o != st.results && o != st.tools) label += "   " + ((Library.Platform) o).games.size();
+                glowText(c, ellipsize(label, w * 0.5f, 30 * u), a, rowY() + 118 * u, 30 * u, 255, true, Paint.Align.CENTER);
+            }
+        }
+        c.restore();
+    }
+
+    /** Home: the chosen folder's games as they will be listed once it opens. */
+    private List<Library.Game> previewFor(Library.Platform pl) {
+        if (pl != previewOf) {
+            previewOf = pl;
+            preview.clear();
+            List<Library.Game> all = pl == st.recent || pl == st.favorites ? pl.games : arranged(pl);
+            preview.addAll(all.subList(0, Math.min(8, all.size())));
+        }
+        return preview;
+    }
+
+    /** One game in the column, d places from the chosen line. */
+    private void crossLine(Canvas c, Library.Game g, float d, boolean chosen) {
+        float u = u(), a = crossAnchor(), cy = columnY(d);
+        if (cy < -80 * u || cy > getHeight()) return;
+        float k = Math.max(0, 1 - Math.abs(d)), big = st.current != null ? k : 0;
+        float s = 92 * u + 58 * u * big;
+        float fade = d < -0.5f ? 0.55f : 1f;
+        int save = fade < 1 ? c.saveLayerAlpha(0, cy - s, getWidth(), cy + s, (int) (255 * fade)) : -1;
+        if (chosen && st.menu == null) {
+            // a frosted band behind the chosen game, breathing gently
+            float pulse = lite ? 1f : 0.8f + 0.2f * (float) Math.sin(SystemClock.uptimeMillis() / 300.0);
+            r2.set(a - s / 2 - 18 * u, cy - s / 2 - 12 * u, getWidth() - pad(), cy + s / 2 + 12 * u);
+            p.setColor(0xFFFFFFFF);
+            p.setAlpha((int) ((Palette.dark ? 34 : 50) * pulse));
+            c.drawRoundRect(r2, 26 * u, 26 * u, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2.5f * u);
+            p.setAlpha((int) (150 * pulse));
+            c.drawRoundRect(r2, 26 * u, 26 * u, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setAlpha(255);
+            if (!dimmed && !lite) postInvalidateDelayed(40);
+        }
+        RectF box = new RectF(a - s / 2, cy - s / 2, a + s / 2, cy + s / 2);
+        gameIcon(c, g, box);
+        float tx = a + 75 * u + 34 * u, maxW = getWidth() - pad() - tx - 20 * u;
+        if (chosen) {
+            glowText(c, ellipsize(g.title, maxW, 36 * u), tx, cy - 4 * u, 36 * u, 255, true, Paint.Align.LEFT);
+            String sub = (isNew(g) ? "● NEW  ·  " : "") + g.platform.title();
+            String played = listener.playedLine(g);
+            if (played != null && !played.isEmpty()) sub += "  ·  " + played;
+            glowText(c, ellipsize(sub, maxW, 23 * u), tx, cy + 34 * u, 23 * u, 215, false, Paint.Align.LEFT);
+        } else {
+            glowText(c, ellipsize(g.title, maxW, 29 * u), tx, cy + 10 * u, 29 * u, st.current != null ? 225 : 240, false, Paint.Align.LEFT);
+        }
+        if (save >= 0) c.restoreToCount(save);
+    }
+
+    /** A tool in the tools category: its icon and its name. */
+    private void crossToolLine(Canvas c, Object o, float d, boolean chosen) {
+        float u = u(), a = crossAnchor(), cy = columnY(d);
+        if (cy < -80 * u || cy > getHeight()) return;
+        float k = Math.max(0, 1 - Math.abs(d)), big = st.current != null ? k : 0, s = 92 * u + 40 * u * big;
+        int save = d < -0.5f ? c.saveLayerAlpha(0, cy - s, getWidth(), cy + s, 140) : -1;
+        if (chosen && st.menu == null) {
+            float pulse = lite ? 1f : 0.8f + 0.2f * (float) Math.sin(SystemClock.uptimeMillis() / 300.0);
+            r2.set(a - s / 2 - 18 * u, cy - s / 2 - 8 * u, getWidth() - pad(), cy + s / 2 + 8 * u);
+            p.setColor(0xFFFFFFFF);
+            p.setAlpha((int) ((Palette.dark ? 34 : 50) * pulse));
+            c.drawRoundRect(r2, 26 * u, 26 * u, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2.5f * u);
+            p.setAlpha((int) (150 * pulse));
+            c.drawRoundRect(r2, 26 * u, 26 * u, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setAlpha(255);
+            if (!dimmed && !lite) postInvalidateDelayed(40);
+        }
+        RectF box = new RectF(a - s / 2, cy - s / 2, a + s / 2, cy + s / 2);
+        rowIcon(c, o, box);
+        glowText(c, rowLabel(o), a + 75 * u + 34 * u, cy + 11 * u, chosen ? 34 * u : 29 * u, 255, chosen, Paint.Align.LEFT);
+        if (save >= 0) c.restoreToCount(save);
+    }
+
+    /** No header on the cross menu (the date and time are on the upper screen): its touch areas go too. */
+    private void crossClock(Canvas c) {
+        hitHome.setEmpty(); hitL.setEmpty(); hitR.setEmpty(); hitSearch.setEmpty();
+    }
 
     void setDimmed(boolean d) { dimmed = d; invalidate(); }
 
@@ -1464,8 +2171,14 @@ final class ShelfView extends View {
 
     private void drawItem(Canvas c, int i, boolean selected) {
         tileRect(i, r);
-        if (r.bottom < headerH() || r.top > getHeight() - footerH()) return;
-        Object o = st.items.get(i);
+        boolean dock = docked() && i >= gridN();
+        if (!dock && r.bottom < headerH() || r.top > getHeight() - footerH() || r.right < 0 || r.left > getWidth()) return;
+        drawItemAt(c, st.items.get(i), selected);
+    }
+
+    /** One tile drawn into {@link #r}. */
+    private void drawItemAt(Canvas c, Object o, boolean selected) {
+        if (docked() && isDockTool(o) && !cross) { dockButton(c, o, selected); return; }
         c.save();
         boolean row = listView() && o instanceof Library.Game;
         boolean lifted = selected && moving();
@@ -1475,6 +2188,17 @@ final class ShelfView extends View {
             c.rotate(2.2f * (float) Math.sin(SystemClock.uptimeMillis() / 110.0), r.centerX(), r.centerY());
         } else if (selected) c.scale(row ? 1.015f : 1.07f, row ? 1.015f : 1.07f, r.centerX(), r.centerY());
         float rad = row ? 18 * u() : r.width() * (st.current == null ? 0.07f : 0.16f);
+        RectF outer = null;
+        if (paged()) {
+            outer = new RectF(r);
+            rad = r.width() * 0.15f;
+            // the frame: white in light mode, slate in dark mode, softly raised
+            WiiLook.raised(c, p, r, rad, WiiLook.surface(), u());
+            float f = r.width() * 0.04f;
+            r.inset(f, f);
+            rad = Math.max(4 * u(), rad - f * 0.8f);
+            bare = st.current == null;
+        }
         if (o == st.recent) drawFan(c, rad, st.recent, toolColor("recent", RECENT_COLOR), toolName("recent", t(S.RECENT)));
         else if (o == st.favorites) drawFan(c, rad, st.favorites, toolColor("favorites", FAVORITES_COLOR), toolName("favorites", t(S.FAVORITES)));
         else if (o == CONTINUE) drawContinue(c, rad);
@@ -1494,6 +2218,21 @@ final class ShelfView extends View {
         else if (o instanceof Library.Platform) drawFolder(c, (Library.Platform) o, rad);
         else if (listView()) drawRow(c, (Library.Game) o);
         else drawGame(c, (Library.Game) o, rad);
+        if (bare) {
+            bare = false;
+            String name = o instanceof Library.Platform && o != st.recent && o != st.favorites ? homeLabel((Library.Platform) o) : rowLabel(o);
+            float h = r.height();
+            text(c, ellipsize(name, r.width() * 0.88f, h * 0.14f), r.centerX(), r.bottom - h * 0.08f, h * 0.14f, WiiLook.tileText(), true, Paint.Align.CENTER);
+        }
+        bare = false;
+        if (outer != null) { r.set(outer); rad = r.width() * 0.15f; }
+        if (selected && paged()) {
+            // pages: a bright glow round the frame instead of the pulsing line
+            float a = lite ? 1f : 0.8f + 0.2f * (float) Math.sin(SystemClock.uptimeMillis() / 220.0);
+            WiiLook.glow(c, p, r, rad, u(), a);
+            if (!dimmed && !lite) postInvalidateDelayed(40);
+            selected = false;
+        }
         if (selected) {
             // Duo Lite: a steady frame instead of a pulse, so an idle screen is not redrawn 25 times a second
             float a = lite ? 1f : 0.65f + 0.35f * (float) Math.sin(SystemClock.uptimeMillis() / 180.0);
@@ -1509,6 +2248,92 @@ final class ShelfView extends View {
             if (!dimmed && !lite) postInvalidateDelayed(40);   // the pulse stops under the screensaver
         }
         c.restore();
+    }
+
+    /** Set while a pages home tile is drawn: its words are left out, the bubble names it. */
+    private boolean bare;
+
+    /** Selection glow of the pages style. */
+    private static final int GLOW = WiiLook.CYAN;
+
+    /** Pages style background: fine diagonal lines over the usual gradient. */
+    private void stripes(Canvas c, float w, float h) {
+        float u = u(), gap = 22 * u;
+        p.setColor(Palette.text());
+        p.setAlpha(Palette.dark ? 10 : 9);
+        p.setStrokeWidth(2 * u);
+        for (float x = -h; x < w; x += gap) c.drawLine(x, h, x + h, 0, p);
+        p.setAlpha(255);
+    }
+
+    /** Page dots (or "3 / 12" when there are many) and the arrows to turn pages by touch. */
+    private void drawPageDots(Canvas c) {
+        float u = u(), w = getWidth(), y = getHeight() - footerH() - dockH() - 28 * u;
+        int n = pageCount(), cur = Math.max(0, Math.min(n - 1, Math.round(st.scroll / w)));
+        hitPrev.setEmpty();
+        hitNext.setEmpty();
+        if (n <= 1) return;
+        if (n <= 14) {
+            float gap = 30 * u, x0 = w / 2 - (n - 1) * gap / 2;
+            for (int i = 0; i < n; i++) {
+                p.setColor(i == cur ? GLOW : Palette.text3());
+                c.drawCircle(x0 + i * gap, y, (i == cur ? 9 : 6) * u, p);
+            }
+        } else {
+            text(c, (cur + 1) + " / " + n, w / 2, y + 9 * u, 26 * u, Palette.text2(), true, Paint.Align.CENTER);
+        }
+        // round arrows at the sides, half over the edge like page tabs
+        float ay = gridTop() + pageRowsN() * cellH() / 2, ar = 30 * u;
+        for (int d = -1; d <= 1; d += 2) {
+            boolean can = d < 0 ? cur > 0 : cur < n - 1;
+            if (!can) continue;
+            float ax = d < 0 ? ar * 0.6f : w - ar * 0.6f;
+            RectF hit = d < 0 ? hitPrev : hitNext;
+            hit.set(ax - ar * 1.6f, ay - ar * 2, ax + ar * 1.6f, ay + ar * 2);
+            p.setColor(Palette.card());
+            p.setShadowLayer(6 * u, 0, 2 * u, Palette.shadow());
+            c.drawCircle(ax, ay, ar, p);
+            p.clearShadowLayer();
+            p.setColor(Palette.text2());
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(5 * u);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            path.reset();
+            float k = ar * 0.32f, cx = ax + (d < 0 ? ar * 0.18f : -ar * 0.18f);
+            path.moveTo(cx - d * k * 0.2f + (d < 0 ? 0 : 0), ay - k);
+            path.lineTo(cx + d * k * 0.8f, ay);
+            path.lineTo(cx - d * k * 0.2f, ay + k);
+            c.drawPath(path, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setStrokeCap(Paint.Cap.BUTT);
+        }
+    }
+
+    /** Pages style: the selected game's name in a speech bubble above its tile (the tiles carry no names). */
+    private void drawBubble(Canvas c) {
+        Object o = selected();
+        boolean tool = docked() && st.sel >= gridN(), home = st.current == null;
+        if (!(o instanceof Library.Game) && !tool && !home || o == null || Math.abs(st.scroll - st.scrollTarget) > 2) return;
+        String name = tool || !(o instanceof Library.Game) ? rowLabel(o) : ((Library.Game) o).title;
+        if (home && o instanceof Library.Platform && o != st.tools) name += "  ·  " + ((Library.Platform) o).games.size();
+        if (o == CONTINUE && !st.recent.games.isEmpty()) name += "  ·  " + st.recent.games.get(0).title;
+        float u = u(), size = 24 * u;
+        tileRect(st.sel, r);
+        String s = ellipsize(name, getWidth() * 0.6f, size);
+        float bw = measure(s, size) + 44 * u, bh = 50 * u;
+        boolean below = tool || r.top - bh - 22 * u < headerH();
+        float cx = Math.max(pad() + bw / 2, Math.min(getWidth() - pad() - bw / 2, r.centerX()));
+        // no room above (top row of a tight grid): sit on the tile's own lower edge
+        // rather than hanging over the tile underneath
+        // home tiles carry their own names: the bubble sits on the chosen tile's top edge so it never hides the name
+        // of the tile above
+        boolean onEdge = home && !tool && !below;
+        float top = tool ? r.bottom + 20 * u : below ? r.bottom - bh * 0.7f : onEdge ? r.top - bh * 0.45f : r.top - bh - 20 * u;
+        r2.set(cx - bw / 2, top, cx + bw / 2, top + bh);
+        if (onEdge) WiiLook.raised(c, p, r2, bh / 2, WiiLook.surface(), u);
+        else if (!below || tool) WiiLook.bubble(c, p, path, r2, r.centerX(), tool, u);
+        else WiiLook.raised(c, p, r2, bh / 2, WiiLook.surface(), u);
+        text(c, s, r2.centerX(), r2.centerY() + 8 * u, size, WiiLook.ink(), true, Paint.Align.CENTER);
     }
 
     private void card(Canvas c, RectF rr, float rad, int color) {
@@ -1607,6 +2432,10 @@ final class ShelfView extends View {
     /** Folder body (tab + front) in {@code color}, drawn into {@link #r}. */
     private void folderShape(Canvas c, float rad, int color) {
         float w = r.width(), h = r.height();
+        if (paged()) {
+            WiiLook.tileFill(c, p, r, rad, color);
+            return;
+        }
         r2.set(r.left, r.top, r.left + w * 0.42f, r.top + h * 0.3f);
         p.setColor(mul(color, 0.72f));
         c.drawRoundRect(r2, rad, rad, p);
@@ -1622,20 +2451,29 @@ final class ShelfView extends View {
     private void folderContent(Canvas c, Bitmap pic, String fallback, String label, String note) {
         float w = r.width(), h = r.height();
         ConsoleDrawable d = new ConsoleDrawable(fallback, pic, false);
-        d.setBounds((int) (r.left + w * 0.4f), (int) (r.top + h * 0.18f), (int) (r.right - w * 0.05f), (int) (r.bottom - h * 0.28f));
+        if (bare) d.setBounds((int) (r.left + w * 0.2f), (int) (r.top + h * 0.12f), (int) (r.right - w * 0.2f), (int) (r.bottom - h * 0.3f));
+        else if (paged()) d.setBounds((int) (r.left + w * 0.18f), (int) (r.top + h * 0.1f), (int) (r.right - w * 0.18f), (int) (r.bottom - h * 0.3f));
+        else d.setBounds((int) (r.left + w * 0.4f), (int) (r.top + h * 0.18f), (int) (r.right - w * 0.05f), (int) (r.bottom - h * 0.28f));
         d.draw(c);
         text(c, ellipsize(label, w * 0.7f, h * 0.16f), r.left + w * 0.07f, r.bottom - h * 0.12f, h * 0.16f, 0xFFFFFFFF, true, Paint.Align.LEFT);
         if (note != null)
             text(c, note, r.right - w * 0.07f, r.bottom - h * 0.12f, h * 0.12f, 0xDDFFFFFF, true, Paint.Align.RIGHT);
     }
 
+    /** A platform's name on its tile: the short one ("GBA") unless it has a name of its own. */
+    private String homeLabel(Library.Platform pl) {
+        return pl.label != null || isNative(pl) || pl.isCustom() || Library.UNSORTED.equals(pl.name) ? pl.title() : Library.shortLabel(pl.name);
+    }
+
     private void drawFolder(Canvas c, Library.Platform pl, float rad) {
         folderShape(c, rad, pl.accent());
         float w = r.width(), h = r.height();
         ConsoleDrawable d = ConsoleDrawable.of(pl, false);
-        d.setBounds((int) (r.left + w * 0.4f), (int) (r.top + h * 0.18f), (int) (r.right - w * 0.05f), (int) (r.bottom - h * 0.28f));
+        if (bare) d.setBounds((int) (r.left + w * 0.12f), (int) (r.top + h * 0.07f), (int) (r.right - w * 0.12f), (int) (r.bottom - h * 0.25f));
+        else if (paged()) d.setBounds((int) (r.left + w * 0.14f), (int) (r.top + h * 0.08f), (int) (r.right - w * 0.14f), (int) (r.bottom - h * 0.28f));
+        else d.setBounds((int) (r.left + w * 0.4f), (int) (r.top + h * 0.18f), (int) (r.right - w * 0.05f), (int) (r.bottom - h * 0.28f));
         d.draw(c);
-        String label = pl.label != null || isNative(pl) || pl.isCustom() || Library.UNSORTED.equals(pl.name) ? pl.title() : Library.shortLabel(pl.name);
+        String label = homeLabel(pl);
         text(c, ellipsize(label, w * 0.7f, h * 0.16f), r.left + w * 0.07f, r.bottom - h * 0.12f, h * 0.16f, 0xFFFFFFFF, true, Paint.Align.LEFT);
         text(c, String.valueOf(pl.games.size()), r.right - w * 0.07f, r.bottom - h * 0.12f, h * 0.12f, 0xDDFFFFFF, true, Paint.Align.RIGHT);
     }
@@ -1645,8 +2483,9 @@ final class ShelfView extends View {
         folderShape(c, rad, toolColor("continue", CONTINUE_COLOR));
         if (st.recent.games.isEmpty()) return;
         Library.Game g = st.recent.games.get(0);
-        float w = r.width(), h = r.height(), s = h * 0.44f;
-        r2.set(r.right - w * 0.07f - s, r.top + h * 0.19f, r.right - w * 0.07f, r.top + h * 0.19f + s);
+        float w = r.width(), h = r.height(), s = h * (bare ? 0.54f : 0.44f);
+        if (bare) r2.set(r.centerX() - s / 2, r.top + h * 0.42f - s / 2, r.centerX() + s / 2, r.top + h * 0.42f + s / 2);
+        else r2.set(r.right - w * 0.07f - s, r.top + h * 0.19f, r.right - w * 0.07f, r.top + h * 0.19f + s);
         p.setColor(0xFFFFFFFF);
         p.setShadowLayer(6 * u(), 0, 3 * u(), 0x40000000);
         c.drawRoundRect(r2, s * 0.16f, s * 0.16f, p);
@@ -1664,7 +2503,7 @@ final class ShelfView extends View {
             c.restore();
         }
         // play icon in front of the label, on its own line below the picture
-        float br = h * 0.075f, bx = r.left + w * 0.07f + br, by = r.bottom - h * 0.12f - h * 0.055f;
+        float br = h * (bare ? 0.1f : 0.075f), bx = bare ? r2.right - br * 0.4f : r.left + w * 0.07f + br, by = bare ? r2.bottom - br * 0.4f : r.bottom - h * 0.12f - h * 0.055f;
         p.setColor(0xFFFFFFFF);
         c.drawCircle(bx, by, br, p);
         p.setColor(toolColor("continue", CONTINUE_COLOR));
@@ -1684,7 +2523,7 @@ final class ShelfView extends View {
         float w = r.width(), h = r.height();
         // the first three games fanned out in the picture area
         int n = Math.min(3, pl.games.size());
-        float s = h * 0.36f, cx = r.left + w * 0.66f, cy = r.top + h * 0.42f;
+        float s = h * (bare ? 0.42f : 0.36f), cx = r.left + w * (paged() ? 0.5f : 0.66f), cy = r.top + h * (bare ? 0.44f : 0.42f);
         float[] dx = {-0.42f, 0.42f, 0f}, rot = {-12, 12, 0};
         int[] order = n == 3 ? new int[]{2, 1, 0} : n == 2 ? new int[]{1, 0} : new int[]{0};
         for (int i : order) {
@@ -1866,6 +2705,18 @@ final class ShelfView extends View {
 
     private void drawHeader(Canvas c) {
         float u = u(), y = 22 * u, hh = 52 * u, x = pad();
+        if (topDock()) {
+            hitL.setEmpty(); hitR.setEmpty(); hitHome.setEmpty(); hitSearch.setEmpty();
+            int shown = homePlatforms().size();
+            String right = I18n.f(st.homeMode == 1 ? S.GENRES_COUNT : st.homeMode == 2 ? S.SERIES_COUNT : S.PLATFORMS_COUNT, shown);
+            float tw = measure(right, hh * 0.42f);
+            text(c, right, getWidth() - pad(), y + hh * 0.68f, hh * 0.42f, WiiLook.ink(), true, Paint.Align.RIGHT);
+            p.setColor(Palette.dark ? 0x26FFFFFF : 0x1F222B36);
+            c.drawRect(getWidth() - pad() - tw - 30 * u, y + 8 * u, getWidth() - pad() - tw - 28 * u, y + hh - 8 * u, p);
+            c.drawRect(pad() * 0.5f, headerH() - 2 * u, getWidth() - pad() * 0.5f, headerH() - u, p);
+            return;
+        }
+        if (pages) { pagesHeader(c); return; }
         hitL.set(x, y + 6 * u, x + 54 * u, y + hh - 6 * u);
         pill(c, hitL, "L", false);
         x = hitL.right + 14 * u;
@@ -1894,12 +2745,52 @@ final class ShelfView extends View {
             text(c, right, rx, y + hh * 0.68f, hh * 0.42f, Palette.text2(), true, Paint.Align.RIGHT);
     }
 
+    /** Channel pages inside a folder: a round home button, the path in a white pill, the count on the right. */
+    private void pagesHeader(Canvas c) {
+        float u = u(), y = 18 * u, d = 60 * u, x = pad();
+        hitL.setEmpty(); hitR.setEmpty();
+        hitHome.set(x, y, x + d, y + d);
+        WiiLook.roundButton(c, p, hitHome, "home", u);
+        String where = st.current == st.recent ? t(S.RECENT) : st.current == st.favorites ? t(S.FAVORITES)
+                : st.current == st.results ? (st.listTitle != null ? st.listTitle : I18n.f(S.SEARCH_RESULTS, st.query)) : st.current.title();
+        String home = t(S.HOME);
+        float size = 25 * u, gap = 16 * u, sep = measure("›", size);
+        String count = I18n.f(S.GAMES_COUNT, st.items.size());
+        float cw = measure(count, size), sw = d;
+        hitSearch.set(getWidth() - pad() - sw, y, getWidth() - pad(), y + d);
+        WiiLook.roundButton(c, p, hitSearch, "search", u);
+        float right = hitSearch.left - 28 * u;
+        text(c, count, right, y + d * 0.62f, size, WiiLook.ink(), true, Paint.Align.RIGHT);
+        float maxW = right - cw - 40 * u - (hitHome.right + 16 * u) - 2 * 28 * u - measure(home, size) - sep - 2 * gap;
+        where = ellipsize(where, Math.max(80 * u, maxW), size);
+        float pw = 28 * u + measure(home, size) + gap + sep + gap + measure(where, size) + 28 * u;
+        r2.set(hitHome.right + 16 * u, y + 4 * u, hitHome.right + 16 * u + pw, y + d - 4 * u);
+        WiiLook.glass(c, p, r2, r2.height() / 2, u);
+        float tx = r2.left + 28 * u, ty = r2.centerY() + 9 * u;
+        text(c, home, tx, ty, size, WiiLook.ink2(), false, Paint.Align.LEFT);
+        tx += measure(home, size) + gap;
+        text(c, "›", tx, ty, size, WiiLook.ink2(), false, Paint.Align.LEFT);
+        tx += sep + gap;
+        text(c, where, tx, ty, size, 0xFF1D9BC4, true, Paint.Align.LEFT);
+        p.setColor(Palette.dark ? 0x26FFFFFF : 0x1F222B36);
+        c.drawRect(pad() * 0.5f, headerH() - 2 * u, getWidth() - pad() * 0.5f, headerH() - u, p);
+    }
+
     private void drawFooter(Canvas c) {
         float u = u(), top = getHeight() - footerH(), cy = top + footerH() / 2;
-        p.setColor(Palette.footer());
-        c.drawRect(0, top, getWidth(), getHeight(), p);
-        p.setColor(Palette.footerLine());
-        c.drawRect(0, top, getWidth(), top + 2 * u, p);
+        if (cross) {
+            // cross menu: a dark veil over the colour instead of a white bar
+            p.setColor(Palette.dark ? 0x66000000 : 0x40000000);
+            c.drawRect(0, top, getWidth(), getHeight(), p);
+        } else if (pages) {
+            r2.set(pad() * 0.5f, top + 6 * u, getWidth() - pad() * 0.5f, getHeight() - 8 * u);
+            WiiLook.glass(c, p, r2, r2.height() / 2, u);
+        } else {
+            p.setColor(Palette.footer());
+            c.drawRect(0, top, getWidth(), getHeight(), p);
+            p.setColor(Palette.footerLine());
+            c.drawRect(0, top, getWidth(), top + 2 * u, p);
+        }
         float x = pad();
         Object sel = selected();
         if (moving()) {
@@ -1942,7 +2833,7 @@ final class ShelfView extends View {
             x = hintItem(c, x, cy, "SEL", st.homeMode == 0 ? t(S.HOME_BY_GENRE) : st.homeMode == 1 ? t(S.HOME_BY_SERIES) : t(S.HOME_BY_PLATFORM));
             hitSort.set(x0, top, x, getHeight());
         }
-        if (st.current != null) {
+        if (st.current != null && !cross) {
             String[] z = {t(S.ZOOM_L), t(S.ZOOM_M), t(S.ZOOM_S), t(S.ZOOM_XS), t(S.LIST_VIEW)};
             float x0 = x;
             x = hintItem(c, x, cy, "X", t(S.SIZE) + " · " + z[st.zoom]);
@@ -1968,13 +2859,15 @@ final class ShelfView extends View {
     /** One key and what it does; left out (with all after it) when it would run past the edge, as with large text. */
     private float hintItem(Canvas c, float x, float cy, String key, String label) {
         float u = u(), rad = 17 * u, kw = key.length() > 1 ? 56 * u : rad * 2;
+        // light keys on the cross menu's coloured veil; settings pages keep their own light bar
+        boolean veil = cross && (st.menu == null || !st.menu.isPage());
         if (x + kw + 10 * u + measure(label, 25 * u) > getWidth() - pad()) return getWidth();
         r2.set(x, cy - rad, x + kw, cy + rad);
-        p.setColor(Palette.key());
+        p.setColor(veil ? 0xEEFFFFFF : Palette.key());
         c.drawRoundRect(r2, rad, rad, p);
-        text(c, key, r2.centerX(), cy + 7 * u, key.length() > 1 ? 16 * u : 20 * u, Palette.keyText(), true, Paint.Align.CENTER);
+        text(c, key, r2.centerX(), cy + 7 * u, key.length() > 1 ? 16 * u : 20 * u, veil ? 0xFF2A3340 : Palette.keyText(), true, Paint.Align.CENTER);
         float tx = r2.right + 10 * u;
-        text(c, label, tx, cy + 9 * u, 25 * u, Palette.pillText(), false, Paint.Align.LEFT);
+        text(c, label, tx, cy + 9 * u, 25 * u, veil ? 0xF0FFFFFF : Palette.pillText(), false, Paint.Align.LEFT);
         return tx + measure(label, 25 * u) + 34 * u;
     }
 
@@ -1983,7 +2876,13 @@ final class ShelfView extends View {
     private void menuCard(RectF out) {
         float u = u(), mw = 860 * u;
         int rows = Math.min(MENU_ROWS, st.menu.labels.size());
-        float mh = 110 * u + rows * menuRowH() + 24 * u + (st.menu.hints.isEmpty() ? 0 : 58 * u);
+        // room for the longest explanation of any row, so the card does not jump while the cursor moves
+        int lines = 0;
+        for (int i = 0; i < st.menu.labels.size(); i++) {
+            String h = menuNote(st.menu, i, mw);
+            if (h != null) lines = Math.max(lines, wrap(h, mw - 72 * u, 24 * u, 3).size());
+        }
+        float mh = 110 * u + rows * menuRowH() + 24 * u + (lines == 0 ? 0 : 58 * u + (lines - 1) * 32 * u);
         out.set((getWidth() - mw) / 2, (getHeight() - mh) / 2, (getWidth() + mw) / 2, (getHeight() + mh) / 2);
     }
 
@@ -2011,6 +2910,8 @@ final class ShelfView extends View {
         if (m.subtitle != null && room > 90 * u)
             text(c, ellipsize(m.subtitle, room, 23 * u), cardR.right - 36 * u, cardR.top + 56 * u, 23 * u, Palette.text3(), false, Paint.Align.RIGHT);
         int rows = Math.min(MENU_ROWS, m.labels.size());
+        // a list that got shorter (a group folded up) must not keep a scroll position past its end
+        m.top = Math.max(0, Math.min(m.top, m.labels.size() - rows));
         for (int k = 0; k < rows; k++) {
             int i = m.top + k;
             float y = cardR.top + 94 * u + k * menuRowH();
@@ -2048,17 +2949,60 @@ final class ShelfView extends View {
         if (m.top > 0) text(c, "▲", cardR.centerX(), cardR.top + 92 * u, 18 * u, 0xFF8090A0, false, Paint.Align.CENTER);
         float listEnd = cardR.top + 94 * u + rows * menuRowH();
         if (m.top + rows < m.labels.size()) text(c, "▼", cardR.centerX(), listEnd + 10 * u, 18 * u, 0xFF8090A0, false, Paint.Align.CENTER);
-        if (!m.hints.isEmpty()) {
-            String h = m.hints.get(m.sel);
-            if (h != null) {
-                p.setColor(Palette.text3());
-                c.drawRect(cardR.left + 36 * u, listEnd + 18 * u, cardR.right - 36 * u, listEnd + 19.5f * u, p);
-                text(c, ellipsize(h, cardR.width() - 72 * u, 24 * u), cardR.left + 36 * u, listEnd + 52 * u, 24 * u, Palette.text3(), false, Paint.Align.LEFT);
-            }
+        String h = menuNote(m, m.sel, cardR.width());
+        if (h != null) {
+            p.setColor(Palette.text3());
+            c.drawRect(cardR.left + 36 * u, listEnd + 18 * u, cardR.right - 36 * u, listEnd + 19.5f * u, p);
+            List<String> ls = wrap(h, cardR.width() - 72 * u, 24 * u, 3);
+            for (int k = 0; k < ls.size(); k++)
+                text(c, ls.get(k), cardR.left + 36 * u, listEnd + 52 * u + k * 32 * u, 24 * u, Palette.text3(), false, Paint.Align.LEFT);
         }
     }
 
+    /**
+     * What the bottom of a popup menu says for a row: its explanation, led by the row's full text when the row itself
+     * is too long to show whole (a long note such as "First time: in RetroArch's quick menu …" is never cut short).
+     */
+    private String menuNote(Menu m, int i, float cardW) {
+        if (i < 0 || i >= m.labels.size()) return null;
+        float u = u();
+        String h = m.hints.get(i), label = m.labels.get(i);
+        float tx = 20 * u + 28 * u + (m.swatches.get(i) != null ? 52 * u : 0) + (m.images.get(i) != null ? 90 * u : 0);
+        boolean cut = measure(label, 27 * u) > cardW - 20 * u - tx - 80 * u;
+        if (!cut) return h;
+        return h == null ? label : label + "\n" + h;
+    }
+
+    /** Text broken into at most maxLines lines of width maxW (between words, or anywhere in Chinese); the last is cut. */
+    private List<String> wrap(String s, float maxW, float size, int maxLines) {
+        List<String> out = new ArrayList<>();
+        tp.setTextSize(size * Palette.textScale);
+        tp.setTypeface(Theme.font(false));
+        for (String para : s.split("\n")) {
+            String rest = para;
+            while (!rest.isEmpty()) {
+                if (out.size() == maxLines - 1 || tp.measureText(rest) <= maxW) {
+                    out.add(out.size() == maxLines - 1 ? ellipsize(rest, maxW, size) : rest);
+                    rest = "";
+                    break;
+                }
+                int n = tp.breakText(rest, true, maxW, null);
+                // prefer to break after a space or punctuation in the last part of the line
+                int cut = n;
+                for (int k = n; k > n * 0.6; k--) {
+                    char ch = rest.charAt(k - 1);
+                    if (ch == ' ' || ch == '，' || ch == '。' || ch == '、' || ch == '；' || ch == ',' || ch == ';' || ch == '：') { cut = k; break; }
+                }
+                out.add(rest.substring(0, cut).trim());
+                rest = rest.substring(cut).trim();
+            }
+            if (out.size() >= maxLines) break;
+        }
+        return out;
+    }
+
     private void text(Canvas c, String s, float x, float y, float size, int color, boolean bold, Paint.Align a) {
+        if (bare) return;
         tp.setTextSize(size * Palette.textScale);
         tp.setColor(color);
         tp.setTypeface(Theme.font(bold));
@@ -2115,7 +3059,28 @@ final class ShelfView extends View {
                     return true;
             }
         }
-        return gd.onTouchEvent(e) || super.onTouchEvent(e);
+        boolean used = gd.onTouchEvent(e);
+        // a slow swipe let go between two pages settles on the nearer one
+        if (e.getActionMasked() == MotionEvent.ACTION_UP && swiping) {
+            swiping = false;
+            if (cross) crossSnap(st.scroll); else turnTo(Math.round(st.scroll / getWidth()));
+        }
+        return used || super.onTouchEvent(e);
+    }
+
+    private boolean swiping;
+
+    /** Shows a page; the selection moves onto it (same place on the page) so keys go on from there. */
+    private void turnTo(int pg) {
+        pg = Math.max(0, Math.min(pageCount() - 1, pg));
+        st.scrollTarget = pg * (float) getWidth();
+        if (pageOf(st.sel) != pg) {
+            int k = st.sel % perPage();
+            st.sel = Math.max(0, Math.min(gridN() - 1, pg * perPage() + k));
+            listener.onCue(Sfx.MOVE);
+            fireFocus();
+        }
+        invalidate();
     }
 
     private boolean touchMoving;
@@ -2174,7 +3139,29 @@ final class ShelfView extends View {
         if (hitZoom.contains(x, y)) { zoom(); return; }
         if (hitSort.contains(x, y)) { sort(); return; }
         if (hitSearch.contains(x, y)) { listener.onSearch(); return; }
+        if (paged() && hitPrev.contains(x, y)) { turnPage(-1); return; }
+        if (paged() && hitNext.contains(x, y)) { turnPage(1); return; }
+        if (topDock() && y < headerH()) {
+            // the round tool buttons along the top of the channel pages
+            for (int i = gridN(); i < st.items.size(); i++) {
+                dockRect(i, r);
+                r.inset(-10 * u(), -10 * u());
+                if (r.contains(x, y)) { if (st.sel == i) activate(); else setSel(i); return; }
+            }
+            return;
+        }
         if (y < headerH() || y > getHeight() - footerH()) return;
+        if (cross && st.current != null) {
+            if (y < rowY() + 90 * u()) for (int k = 0; k < barHits.size(); k++) {
+                if (!barHits.get(k).contains(x, y)) continue;
+                Object o = shownBar.get(k);
+                if (o == st.current) return;
+                listener.onCue(Sfx.OPEN);
+                if (o instanceof Library.Platform) open((Library.Platform) o);
+                else { goHome(); st.sel = clampSel(st.items.indexOf(o)); jumpTo(); fireFocus(); }
+                return;
+            }
+        }
         for (int i = 0; i < st.items.size(); i++) {
             tileRect(i, r);
             if (r.contains(x, y)) {

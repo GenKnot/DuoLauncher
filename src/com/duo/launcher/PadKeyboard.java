@@ -30,6 +30,8 @@ final class PadKeyboard extends View {
         void onSystemKeyboard(String text);
         void onCue(int cue);
         int resultCount();
+        /** Forgets one past search (X on its chip). */
+        void onForget(String search);
     }
 
     private static final int CHAR = 0, BACKSPACE = 1, SPACE = 2, CLEAR = 3, SYSTEM = 4, DONE = 5, HISTORY = 6, GENRE = 7;
@@ -230,7 +232,8 @@ final class PadKeyboard extends View {
         p.setTextAlign(Paint.Align.CENTER);
         p.setTextSize(26 * u);
         p.setColor(sub);
-        c.drawText(t(S.PAD_KEYS_HINT) + " · L " + t(S.VOICE) + (askAi ? " · R " + t(S.R_ASK_AI) : ""), panel.centerX(), panel.bottom - 22 * u, p);
+        String keys = focused().kind == HISTORY ? t(S.PAD_HISTORY_HINT) : t(S.PAD_KEYS_HINT);
+        c.drawText(keys + " · L " + t(S.VOICE) + (askAi ? " · R " + t(S.R_ASK_AI) : ""), panel.centerX(), panel.bottom - 22 * u, p);
     }
 
     private void drawKey(Canvas c, Key k, boolean focus, boolean dark, int fg) {
@@ -332,7 +335,20 @@ final class PadKeyboard extends View {
                 if (text.isEmpty()) { host.onCue(Sfx.BACK); host.onClose(); return true; }
                 press(new Key(BACKSPACE, "", null));
                 break;
-            case KeyEvent.KEYCODE_BUTTON_X: press(new Key(SPACE, "", null)); break;
+            case KeyEvent.KEYCODE_BUTTON_X: {
+                Key f = focused();
+                if (f.kind == HISTORY) {
+                    // X on a past search forgets just that one
+                    host.onForget(f.value);
+                    List<Key> r = rows.get(row);
+                    r.remove(f);
+                    if (r.isEmpty()) { rows.remove(row); row = Math.min(row, rows.size() - 1); col = 0; }
+                    else col = Math.min(col, r.size() - 1);
+                    laidW = -1;   // lay the chips out again, closing the gap
+                    host.onCue(Sfx.BACK);
+                } else press(new Key(SPACE, "", null));
+                break;
+            }
             case KeyEvent.KEYCODE_BUTTON_Y: host.onSystemKeyboard(text); return true;
             case KeyEvent.KEYCODE_BUTTON_SELECT: press(new Key(CLEAR, "", null)); break;
             case KeyEvent.KEYCODE_BUTTON_START: case KeyEvent.KEYCODE_BUTTON_THUMBR: host.onCue(Sfx.OPEN); host.onClose(); return true;

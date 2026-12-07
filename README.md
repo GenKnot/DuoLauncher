@@ -28,7 +28,8 @@ On top of finding your games and starting them, this is what those promises add 
 - **Your play, told back to you.** Each month and each year becomes a few good-looking pages: the total against the month before, a calendar of the days you played, your favourite games, consoles and genres, and whether you are an early bird or a night owl – saved as one picture to share if you like. Every game also has its own 30-day history. See [Playing](#playing).
 - **One place for everything that needs a look.** The Problem centre gathers files it could not recognise, consoles without an emulator, games without a cover and duplicates, and fixes most of them on the spot. See [Handy tools](#handy-tools).
 - **Every frontend's data, used and left alone.** It reads Pegasus and ES-DE metadata and pictures side by side, keeps its own additions in its own `DuoLauncher` folder, and never rewrites another frontend's files, so they can all share one card. See [Where names, pictures and details come from](#where-names-pictures-and-details-come-from).
-- **Yours to shape, down to the details.** Colour themes and shareable theme packs, light and dark mode, your own picture and colour for any tile, text size, cover margins, rules for tidying names, your own game order, where its data is kept, and Duo Lite for less work on every screen. Your whole setup can be exported as one file and handed to a friend – without your keys or your play history. See [Look and feel](#look-and-feel) and [Themes](#themes).
+- **Three interfaces in one launcher.** *Duo Launcher 1* is the colourful folder wall it started with. *Duo Launcher 2* pages through big tiles under a row of round tool buttons, while the upper screen shows the console, your recent games and a few suggestions over slowly flowing waves. *PSP style* puts the consoles in a row with their games hanging below, over a ribbon of light. Switch any time in Settings → Look and sound → Interface style – your folders, games and settings stay as they are. See [Look and feel](#look-and-feel).
+- **Yours to shape, down to the details.** Three interface styles, colour themes with their own tint and depth, shareable theme packs (a pixel-art one is built in), light and dark mode, your own picture and colour for any tile, text size, cover margins, rules for tidying names, your own game order, where its data is kept, and Duo Lite for less work on every screen. Your whole setup can be exported as one file and handed to a friend – without your keys or your play history. See [Look and feel](#look-and-feel) and [Themes](#themes).
 - **Sorted by series, not just by console.** Ys, Castlevania, Super Robot Wars … every game is grouped with the rest of its series and filed under one of 14 genres, by the built-in game table or by the AI. See [Genres and series](#genres-and-series).
 
 And a few ideas that run through all of it:
@@ -58,20 +59,50 @@ Suggestions and bug reports are welcome on the [issue tracker](https://github.co
 
 ## Highlights
 
-- **Cheats, ready to use** – thousands of cheats for 3DS, NDS, PSP, GBA and every RetroArch system, from the handheld itself or, when a game has none, downloaded from the big cheat databases (Sharkive, libretro, CWCheat), where you tick only the ones you want. Names are translated into your language in one tap, every cheat can be edited, and they go straight into the emulator's own cheat files, so they work as soon as the game starts.
+- **Cheats, ready to use** – thousands of cheats for 3DS, NDS, PSP, GBA and every RetroArch system, from the handheld itself or, when a game has none, downloaded from the big cheat databases (Sharkive and MegaNTR for 3DS, libretro, SuperFW for GBA, CWCheat for PSP), where you tick only the ones you want. Names are translated into your language in one tap, every cheat can be edited, and they go straight into the emulator's own cheat files, so they work as soon as the game starts.
 - **An AI companion** – hold R anywhere and talk: it recommends from your own library, explains how to get past a part of a game, tells you about a story, or just chats. The answers can be read aloud.
 - **Duo Library in your browser** – the whole library on a computer or phone in three looks (Duo, store, museum), with names, genres, status, ratings, notes and pictures edited right there and saved on the handheld.
 - **Two screens, one launcher** – choose on the lower screen; see logos, cover art, video previews, play time and descriptions on the upper one.
-- **Every emulator in one place** – 3DS, NDS, GBA, GB/GBC, NES, SNES, N64, GameCube, Wii, Mega Drive, PS1, PS2, PSP, PS Vita and Switch, plus more than 30 older consoles and platforms (Master System to Dreamcast, PC Engine, Neo Geo, WonderSwan, Atari, DOS, PICO-8, J2ME, EasyRPG, Wii U, Symbian …), with arcade split into light-gun, shoot 'em up, Street Fighter, Metal Slug and King of Fighters folders, with the emulator chosen per console or per game. Multi-disc games show as one.
+- **Three interface styles** – Duo Launcher 1 (coloured folders), Duo Launcher 2 (big tiles, a console stage on the upper screen, flowing waves) and PSP style (consoles in a row, games below). One setting, and the same library looks completely different.
+- **Every emulator in one place** – 3DS, NDS, GBA, GB/GBC, NES, SNES, N64, GameCube, Wii, Mega Drive, PS1, PS2, PSP, PS Vita and Switch, plus more than 30 older consoles and platforms (Master System to Dreamcast, PC Engine, Neo Geo, WonderSwan, Atari, DOS, PICO-8, J2ME, EasyRPG, Wii U, Symbian, MSX, OpenBOR …), with arcade split into light-gun, shoot 'em up, Street Fighter, Metal Slug and King of Fighters folders, with the emulator chosen per console or per game. Multi-disc games show as one.
 - **Sorted for you** – every game filed under one of 14 genres and under its series (Ys, Castlevania, Super Robot Wars …). The home page shows your library by console, genre or series, and smart folders keep "recently added", "playing", "want to play", "finished" and "top rated" up to date.
-- **Not only the Duo** – it also runs on other Android dual-screen handhelds such as the AYN Thor, Anbernic RG DS and RG DDS. The lower screen scales with its width, so a squarer or narrower screen still fits; an upper screen taller than 16:9 (the RG DS's 4:3) shows the artwork and words larger and centred instead of bunched at the top.
-- **Fills in what is missing** – real box art from the libretro thumbnail sets, official English titles, and AI-drawn covers, logos and backdrops in the launcher's own style.
+- **Not only the Duo** – it also runs on other Android dual-screen handhelds such as the AYN Thor, Anbernic RG DS and RG DDS. The lower screen scales with its width, so a squarer or narrower screen still fits; an upper screen taller than 16:9 (the RG DS's 4:3) shows the artwork and words larger and centred instead of bunched at the top. If the two screens come up the wrong way round, *Swap screens* fixes it, and one-screen games can open on whichever screen you like.
+- **Fills in what is missing** – real box art from the libretro thumbnail sets, official English titles, and AI-drawn covers, logos and backdrops in the launcher's own style. One tap fills in everything a single game lacks; every online collection can be switched off, and downloads can go through the jsDelivr mirror where GitHub is slow or blocked.
 - **Made for a handheld** – OLED-safe screensaver, Wi-Fi transfer from a browser, save backups, play statistics with monthly and yearly reports, RetroAchievements progress, a storage overview, and a home screen that is up in a second.
-- **Yours to change** – colour themes and theme packs, light and dark mode, text size, cover margins, a settings page like a console's, and configs you can export and share. 11 interface languages.
+- **Yours to change** – three interface styles, colour themes and theme packs, light and dark mode, text size, cover margins, a settings page like a console's, and configs you can export and share. 11 interface languages.
 
 ## Screenshots
 
 <p align="center"><img src="docs/screenshots/light-dark.png" alt="Light and dark mode"></p>
+
+### Three interface styles
+
+<table>
+  <tr>
+    <th>Duo Launcher 2</th>
+    <th>Duo Launcher 2 in dark mode</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/zh_style2.png" alt="Duo Launcher 2"></td>
+    <td><img src="docs/screenshots/zh_style2_dark.png" alt="Duo Launcher 2 in dark mode"></td>
+  </tr>
+  <tr>
+    <th>Duo Launcher 2: a game</th>
+    <th>Settings → Interface style</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/zh_style2_game.png" alt="Duo Launcher 2: a game"></td>
+    <td><img src="docs/screenshots/zh_style_settings.png" alt="Settings → Interface style"></td>
+  </tr>
+  <tr>
+    <th>PSP style</th>
+    <th>PSP style: a game</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/zh_style_psp.png" alt="PSP style"></td>
+    <td><img src="docs/screenshots/zh_style_psp_game.png" alt="PSP style: a game"></td>
+  </tr>
+</table>
 
 ### Duo Library
 
@@ -406,6 +437,11 @@ R3, the Search tile, or the search button opens a keyboard on the upper screen t
 - **Icons straight from the ROMs** – NDS banner icons and 3DS SMDH icons; installed 3DS titles show their name in the interface language.
 - **Covers that look alike** – covers fill their tiles, or all sit with the same small, medium or large margin (Settings → Look and sound → Cover margin); white frames baked into cover pictures are trimmed.
 - **AI pictures** – with an image key, AI draws a cover, a backdrop and a title logo. For one game: Y → Game info → AI pictures for this game, which says whether the game already has each; a new picture replaces the current one, and the title logo needs the English title (AI: game names and descriptions finds it). For many games: Settings → AI and voice → Let AI tidy the library → AI: draw missing game pictures, which says how many games lack each kind; its console list starts with All platforms, and two consoles with the same name show their folder name (a GBA hack folder, say). See [AI](#ai).
+- **Fill in everything missing** (Y → AI help → Fill in everything missing) – a checklist for one game: name and description, cover, backdrop and logo, each marked as there or missing. Start fills the gaps one after another and says on each row how it went. The cover is looked for online first and drawn with AI only when none is found; nothing the game already has is touched. Without an AI key only the online cover is tried, and the list says which key the rest would need.
+  *Why:* one game with a gap used to mean three menus. Now it is one row, and it only spends AI money on what the internet cannot provide.
+- **Fetching covers, step by step** – Fetch missing covers shows which console it is on, how many games it has checked and how many covers it found, and can be stopped. At the end, *Cover results* lists what was found, what is not online and what failed. Games it could not match because their English title is unknown get one more row: find their English names with AI, then try again.
+- **Online art and cheat sources** (Settings → Home and library → Online art and cheat sources) – every collection the launcher downloads from has its own switch: box art, title screens (used as backgrounds) and game logos; cheats already on the handheld, the libretro database, Sharkive and MegaNTR for 3DS, SuperFW for GBA and CWCheat Database Plus for PSP. *Download route* chooses how files are fetched: *Automatic* (GitHub first, the jsDelivr mirror when GitHub does not answer), *GitHub only*, or *jsDelivr mirror only* (for when GitHub will not open; its files may lag up to half a day).
+  *Why:* in some places GitHub is slow or blocked, and the mirror gets the same files through. And which sources are used is your call, not ours.
 
 ## Playing
 
@@ -450,11 +486,12 @@ R3, the Search tile, or the search button opens a keyboard on the upper screen t
   | PICO-8 | RetroArch · FAKE-08, Retro8 |
   | J2ME | RetroArch · FreeJ2ME |
   | EasyRPG | RetroArch · EasyRPG |
+  | MSX | MSX.emu, RetroArch · blueMSX, fMSX |
 
   A Pegasus `metadata.pegasus.txt` usually brings its own launch line for each console; that is used first, and the cores above are offered next to it.
 
 - **Forks and renamed builds are recognised** – a fork such as Azahar RF, or a translated or modded DraStic, has a different package name, but it keeps the original's screen that starts a game. The launcher spots that, lists it in the emulator menu ("Azahar RF · build of Azahar") and starts it the same way. When a game's emulator is missing but a fork of it is installed, the fork opens the game instead of an "install it" message. This works for Azahar, Citra MMJ, DraStic, Dolphin, Eden / yuzu, PPSSPP, DuckStation and RetroArch builds.
-- **Anything else: "Another app…"** – the last row of the emulator menu lists every app on the handheld; pick one, then how to start it: like Azahar, DraStic, Dolphin, PPSSPP and the others, or the general "hand it the game file". Your own builds, and platforms without a default emulator (Wii U, Symbian, Flash), are set up this way. Why: new forks keep appearing, and the launcher cannot ship an update for each one, so the choice is yours.
+- **Anything else: "Another app…"** – the last row of the emulator menu lists every app on the handheld; pick one, then how to start it: like Azahar, DraStic, Dolphin, PPSSPP and the others, or the general "hand it the game file". Your own builds, and platforms without a default emulator (Wii U, Symbian, Flash, OpenBOR), are set up this way. Why: new forks keep appearing, and the launcher cannot ship an update for each one, so the choice is yours.
 
 - **Citra MMJ (performance mode)** – the same Citra MMJ build repackaged under the AnTuTu benchmark's package name, which many Android systems run at full clocks. It is offered only when that package really is Citra.
 - **Play time and statistics** – how long and when you last played each game, Switch-style; with usage access granted it counts only the time the game was really on screen. The Play statistics tile shows the total, this week day by day, time per console and the most played games. For one game, Y → Game info → Play history shows its last 30 days day by day, how often you played it, your longest session and when you last played, and can clear that game's record (Cancel comes first).
@@ -465,6 +502,8 @@ R3, the Search tile, or the search button opens a keyboard on the upper screen t
 - **Video previews and sounds** – a game's video snap starts on the upper screen after a moment (or choose logo or cover per game: Y → Top screen). Soft interface sounds and each 3DS game's own banner tune can be switched off.
 - **Out of the way while you play.** Once a game starts, the lower screen is handed to the emulator and video, music and banner tunes stop. The launcher also lets go of the pictures it holds in memory (measured: about 167 MB down to 109 MB), holds back a card scan that is under way until you return so it does not compete with the emulator for the card, and stops the upper screen's clock refresh and motion. Back in the launcher, the covers are on screen again within a second.
   *Why:* the emulator gets the memory and the card to itself.
+- **Which screen a game opens on** – a game that uses one screen (GBA, PSP, PS1, Switch …) can open on the upper or the lower screen. Settings → Look and sound → One-screen games open on sets it for every console; Y → Game opens on sets it for one console or one game, and that choice wins. While the game runs on the other screen, the launcher's screen shows a short note and then goes black, goes black at once, or stays in use (Settings → Look and sound → Other screen during a one-screen game). When the game closes, the launcher comes back on that screen by itself.
+  *Why:* the upper screen is bigger, the lower one is the one you can touch, and which suits a game depends on the game. And a game opened on the second screen used to leave Android's own second home behind when it closed.
 - **When a game does not start** – a missing file, an emulator that is not installed, one that cannot open that kind of file, or a game that closes at once each get a message saying what to do. The [Problem centre](#handy-tools) lists consoles whose emulator is not installed before you run into it.
 - **Break reminder** (Settings → Playing) – after one, two or three hours in a game, the launcher suggests a break when you come back.
 - **RetroAchievements** – with your user name and Web API key, recently played games with their achievement progress, and a 🏆 tag on games that have achievements.
@@ -491,21 +530,31 @@ Y → Cheats on a game lists its cheats; A switches one on or off.
 |---|---|---|---|---|
 | Where they live | `azahar/cheats/` and `citra-emu/cheats/`, `<title ID>.txt` – written for both, so switching emulators keeps them | the whole list in `DuoLauncher/cheats/NDS/`; the ones switched on go to DraStic's own custom cheats (`DraStic/cheats/<game file name>.cht`), which work for translated ROMs too | `PSP/Cheats/<game ID>.ini`, PPSSPP's own cheat files; the game ID is read from the ISO, CSO or EBOOT.PBP | `RetroArch/cheats/<core>/<game file name>.cht`, loaded by RetroArch when the game starts |
 | Already on the device | – | DraStic's `usrcheat.dat` (Chinese on Retroid handhelds), matched by the game code only, so patched and translated ROMs find their cheats even where DraStic itself shows none | PPSSPP's `cheat.db`, and on Retroid handhelds Chinese cheat files for about 4,300 games | Retroid ships Chinese cheats for hundreds of games (`000 中文金手指` and the core folders); a game without its own file gets a copy, matched by name |
-| Download | [Sharkive](https://github.com/FlagBrew/Sharkive), about 650 games, by title ID read from the ROM | [libretro-database](https://github.com/libretro/libretro-database), about 4,200 games, by the game code in the ROM header | [CWCheat-Database-Plus+](https://github.com/Saramagrean/CWCheat-Database-Plus-), about 4,300 games, by game ID | [libretro-database](https://github.com/libretro/libretro-database) for GBA, by the game code in the ROM header |
+| Download | [Sharkive](https://github.com/FlagBrew/Sharkive), about 650 games, by title ID read from the ROM, plus MegaNTR, a 3DS collection that is still updated and adds what Sharkive lacks | [libretro-database](https://github.com/libretro/libretro-database), about 4,200 games, by the game code in the ROM header | [CWCheat-Database-Plus+](https://github.com/Saramagrean/CWCheat-Database-Plus-), about 4,300 games, by game ID | [libretro-database](https://github.com/libretro/libretro-database) for GBA, by the game code in the ROM header, plus SuperFW: tidied codes for about 130 well-known GBA games, matched by the game code whatever the file is called |
 
-- **Choose before importing** – a download first lists what it found, already translated, with Select all / Select none; only the ticked ones are added. *Why:* a database can hold dozens of codes per game, and most players want three of them.
+- **Choose before importing** – a download first lists what it found, already translated, with Select all / Select none; only the ticked ones are added. When several collections have cheats for the game, the list is grouped by collection (A opens or closes one), and a cheat found in two of them is added once. *Why:* a database can hold dozens of codes per game, and most players want three of them.
+- **When nothing is found** – the message says whether the online database simply has nothing for that game yet (try another release of the ROM, or add a cheat yourself) or the network failed.
 - **Translate** – English cheat names become your interface language in one tap, for one game or for every game at once (Settings → Tidy up). Common cheats come from a built-in glossary (无限血量, 金钱最大, 主代码 …); the rest go to the free MyMemory service, with Google's free endpoint as a second try. Version tags (`v1.2`) and button hints (`(START+L)`) are kept, and the original English name stays in the file as a note.
 - **Translate with AI** – with an AI key, a game's cheats go to the model together with the game's name, so it uses the official names of characters and items (鬼神林克, 心之容器 …).
 - **Edit** – rename or delete any cheat, delete all of a game's cheats at once, or add your own with its codes (3DS, NDS and PSP codes are checked as `XXXXXXXX YYYYYYYY`).
-- **Safe for DraStic** – flash-cart patches (anti-piracy bypasses, overlay and Wi-Fi fixes) are left out of NDS downloads because DraStic crashes with them switched on, and at most 256 code lines can be on at once, the most DraStic can load.
+- **Safe for DraStic** – flash-cart patches (anti-piracy bypasses, overlay and Wi-Fi fixes) are left out of NDS downloads because DraStic crashes with them switched on, and at most 256 code lines can be on at once, the most DraStic can load. Cheats beyond that, switched off, stay in the launcher's own list and the cheat menu says how many; switch one on and it is handed to DraStic.
 - **Safe for your files** – the first time a hand-written 3DS cheat file is changed, the original is kept as `.txt.bak`.
 - **RetroArch, once** – switch on Quick Menu → Cheats → "Auto-Apply Cheats During Game Load" in RetroArch once, and the cheats you turn on here are active from the moment a game starts.
 
 ## Look and feel
 
+- **Interface style** (Settings → Look and sound → Interface style) – three ways to show the same library:
+  - *Duo Launcher 1* – coloured folders scrolled up and down; the most games and consoles on screen at once.
+  - *Duo Launcher 2* – big framed tiles paged left and right, the tools as a row of round buttons along the top, and the name of what you picked in a bubble above it. The upper screen shows the console large, with a ring of light under it, its game count and emulator, and a strip of covers: the games you played last, topped up with suggestions from the same console so the row is always full. A game gets its screenshot or video in a frame, its genre, play time and emulator as pills, and a Start button. Waves flow slowly across both screens, in light and dark mode. *Background follows the platform colour* tints both screens in the chosen console's colour; it is off by default, so the colour stays calm as you move around.
+  - *PSP style* – console icons in a row with the games hanging below: left and right change console, up and down pick a game, over one background colour with a flowing ribbon of light. *PSP style background* is one colour of your choice, a colour for each month, or the chosen console's colour; *PSP style icons* are all white or in their own colours. The tools (new folder, search, statistics …) have their own place at the end of the row, and the statistics page takes the same look.
+
+  Folders, their order, hidden tiles, themes and every other setting are shared, so you can switch back and forth freely. In Duo Lite the waves and the ribbon stand still. The settings page on the upper screen mentions Interface style, so it is easy to find.
+  *Why:* players arrive with different habits – a wall of folders, a console-style home, a cross menu – and the launcher should feel like home to each of them rather than make everyone learn one layout.
+- **Swap screens** (Settings → Look and sound) – on some dual-screen handhelds Android's main screen is the lower one, so the launcher would come up upside down. The welcome guide asks which way round the screens are; later the switch is in Settings. After a swap the upper screen asks *Right now?* and switches back by itself after 12 seconds unless you pick *Keep*.
+  *Why:* if a swap goes wrong you may have nothing readable left to tap, so it undoes itself unless you confirm it.
 - **The upper screen (1920×1080)** – each console on its own paper-cut backdrop, or the selected game's logo over its blurred cover art, with tags and a short description; the clock and battery sit in the corner.
 - **The lower screen (1280×960)** – console folders, a zoomable cover grid and a list view, with key hints along the bottom that stay short and leave out what does not fit when the text is large.
-- **Themes** – seven colour schemes, custom colours, and theme packs with console art, backdrops, a font, sounds and music. A theme also colours the line-art backdrops on the upper screen. See [Themes](#themes).
+- **Themes** – seven colour schemes, custom colours, and theme packs with console art, backdrops, a font, sounds and music; a pixel-art pack is built in. A theme also colours the line-art backdrops on the upper screen, and how much colour reaches the backgrounds, and how light or deep they are, can be set. See [Themes](#themes).
 - **Light and dark mode** – follows the system or set it yourself, with a separate set of backdrops drawn for each.
 - **Everything on the home page is yours.** Every built-in tile and every console folder can be renamed, recoloured, given its own icon (a picture of yours, or one drawn by the image service in the launcher's clay style), moved (hold A, or long-press) or hidden, and brought back under Settings → Home and library → Hidden folders. Built-in tiles such as Play statistics, Storage and What to play? can have their own upper-screen backdrop too.
 - **Console look** – each console's picture, light and dark backdrop and folder colour can be replaced (Settings → Look and sound → Platform look). A dark backdrop can be redrawn by the image service from the light one, so the two always match.
@@ -584,7 +633,7 @@ Settings → AI and voice has six rows:
 *Why:* this category used to have thirteen rows in one list, mixing things you use every day with keys you enter once. Now the two things people come for are on top, the one-time setup is behind one door, and the jobs that work through the whole library are behind another.
 
 - **AI translation** – DeepSeek, Qwen, OpenAI, Claude, Gemini or any OpenAI-compatible address. This key does the talking: the chat, game picks, "Ask AI", "How to play", genres and series, cheat names (a whole game in one request), and game names and descriptions in your language (written into the launcher's own metadata together with the official English title, so a library of Chinese titles reads naturally in English and the other way round). Without a key, cheats are translated by free services.
-- **AI pictures** – an OpenAI image key (the newest image model the key can use is chosen automatically). Covers, title logos, backgrounds, console pictures, folder and tile icons and backdrops, all in the same clay-icon and paper-cut style as the built-in art; icons are drawn with a transparent background so their white parts stay. A picture takes about half a minute. The same key turns your voice into text (`/audio/transcriptions`), since the handheld has no speech recognizer of its own.
+- **AI pictures** – an OpenAI image key (the newest image model the key can use is chosen automatically). Covers, title logos, backgrounds, console pictures, folder and tile icons and backdrops, all in the same clay-icon and paper-cut style as the built-in art; icons are drawn with a transparent background so their white parts stay. A picture takes about half a minute. *Test it* draws one small picture (a few cents) to check the key, and when a picture fails the message says why: no credit left, a wrong key, a model the key cannot use, the network, or the safety filter. The same key turns your voice into text (`/audio/transcriptions`), since the handheld has no speech recognizer of its own.
 - **AI voice replies** – Soniox with its own key, or OpenAI with the image key; voice and pace (normal, brisk, fast – brisk by default, as both read Chinese slowly).
 - **AI usage and cost** – every request the launcher makes is counted on the handheld: requests, tokens, pictures and minutes of speech, with an estimated cost for today, this week, this month and all time. The estimate uses the services' published prices for what you use; each price can be set to your own (another model, a reseller, a discount). Your provider's bill is what counts.
 
@@ -667,6 +716,8 @@ Folder names are matched loosely (spaces, dashes and capitals are ignored), and 
 | Flash | `flash`, `swf` | – (needs its folder) |
 | BBK | `bbk`, `bubugao` | – (needs its folder) |
 | Dingoo | `dingoo`, `a320` | – (needs its folder) |
+| MSX | `msx`, `msx1`, `msx2`, `msx2plus`, `msxturbor` | `.mx1` `.mx2` (`.rom` `.dsk` `.cas` need the folder) |
+| OpenBOR | `openbor`, `bor` | – (needs its folder) |
 
 Packs such as Pegasus G often name their collections in Chinese: 光枪街机 (light-gun arcade), 竖版飞机 (vertical shooters), 街霸 (Street Fighter), 合金弹头 (Metal Slug), 拳皇 (King of Fighters), 塞班 (Symbian), 步步高 (BBK), 原生 (native Android games). A collection whose name contains one of these words, or its English counterpart, gets the matching icon and backdrop; when the collection brings no launch line, it also gets a default emulator from its name (FinalBurn Neo for the arcade kinds).
 
@@ -754,7 +805,7 @@ description.en: Link has three days before the moon falls on Termina…
 
 ## Themes
 
-Settings → Look and sound → Theme offers seven built-in colour themes (blue, red, green, purple, orange, pink, graphite), **custom colours** (pick a main colour and a background colour; every shade for light and dark mode is worked out from them), and any installed theme packs. A theme colours both screens, including the line-art backdrops on the upper screen.
+Settings → Look and sound → Theme offers seven built-in colour themes (blue, red, green, purple, orange, pink, graphite), **custom colours** (pick a main colour and a background colour; every shade for light and dark mode is worked out from them), and any installed theme packs. A theme colours both screens, including the line-art backdrops on the upper screen. For the colour themes, *Background tint* (None, Subtle, Normal, Strong) sets how much of the colour reaches backgrounds and cards – *None* keeps menus and buttons in the colour over a neutral background – and *Background depth* makes them lighter or deeper, in light and dark mode. The built-in **Pixel** pack is a whole look of its own: pixel-art consoles and pixel-sky backdrops.
 
 A theme pack is a folder (or a `.zip` of one, unpacked on first use) in `DuoLauncher/themes/` on the SD card or internal storage. Everything is optional; whatever a theme leaves out comes from the built-in look, so a theme can be as small as a few colours.
 
