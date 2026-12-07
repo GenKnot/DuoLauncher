@@ -434,8 +434,8 @@ R3, the Search tile, or the search button opens a keyboard on the upper screen t
 ### Pictures that fill themselves in
 
 - **Real box art** – Settings → Tidy up → Fetch missing covers (also in the Problem centre, under Games without covers) downloads covers from the libretro thumbnail sets. NDS and GBA games are matched by the game code inside the ROM (zipped ROMs too, with title screens), so translated and renamed files still find their pictures; PlayStation 1/2, PSP, N64, GameCube, Wii, 3DS, GB/GBC, NES, SNES and Mega Drive games are matched by their English title. A game counts as missing a cover only when it has no box art – a logo or backdrop alone doesn't count – so the Problem centre, Fetch missing covers and the AI pictures menu all give the same number.
-- **Icons straight from the ROMs** – NDS banner icons and 3DS SMDH icons; installed 3DS titles show their name in the interface language.
-- **Covers that look alike** – covers fill their tiles, or all sit with the same small, medium or large margin (Settings → Look and sound → Cover margin); white frames baked into cover pictures are trimmed.
+- **Icons straight from the ROMs** – NDS banner icons and 3DS SMDH icons; installed 3DS titles show their name in the interface language. Settings → Look and sound → NDS / 3DS tiles chooses what those tiles show: the icon inside the game (the default) or the box art, for collections that came with covers.
+- **Covers that look alike** – covers fill their tiles, or all sit with the same small, medium or large margin (Settings → Look and sound → Cover margin); white frames baked into cover pictures are trimmed. Settings → Look and sound → Cover fit decides what happens to a cover that is not square. Auto, the default, stretches covers that are nearly square, such as NDS and 3DS boxes, so the console strip along their edge stays whole, and crops the rest; Crop edges, Stretch and Whole cover (the full cover over a blurred copy of itself) use one rule for everything.
 - **AI pictures** – with an image key, AI draws a cover, a backdrop and a title logo. For one game: Y → Game info → AI pictures for this game, which says whether the game already has each; a new picture replaces the current one, and the title logo needs the English title (AI: game names and descriptions finds it). For many games: Settings → AI and voice → Let AI tidy the library → AI: draw missing game pictures, which says how many games lack each kind; its console list starts with All platforms, and two consoles with the same name show their folder name (a GBA hack folder, say). See [AI](#ai).
 - **Fill in everything missing** (Y → AI help → Fill in everything missing) – a checklist for one game: name and description, cover, backdrop and logo, each marked as there or missing. Start fills the gaps one after another and says on each row how it went. The cover is looked for online first and drawn with AI only when none is found; nothing the game already has is touched. Without an AI key only the online cover is tried, and the list says which key the rest would need.
   *Why:* one game with a gap used to mean three menus. Now it is one row, and it only spends AI money on what the internet cannot provide.
@@ -450,7 +450,7 @@ R3, the Search tile, or the search button opens a keyboard on the upper screen t
   | Console | Emulators (the first is the default) |
   |---|---|
   | 3DS | AzaharPlus, Azahar, Citra MMJ, Citra MMJ (performance mode) |
-  | NDS | DraStic, DraStic (plain path), RetroArch · melonDS DS |
+  | NDS | DraStic, DraStic (plain path), SeedlessDS, WatermelonDS, melonDS, RetroArch · melonDS DS |
   | GB / GBC | RetroArch · Gambatte, mGBA |
   | GBA | RetroArch · mGBA, gpSP, gpSP Rumble |
   | NES | RetroArch · FCEUmm, Mesen |
@@ -493,6 +493,8 @@ R3, the Search tile, or the search button opens a keyboard on the upper screen t
 
   A Pegasus `metadata.pegasus.txt` usually brings its own launch line for each console; that is used first, and the cores above are offered next to it.
 
+  SeedlessDS, WatermelonDS and the standalone melonDS are handed the game directly. They only open games inside a folder added to their own library, so add your NDS folder there once; otherwise they show a message instead of the game.
+
 - **Forks and renamed builds are recognised** – a fork such as Azahar RF, or a translated or modded DraStic, has a different package name, but it keeps the original's screen that starts a game. The launcher spots that, lists it in the emulator menu ("Azahar RF · build of Azahar") and starts it the same way. When a game's emulator is missing but a fork of it is installed, the fork opens the game instead of an "install it" message. This works for Azahar, Citra MMJ, DraStic, Dolphin, Eden / yuzu, PPSSPP, DuckStation and RetroArch builds.
 - **Anything else: "Another app…"** – the last row of the emulator menu lists every app on the handheld; pick one, then how to start it: like Azahar, DraStic, Dolphin, PPSSPP and the others, or the general "hand it the game file". Your own builds, and platforms without a default emulator (Wii U, Symbian, Flash, OpenBOR), are set up this way. Why: new forks keep appearing, and the launcher cannot ship an update for each one, so the choice is yours.
 
@@ -502,7 +504,7 @@ R3, the Search tile, or the search button opens a keyboard on the upper screen t
 - **Where you left off** – a played game's newest screenshot or save-state picture becomes its upper-screen background.
 - **Status, rating and notes** – mark a game as playing, want to play, finished or dropped and give it one to five stars (Y → Status); write or say a line about where you are and what to do next (Y → Note). All of it shows on the upper screen next time you pick the game up.
 - **Game details** (Y → Details) – file, size, discs, folder, emulator, play time, the official English title, and the game's screenshots on the upper screen.
-- **Video previews and sounds** – a game's video snap starts on the upper screen after a moment (or choose logo or cover per game: Y → Top screen). Soft interface sounds and each 3DS game's own banner tune can be switched off.
+- **Video previews and sounds** – a game's video snap starts on the upper screen after a moment (or choose logo or cover per game: Y → Top screen). Soft interface sounds and each 3DS game's own banner tune can be switched off. Previews play at the clip's own volume, as in ES-DE; Settings → Look and sound → Video preview volume turns them down to Low (the level used before 1.7.2) or Off.
 - **Out of the way while you play.** Once a game starts, the lower screen is handed to the emulator and video, music and banner tunes stop. The launcher also lets go of the pictures it holds in memory (measured: about 167 MB down to 109 MB), holds back a card scan that is under way until you return so it does not compete with the emulator for the card, and stops the upper screen's clock refresh and motion. Back in the launcher, the covers are on screen again within a second.
   *Why:* the emulator gets the memory and the card to itself.
 - **Which screen a game opens on** – a game that uses one screen (GBA, PSP, PS1, Switch …) can open on the upper or the lower screen. Settings → Look and sound → One-screen games open on sets it for every console; Y → Game opens on sets it for one console or one game, and that choice wins. While the game runs on the other screen, the launcher's screen shows a short note and then goes black, goes black at once, or stays in use (Settings → Look and sound → Other screen during a one-screen game). When the game closes, the launcher comes back on that screen by itself.
@@ -761,6 +763,8 @@ For each game, the first source that has something wins:
 5. **RetroArch thumbnails.**
 6. **The built-in game table** (3,860 well-known file names) – official English title, genre and series.
 7. **The file name** itself.
+
+When a game has pictures from more than one frontend, Settings → Home and library → Picture sources decides which comes first: Pegasus, ES-DE or RetroArch thumbnails, in the order above until you change it. One game can use another source: Y → Game info → Picture source, which also lists what each source has for that game. Pictures in your own `DuoLauncher` folder always come first.
 
 Other frontends' files are only read, never changed, so Pegasus, ES-DE and Duo Launcher can share the same card.
 

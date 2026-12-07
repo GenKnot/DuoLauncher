@@ -434,8 +434,8 @@ R3, o bloco “Pesquisar” ou o botão de pesquisa abrem na tela de cima um tec
 ### Imagens que se preenchem sozinhas
 
 - **Capas reais** – Configurações → Organizar → “Baixar capas” (também na Central de problemas, em “Jogos sem capa”) baixa as capas dos pacotes de thumbnails da libretro. Jogos de NDS e GBA são identificados pelo código de jogo dentro da ROM (ROMs zipadas também, com telas de título), então arquivos traduzidos e renomeados continuam achando as suas imagens; jogos de PlayStation 1/2, PSP, N64, GameCube, Wii, 3DS, GB/GBC, NES, SNES e Mega Drive são identificados pelo título em inglês. “Sem capa” quer dizer a mesma coisa em todo lugar: o jogo não tem capa (só logo ou fundo não conta), então a Central de problemas, “Baixar capas” e o menu de imagens por IA mostram o mesmo número.
-- **Ícones direto das ROMs** – ícones de banner do NDS e ícones SMDH do 3DS; títulos de 3DS instalados mostram o nome no idioma da interface.
-- **Capas que combinam** – as capas preenchem os blocos, ou ficam todas com a mesma margem pequena, média ou grande (Configurações → Aparência e som → Margem das capas); bordas brancas embutidas nas imagens das capas são cortadas.
+- **Ícones direto das ROMs** – ícones de banner do NDS e ícones SMDH do 3DS; títulos de 3DS instalados mostram o nome no idioma da interface. Configurações → Aparência e som → Blocos de NDS / 3DS escolhe o que esses blocos mostram: o ícone do jogo (padrão) ou a capa, para coleções que já vêm com capas.
+- **Capas que combinam** – as capas preenchem os blocos, ou ficam todas com a mesma margem pequena, média ou grande (Configurações → Aparência e som → Margem das capas); bordas brancas embutidas nas imagens das capas são cortadas. Configurações → Aparência e som → Ajuste das capas decide o que acontece com uma capa que não é quadrada. Automático, o padrão, estica as que são quase quadradas, como as caixas de NDS e 3DS, para a faixa do console na borda ficar inteira, e corta as demais; Cortar bordas, Esticar e Capa inteira (a capa toda sobre uma cópia desfocada dela mesma) usam uma só regra para todas.
 - **Imagens por IA** – com uma chave de imagens, a IA desenha capa, fundo e logo de título. Para um jogo: Y → “Informações do jogo” → “Imagens com IA para este jogo”, que mostra se o jogo já tem cada uma; a nova substitui a atual, e o logo de título precisa do título em inglês (“IA: nomes e descrições” encontra). Para vários jogos: Configurações → IA e voz → Deixar a IA organizar a biblioteca → “IA: desenhar imagens que faltam”, que mostra quantos jogos estão sem cada tipo; a lista de consoles começa com “Todas as plataformas”, e dois consoles com o mesmo nome mostram o nome da pasta (uma pasta de hacks de GBA, por exemplo). Veja [IA](#ia).
 - **Completar tudo o que falta** (Y → “Ajuda da IA” → “Completar tudo o que falta”) – uma lista de verificação para um jogo: nome e descrição, capa, fundo e logo, cada item marcado como presente ou faltando. “Começar” preenche as lacunas uma por uma e diz em cada linha como foi. A capa é procurada primeiro na internet e só é desenhada pela IA se nenhuma for encontrada; nada do que o jogo já tem é tocado. Sem chave de IA, só a capa online é tentada, e a lista diz qual chave o resto precisaria.
   *Por quê:* antes, uma lacuna num jogo significava passar por três menus. Agora é uma linha só, e o dinheiro da IA vai apenas para o que a internet não tem.
@@ -450,7 +450,7 @@ R3, o bloco “Pesquisar” ou o botão de pesquisa abrem na tela de cima um tec
   | Console | Emuladores (o primeiro é o padrão) |
   |---|---|
   | 3DS | AzaharPlus, Azahar, Citra MMJ, Citra MMJ (modo desempenho) |
-  | NDS | DraStic, DraStic (caminho simples), RetroArch · melonDS DS |
+  | NDS | DraStic, DraStic (caminho simples), SeedlessDS, WatermelonDS, melonDS, RetroArch · melonDS DS |
   | GB / GBC | RetroArch · Gambatte, mGBA |
   | GBA | RetroArch · mGBA, gpSP, gpSP Rumble |
   | NES | RetroArch · FCEUmm, Mesen |
@@ -493,6 +493,8 @@ R3, o bloco “Pesquisar” ou o botão de pesquisa abrem na tela de cima um tec
 
   Um `metadata.pegasus.txt` do Pegasus normalmente já traz a própria linha de inicialização para cada console; ela é usada primeiro, e os cores acima aparecem como opção ao lado dela.
 
+  SeedlessDS, WatermelonDS e o melonDS avulso recebem o jogo direto. Eles só abrem jogos de uma pasta adicionada à própria biblioteca, então adicione sua pasta de NDS lá uma vez; senão aparece um aviso no lugar do jogo.
+
 - **Forks e builds renomeadas são reconhecidos** – um fork como o Azahar RF, ou um DraStic traduzido ou modificado, tem outro nome de pacote, mas mantém a tela do original que inicia um jogo. O launcher percebe isso, mostra o fork no menu de emuladores (“Azahar RF · versão de Azahar”) e o inicia do mesmo jeito. Quando falta o emulador de um jogo mas um fork dele está instalado, o fork abre o jogo em vez de aparecer um aviso de “instale”. Funciona com builds do Azahar, Citra MMJ, DraStic, Dolphin, Eden / yuzu, PPSSPP, DuckStation e RetroArch.
 - **Para todo o resto, “Outro app…”** – a última linha do menu de emuladores lista todos os apps do portátil; escolha um e depois como iniciá-lo: como o Azahar, o DraStic, o Dolphin, o PPSSPP e os outros, ou do jeito genérico, “entregar o arquivo do jogo”. Suas próprias builds e as plataformas sem emulador padrão (Wii U, Symbian, Flash, OpenBOR) são configuradas assim. *Por quê:* forks novos não param de aparecer, e o launcher não tem como lançar uma atualização para cada um, então a escolha fica com você.
 
@@ -502,7 +504,7 @@ R3, o bloco “Pesquisar” ou o botão de pesquisa abrem na tela de cima um tec
 - **Onde você parou** – a captura de tela ou a imagem de save state mais recente de um jogo vira o fundo dele na tela de cima.
 - **Status, nota e anotações** – marque um jogo como “Jogando”, “Quero jogar”, “Zerado” ou “Abandonado” e dê de uma a cinco estrelas (Y → “Status”); escreva ou fale uma linha sobre onde você está e o que fazer a seguir (Y → “Nota”). Tudo isso aparece na tela de cima da próxima vez que você pegar o jogo.
 - **Detalhes do jogo** (Y → “Detalhes”) – arquivo, tamanho, discos, pasta, emulador, tempo de jogo, o título oficial em inglês e as capturas de tela do jogo na tela de cima.
-- **Prévias em vídeo e sons** – o vídeo de um jogo começa na tela de cima depois de um instante (ou escolha logo ou capa por jogo: Y → “Tela superior”). Os sons suaves da interface e a musiquinha de banner de cada jogo de 3DS podem ser desligados.
+- **Prévias em vídeo e sons** – o vídeo de um jogo começa na tela de cima depois de um instante (ou escolha logo ou capa por jogo: Y → “Tela superior”). Os sons suaves da interface e a musiquinha de banner de cada jogo de 3DS podem ser desligados. As prévias tocam no volume do próprio vídeo, como no ES-DE; Configurações → Aparência e som → Volume das prévias de vídeo abaixa para Baixo (o nível de antes da 1.7.2) ou Desligado.
 - **Sai da frente enquanto você joga.** Assim que um jogo abre, a tela de baixo fica com o emulador, e vídeo, música e músicas de banner param. Além disso, o launcher libera as imagens que guarda na memória (medido: de uns 167 MB para 109 MB), deixa uma varredura do cartão que esteja em andamento esperando até você voltar, para não disputar o cartão com o emulador, e para a atualização do relógio e as animações da tela de cima. Na volta, as capas reaparecem em menos de um segundo.
   *Por quê:* o emulador fica com a memória e o cartão só para ele.
 - **Em que tela um jogo abre** – um jogo que usa uma tela só (GBA, PSP, PS1, Switch …) pode abrir na tela de cima ou na de baixo. Configurações → Aparência e som → Tela dos jogos de uma tela define isso para todos os consoles; Y → “Tela do jogo” define para um console ou um jogo, e essa escolha tem prioridade. Enquanto o jogo roda na outra tela, a tela do launcher mostra um aviso rápido e depois apaga, apaga na hora ou continua em uso (Configurações → Aparência e som → Outra tela durante um jogo de uma tela). Quando o jogo fecha, o launcher volta sozinho para aquela tela.
@@ -761,6 +763,8 @@ Para cada jogo, vale a primeira fonte que tiver alguma coisa:
 5. **Thumbnails do RetroArch.**
 6. **A tabela de jogos embutida** (3.860 nomes de arquivo conhecidos) – título oficial em inglês, gênero e série.
 7. **O próprio nome do arquivo.**
+
+Quando um jogo tem imagens de mais de um frontend, Configurações → Início e biblioteca → Fontes das imagens decide qual vem primeiro: Pegasus, ES-DE ou miniaturas do RetroArch, na ordem acima enquanto você não mudar. Um jogo pode usar outra fonte: Y → Informações do jogo → Fonte das imagens, que também mostra o que cada fonte tem para aquele jogo. As imagens da sua própria pasta `DuoLauncher` vêm sempre primeiro.
 
 Os arquivos de outros frontends só são lidos, nunca alterados, então Pegasus, ES-DE e Duo Launcher podem dividir o mesmo cartão.
 
