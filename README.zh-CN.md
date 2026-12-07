@@ -481,6 +481,9 @@ Duo Launcher 一开始只是一个玩家给自己的掌机做的启动器，到�
   | 3DO | RetroArch · Opera |
   | DOS | RetroArch · DOSBox Pure |
   | 街机 | RetroArch · FinalBurn Neo、MAME 2003-Plus |
+  | CPS1 / CPS2 | RetroArch · FinalBurn Neo、MAME 2003-Plus |
+  | CPS3 | RetroArch · FinalBurn Neo |
+  | Model 2 | RetroArch · MAME |
   | Atari 5200 | RetroArch · a5200、Atari800 |
   | Atari 7800 | RetroArch · ProSystem |
   | PICO-8 | RetroArch · FAKE-08、Retro8 |
@@ -668,7 +671,7 @@ Roms/
 
 | 主机 | 能认出的文件夹名 | 放在哪里都能认出的文件类型 |
 |---|---|---|
-| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` |
+| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` |
 | Nintendo DS | `nds`, `ds`, `nintendods` | `.nds` `.dsi` |
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |
@@ -705,7 +708,12 @@ Roms/
 | Game & Watch | `gw`, `gameandwatch` | `.mgw` |
 | 3DO | `3do` | –（看文件内容） |
 | DOS | `dos`, `msdos`, `pc` | `.dosz` |
-| 街机 | `arcade`, `mame`, `fbneo`, `fba`, `neogeo`, `cps1`/`cps2`/`cps3` | –（必须放在对应文件夹里） |
+| 街机 | `arcade`, `mame`, `fbneo`, `fba`, `neogeo` | –（必须放在对应文件夹里） |
+| Capcom CPS-1 | `cps1`, `capcomcps1` | –（必须放在对应文件夹里） |
+| Capcom CPS-2 | `cps2`, `capcomcps2` | –（必须放在对应文件夹里） |
+| Capcom CPS-3 | `cps3`, `capcomcps3` | –（必须放在对应文件夹里） |
+| Sega Model 2 | `model2`, `segamodel2` | –（必须放在对应文件夹里） |
+| Sega Model 3 | `model3`, `segamodel3`, `supermodel` | –（必须放在对应文件夹里） |
 | Wii U | `wiiu` | `.wud` `.wux` `.wua` `.rpx` |
 | PICO-8 | `pico8` | `.p8` `.p8.png` |
 | J2ME | `j2me`, `java`, `javame` | –（必须放在对应文件夹里） |
@@ -718,6 +726,8 @@ Roms/
 | 丁果 | `dingoo`, `a320` | –（必须放在对应文件夹里） |
 | MSX | `msx`, `msx1`, `msx2`, `msx2plus`, `msxturbor` | `.mx1` `.mx2`（`.rom` `.dsk` `.cas` 必须放在对应文件夹里） |
 | OpenBOR | `openbor`, `bor` | –（必须放在对应文件夹里） |
+
+Azahar 压缩过的 3DS 文件（`.zcci`、`.zcxi`、`.zcia`、`.z3dsx`，用它的「压缩 ROM 文件」工具做出来的）会和普通 3DS 游戏一样列出来。图标和横幅音乐在压缩包里读不到，所以这类游戏的封面从在线图库下载。CPS1、CPS2、CPS3 文件夹各自是一个独立的平台，有自己的图片和颜色，不再全部合进一个「街机」；Model 2 和 Model 3 文件夹也一样。安卓上目前还没有能跑 Model 3 的模拟器；Model 2 可以用 MAME 跑一部分，也可以用「其他应用…」自己选。
 
 天马G 这类整合包常用中文给合集起名，比如「光枪街机」「竖版飞机」「街霸系列」「合金弹头」「拳皇街机」「塞班」「步步高」「原生」。名字里有这些词，启动器就会配上对应的图标和背景；合集里没写启动命令时，还会按名字配上默认模拟器（光枪、飞机这些街机分类默认用 FinalBurn Neo）。
 

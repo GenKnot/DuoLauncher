@@ -481,6 +481,9 @@ Duo Launcher 一開始只是一個玩家幫自己的掌機做的啟動器，到�
   | 3DO | RetroArch · Opera |
   | DOS | RetroArch · DOSBox Pure |
   | 街機 | RetroArch · FinalBurn Neo、MAME 2003-Plus |
+  | CPS1 / CPS2 | RetroArch · FinalBurn Neo、MAME 2003-Plus |
+  | CPS3 | RetroArch · FinalBurn Neo |
+  | Model 2 | RetroArch · MAME |
   | Atari 5200 | RetroArch · a5200、Atari800 |
   | Atari 7800 | RetroArch · ProSystem |
   | PICO-8 | RetroArch · FAKE-08、Retro8 |
@@ -668,7 +671,7 @@ Roms/
 
 | 主機 | 認得的資料夾名稱 | 放在哪裡都認得的檔案類型 |
 |---|---|---|
-| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` |
+| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` |
 | Nintendo DS | `nds`, `ds`, `nintendods` | `.nds` `.dsi` |
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |
@@ -705,7 +708,12 @@ Roms/
 | Game & Watch | `gw`, `gameandwatch` | `.mgw` |
 | 3DO | `3do` | –（看檔案內容判斷） |
 | DOS | `dos`, `msdos`, `pc` | `.dosz` |
-| 街機 | `arcade`, `mame`, `fbneo`, `fba`, `neogeo`, `cps1`/`cps2`/`cps3` | –（一定要放在對應的資料夾裡） |
+| 街機 | `arcade`, `mame`, `fbneo`, `fba`, `neogeo` | –（一定要放在對應的資料夾裡） |
+| Capcom CPS-1 | `cps1`, `capcomcps1` | –（一定要放在對應的資料夾裡） |
+| Capcom CPS-2 | `cps2`, `capcomcps2` | –（一定要放在對應的資料夾裡） |
+| Capcom CPS-3 | `cps3`, `capcomcps3` | –（一定要放在對應的資料夾裡） |
+| Sega Model 2 | `model2`, `segamodel2` | –（一定要放在對應的資料夾裡） |
+| Sega Model 3 | `model3`, `segamodel3`, `supermodel` | –（一定要放在對應的資料夾裡） |
 | Wii U | `wiiu` | `.wud` `.wux` `.wua` `.rpx` |
 | PICO-8 | `pico8` | `.p8` `.p8.png` |
 | J2ME | `j2me`, `java`, `javame` | –（一定要放在對應的資料夾裡） |
@@ -718,6 +726,8 @@ Roms/
 | 丁果（Dingoo） | `dingoo`, `a320` | –（一定要放在對應的資料夾裡） |
 | MSX | `msx`, `msx1`, `msx2`, `msx2plus`, `msxturbor` | `.mx1` `.mx2`（`.rom` `.dsk` `.cas` 一定要放在對應的資料夾裡） |
 | OpenBOR | `openbor`, `bor` | –（一定要放在對應的資料夾裡） |
+
+Azahar 壓縮過的 3DS 檔案（`.zcci`、`.zcxi`、`.zcia`、`.z3dsx`，用它的「壓縮 ROM 檔案」工具做出來的）會和一般 3DS 遊戲一樣列出來。圖示和橫幅音樂在壓縮檔裡讀不到，所以這類遊戲的封面改從線上圖庫下載。CPS1、CPS2、CPS3 資料夾各自是一個獨立的平台，有自己的圖片和顏色，不再全部併進一個「街機」；Model 2 和 Model 3 資料夾也一樣。Android 上目前還沒有能跑 Model 3 的模擬器；Model 2 可以用 MAME 跑一部分，也可以用「其他應用程式…」自己選。
 
 天馬G 這類整合包常用中文替合集命名，例如「光枪街机」「竖版飞机」「街霸系列」「合金弹头」「拳皇街机」「塞班」「步步高」「原生」（整合包裡寫的是簡體字，意思分別是光槍街機、縱向射擊、快打旋風、越南大戰、格鬥天王、Symbian、步步高和原生 Android 遊戲）。合集名稱裡有這些詞或對應的英文時，啟動器就會配上相應的圖示和背景；合集沒有寫啟動指令時，還會依名稱配上預設模擬器（光槍、射擊這些街機分類預設用 FinalBurn Neo）。
 

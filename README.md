@@ -481,6 +481,9 @@ R3, the Search tile, or the search button opens a keyboard on the upper screen t
   | 3DO | RetroArch · Opera |
   | DOS | RetroArch · DOSBox Pure |
   | Arcade | RetroArch · FinalBurn Neo, MAME 2003-Plus |
+  | CPS1 / CPS2 | RetroArch · FinalBurn Neo, MAME 2003-Plus |
+  | CPS3 | RetroArch · FinalBurn Neo |
+  | Model 2 | RetroArch · MAME |
   | Atari 5200 | RetroArch · a5200, Atari800 |
   | Atari 7800 | RetroArch · ProSystem |
   | PICO-8 | RetroArch · FAKE-08, Retro8 |
@@ -668,7 +671,7 @@ Folder names are matched loosely (spaces, dashes and capitals are ignored), and 
 
 | Console | Folder names it understands | File types it recognises anywhere |
 |---|---|---|
-| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` |
+| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` |
 | Nintendo DS | `nds`, `ds`, `nintendods` | `.nds` `.dsi` |
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |
@@ -705,7 +708,12 @@ Folder names are matched loosely (spaces, dashes and capitals are ignored), and 
 | Game & Watch | `gw`, `gameandwatch` | `.mgw` |
 | 3DO | `3do` | – (by content) |
 | DOS | `dos`, `msdos`, `pc` | `.dosz` |
-| Arcade | `arcade`, `mame`, `fbneo`, `fba`, `neogeo`, `cps1`/`cps2`/`cps3` | – (needs its folder) |
+| Arcade | `arcade`, `mame`, `fbneo`, `fba`, `neogeo` | – (needs its folder) |
+| Capcom CPS-1 | `cps1`, `capcomcps1` | – (needs its folder) |
+| Capcom CPS-2 | `cps2`, `capcomcps2` | – (needs its folder) |
+| Capcom CPS-3 | `cps3`, `capcomcps3` | – (needs its folder) |
+| Sega Model 2 | `model2`, `segamodel2` | – (needs its folder) |
+| Sega Model 3 | `model3`, `segamodel3`, `supermodel` | – (needs its folder) |
 | Wii U | `wiiu` | `.wud` `.wux` `.wua` `.rpx` |
 | PICO-8 | `pico8` | `.p8` `.p8.png` |
 | J2ME | `j2me`, `java`, `javame` | – (needs its folder) |
@@ -718,6 +726,8 @@ Folder names are matched loosely (spaces, dashes and capitals are ignored), and 
 | Dingoo | `dingoo`, `a320` | – (needs its folder) |
 | MSX | `msx`, `msx1`, `msx2`, `msx2plus`, `msxturbor` | `.mx1` `.mx2` (`.rom` `.dsk` `.cas` need the folder) |
 | OpenBOR | `openbor`, `bor` | – (needs its folder) |
+
+Azahar's compressed 3DS files (`.zcci`, `.zcxi`, `.zcia` and `.z3dsx`, made with its *Compress ROM File* tool) are listed like any other 3DS game. Their icon and banner tune sit inside the compression, so they take their cover from the online collections instead. CPS1, CPS2 and CPS3 folders each become a console of their own, with their own picture and colour, instead of being folded into one Arcade folder, and so do Model 2 and Model 3 folders. No Android emulator runs Model 3 yet; MAME runs part of the Model 2 games, and *Another app…* lets you pick anything else.
 
 Packs such as Pegasus G often name their collections in Chinese: 光枪街机 (light-gun arcade), 竖版飞机 (vertical shooters), 街霸 (Street Fighter), 合金弹头 (Metal Slug), 拳皇 (King of Fighters), 塞班 (Symbian), 步步高 (BBK), 原生 (native Android games). A collection whose name contains one of these words, or its English counterpart, gets the matching icon and backdrop; when the collection brings no launch line, it also gets a default emulator from its name (FinalBurn Neo for the arcade kinds).
 

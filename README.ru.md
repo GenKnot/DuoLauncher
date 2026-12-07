@@ -481,6 +481,9 @@ R3, плитка «Поиск» или кнопка поиска открыва�
   | 3DO | RetroArch · Opera |
   | DOS | RetroArch · DOSBox Pure |
   | Аркады | RetroArch · FinalBurn Neo, MAME 2003-Plus |
+  | CPS1 / CPS2 | RetroArch · FinalBurn Neo, MAME 2003-Plus |
+  | CPS3 | RetroArch · FinalBurn Neo |
+  | Model 2 | RetroArch · MAME |
   | Atari 5200 | RetroArch · a5200, Atari800 |
   | Atari 7800 | RetroArch · ProSystem |
   | PICO-8 | RetroArch · FAKE-08, Retro8 |
@@ -668,7 +671,7 @@ Roms/
 
 | Консоль | Какие названия папок понимает | Какие типы файлов узнаёт где угодно |
 |---|---|---|
-| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` |
+| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` |
 | Nintendo DS | `nds`, `ds`, `nintendods` | `.nds` `.dsi` |
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |
@@ -705,7 +708,12 @@ Roms/
 | Game & Watch | `gw`, `gameandwatch` | `.mgw` |
 | 3DO | `3do` | – (по содержимому) |
 | DOS | `dos`, `msdos`, `pc` | `.dosz` |
-| Аркады | `arcade`, `mame`, `fbneo`, `fba`, `neogeo`, `cps1`/`cps2`/`cps3` | – (нужна своя папка) |
+| Аркады | `arcade`, `mame`, `fbneo`, `fba`, `neogeo` | – (нужна своя папка) |
+| Capcom CPS-1 | `cps1`, `capcomcps1` | – (нужна своя папка) |
+| Capcom CPS-2 | `cps2`, `capcomcps2` | – (нужна своя папка) |
+| Capcom CPS-3 | `cps3`, `capcomcps3` | – (нужна своя папка) |
+| Sega Model 2 | `model2`, `segamodel2` | – (нужна своя папка) |
+| Sega Model 3 | `model3`, `segamodel3`, `supermodel` | – (нужна своя папка) |
 | Wii U | `wiiu` | `.wud` `.wux` `.wua` `.rpx` |
 | PICO-8 | `pico8` | `.p8` `.p8.png` |
 | J2ME | `j2me`, `java`, `javame` | – (нужна своя папка) |
@@ -718,6 +726,8 @@ Roms/
 | Dingoo | `dingoo`, `a320` | – (нужна своя папка) |
 | MSX | `msx`, `msx1`, `msx2`, `msx2plus`, `msxturbor` | `.mx1` `.mx2` (для `.rom` `.dsk` `.cas` нужна папка) |
 | OpenBOR | `openbor`, `bor` | – (нужна своя папка) |
+
+Сжатые в Azahar файлы 3DS (`.zcci`, `.zcxi`, `.zcia` и `.z3dsx`, сделанные его инструментом *Compress ROM File*) показываются как обычные игры 3DS. Значок и музыка баннера остаются внутри сжатия, поэтому обложка для них берётся из онлайн-коллекций. Папки CPS1, CPS2 и CPS3 становятся отдельными консолями со своей картинкой и цветом, а не сливаются в одну папку «Аркады»; так же и с Model 2 и Model 3. Эмулятора Model 3 для Android пока нет; MAME запускает часть игр Model 2, а через *Другое приложение…* можно выбрать любой другой.
 
 Сборки вроде Pegasus G часто называют коллекции по-китайски: 光枪街机 (аркады со световым пистолетом), 竖版飞机 (вертикальные шутеры), 街霸 (Street Fighter), 合金弹头 (Metal Slug), 拳皇 (King of Fighters), 塞班 (Symbian), 步步高 (BBK), 原生 (родные Android-игры). Коллекция, в названии которой есть одно из этих слов или его английский вариант, получает подходящий значок и фон; если в коллекции нет строки запуска, ей по названию назначается и эмулятор по умолчанию (FinalBurn Neo для аркадных разновидностей).
 

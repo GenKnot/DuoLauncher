@@ -481,6 +481,9 @@ R3, '검색' 타일, 검색 버튼 중 하나를 누르면 위 화면에 방향�
   | 3DO | RetroArch · Opera |
   | DOS | RetroArch · DOSBox Pure |
   | 아케이드 | RetroArch · FinalBurn Neo, MAME 2003-Plus |
+  | CPS1 / CPS2 | RetroArch · FinalBurn Neo, MAME 2003-Plus |
+  | CPS3 | RetroArch · FinalBurn Neo |
+  | Model 2 | RetroArch · MAME |
   | 아타리 5200 | RetroArch · a5200, Atari800 |
   | 아타리 7800 | RetroArch · ProSystem |
   | PICO-8 | RetroArch · FAKE-08, Retro8 |
@@ -668,7 +671,7 @@ Roms/
 
 | 기기 | 알아듣는 폴더 이름 | 어디에 있든 알아보는 파일 형식 |
 |---|---|---|
-| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` |
+| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` |
 | Nintendo DS | `nds`, `ds`, `nintendods` | `.nds` `.dsi` |
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |
@@ -705,7 +708,12 @@ Roms/
 | Game & Watch | `gw`, `gameandwatch` | `.mgw` |
 | 3DO | `3do` | – (내용으로 판별) |
 | DOS | `dos`, `msdos`, `pc` | `.dosz` |
-| Arcade | `arcade`, `mame`, `fbneo`, `fba`, `neogeo`, `cps1`/`cps2`/`cps3` | – (전용 폴더 필요) |
+| Arcade | `arcade`, `mame`, `fbneo`, `fba`, `neogeo` | – (전용 폴더 필요) |
+| Capcom CPS-1 | `cps1`, `capcomcps1` | – (전용 폴더 필요) |
+| Capcom CPS-2 | `cps2`, `capcomcps2` | – (전용 폴더 필요) |
+| Capcom CPS-3 | `cps3`, `capcomcps3` | – (전용 폴더 필요) |
+| Sega Model 2 | `model2`, `segamodel2` | – (전용 폴더 필요) |
+| Sega Model 3 | `model3`, `segamodel3`, `supermodel` | – (전용 폴더 필요) |
 | Wii U | `wiiu` | `.wud` `.wux` `.wua` `.rpx` |
 | PICO-8 | `pico8` | `.p8` `.p8.png` |
 | J2ME | `j2me`, `java`, `javame` | – (전용 폴더 필요) |
@@ -718,6 +726,8 @@ Roms/
 | Dingoo | `dingoo`, `a320` | – (전용 폴더 필요) |
 | MSX | `msx`, `msx1`, `msx2`, `msx2plus`, `msxturbor` | `.mx1` `.mx2` (`.rom` `.dsk` `.cas`는 전용 폴더 필요) |
 | OpenBOR | `openbor`, `bor` | – (전용 폴더 필요) |
+
+Azahar로 압축한 3DS 파일(`.zcci`, `.zcxi`, `.zcia`, `.z3dsx` — Azahar의 *ROM 파일 압축* 도구로 만든 것)도 일반 3DS 게임처럼 목록에 나옵니다. 아이콘과 배너 음악은 압축 안에 있어 읽을 수 없으므로, 커버는 온라인 컬렉션에서 가져옵니다. CPS1, CPS2, CPS3 폴더는 하나의 아케이드 폴더로 합쳐지지 않고 각각 자기 그림과 색을 가진 독립된 기기가 되며, Model 2와 Model 3 폴더도 마찬가지입니다. Model 3를 돌리는 Android 에뮬레이터는 아직 없습니다. Model 2는 MAME으로 일부 게임이 돌아가고, *다른 앱…*에서 원하는 것을 고를 수도 있습니다.
 
 Pegasus G 같은 팩은 컬렉션 이름을 중국어로 붙이는 경우가 많습니다. 光枪街机(건슈팅 아케이드), 竖版飞机(세로 슈팅), 街霸(스트리트 파이터), 合金弹头(메탈 슬러그), 拳皇(더 킹 오브 파이터즈), 塞班(심비안), 步步高(BBK), 原生(안드로이드 네이티브 게임) 같은 이름입니다. 이름에 이런 단어나 그에 해당하는 영어 단어가 들어간 컬렉션은 거기 맞는 아이콘과 배경을 받고, 컬렉션에 실행 명령이 없으면 이름에 따라 기본 에뮬레이터도 정해집니다(아케이드 계열은 FinalBurn Neo).
 
