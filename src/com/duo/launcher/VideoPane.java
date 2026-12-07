@@ -20,6 +20,9 @@ final class VideoPane extends TextureView implements TextureView.SurfaceTextureL
     private int videoW, videoH;
     private Runnable onShow, onHide;
 
+    /** 0 silent, 0.35 low, 1 normal (Settings › Look and sound › Video preview volume). */
+    static volatile float volume = 1f;
+
     VideoPane(Context c) {
         super(c);
         setSurfaceTextureListener(this);
@@ -71,7 +74,7 @@ final class VideoPane extends TextureView implements TextureView.SurfaceTextureL
             mp.setDataSource(f.getPath());
             mp.setSurface(surface);
             mp.setLooping(true);
-            mp.setVolume(0.35f, 0.35f);
+            mp.setVolume(volume, volume);
             mp.setOnVideoSizeChangedListener((m, w, h) -> { videoW = w; videoH = h; fit(); });
             mp.setOnPreparedListener(m -> {
                 if (player != m) return;

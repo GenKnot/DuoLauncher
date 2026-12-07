@@ -105,20 +105,19 @@ final class Library {
         }
 
         /**
-         * Artwork lookup, first hit wins: explicit assets.* / gamelist entry, Pegasus media/<basename>/,
-         * covers|images|boxart/ next to the ROM, ES-DE downloaded_media, RetroArch thumbnails.
+         * Artwork lookup, first hit wins: the player's own pictures (chosen by hand, AI, fetched online), then the
+         * frontends in the order chosen for this game or in Settings (Pegasus pack, ES-DE, RetroArch), then
+         * covers|images|boxart/ next to the ROM.
          */
         synchronized File asset(String kind) {
             if (resolved.containsKey(kind)) return resolved.get(kind);
             File f = ownMedia == null ? null : findImage(ownMedia, aliases(kind));
             if (f == null && dir != null) {
-                String a = assets.get(kind);
-                if (a != null) {
-                    File x = a.startsWith("/") ? new File(a) : new File(dir, a);
-                    if (x.isFile()) f = x;
+                f = explicit(OWN, kind);
+                for (String src : artOrder(this)) {
+                    if (f != null) break;
+                    f = fromSource(src, kind);
                 }
-                if (f == null) f = findImage(new File(dir, "media/" + baseName()), aliases(kind));
-                if (f == null && mediaBase != null) f = findImage(new File(dir, "media/" + mediaBase), aliases(kind));
                 if (f == null && kind.equals("box_front")) {
                     String base = new File(baseName()).getName();
                     for (String sub : new String[]{"covers", "images", "boxart"}) {
@@ -126,11 +125,68 @@ final class Library {
                         if (f != null) break;
                     }
                 }
-                if (f == null) f = externalArt(this, kind);
             }
             resolved.put(kind, f);
             return f;
         }
+
+        /** A picture of one kind from one source only (Settings › picture sources, Y › picture source). */
+        synchronized File fromSource(String src, String kind) {
+            if (dir == null) return null;
+            switch (src) {
+                case PEGASUS: {
+                    File f = explicit("", kind);
+                    if (f == null) f = findImage(new File(dir, "media/" + baseName()), aliases(kind));
+                    if (f == null && mediaBase != null) f = findImage(new File(dir, "media/" + mediaBase), aliases(kind));
+                    return f;
+                }
+                case ESDE: {
+                    File f = explicit(ES, kind);
+                    return f != null ? f : esdeArt(this, kind);
+                }
+                case RETROARCH: return raArt(this, kind);
+                default: return null;
+            }
+        }
+
+        /** An assets.* entry: plain keys from Pegasus metadata, "es:" from gamelist.xml, "own:" from the library page. */
+        private File explicit(String prefix, String kind) {
+            String a = assets.get(prefix + kind);
+            if (a == null) return null;
+            File x = a.startsWith("/") ? new File(a) : new File(dir, a);
+            return x.isFile() ? x : null;
+        }
+
+        /** Forgets the pictures found so far (the source order changed). */
+        synchronized void forgetArt() { resolved.clear(); }
+    }
+
+    // ---- where pictures come from: the order between the frontends a pack or the card has art for ----
+
+    static final String PEGASUS = "pegasus", ESDE = "esde", RETROARCH = "retroarch";
+    static final String ES = "es:", OWN = "own:";
+    static final String[] ART_SOURCES = {PEGASUS, ESDE, RETROARCH};
+    /** Settings › picture sources, first one wins. */
+    static volatile String[] artOrder = ART_SOURCES.clone();
+    /** Per game (key): the one source to look at first. */
+    static volatile Map<String, String> artChoice = new HashMap<>();
+
+    static String[] artOrder(Game g) {
+        String first = artChoice.get(g.key());
+        String[] order = artOrder;
+        if (first == null) return order;
+        List<String> l = new ArrayList<>();
+        l.add(first);
+        for (String s : order) if (!s.equals(first)) l.add(s);
+        return l.toArray(new String[0]);
+    }
+
+    /** "pegasus,esde,retroarch" from the settings, with any missing source added at the end. */
+    static String[] parseArtOrder(String saved) {
+        List<String> l = new ArrayList<>();
+        if (saved != null) for (String s : saved.split(",")) if (Arrays.asList(ART_SOURCES).contains(s) && !l.contains(s)) l.add(s);
+        for (String s : ART_SOURCES) if (!l.contains(s)) l.add(s);
+        return l.toArray(new String[0]);
     }
 
     /**
@@ -417,8 +473,12 @@ final class Library {
         }
     }
 
-    private static File externalArt(Game g, String kind) {
-        if (esdeRoots.isEmpty() && raThumbRoots.isEmpty()) return null;
+    private static File esdeArt(Game g, String kind) { return externalArt(g, kind, true); }
+
+    private static File raArt(Game g, String kind) { return externalArt(g, kind, false); }
+
+    private static File externalArt(Game g, String kind, boolean esde) {
+        if (esde ? esdeRoots.isEmpty() : raThumbRoots.isEmpty()) return null;
         String base = new File(g.baseName()).getName(), folder = g.dir.getName();
         String[] es, ra;
         switch (kind) {
@@ -428,11 +488,14 @@ final class Library {
             case "video": es = new String[]{"videos"}; ra = new String[0]; break;
             default: return null;
         }
-        for (File root : esdeRoots)
-            for (String s : es) {
-                File f = exact(new File(root, "downloaded_media/" + folder + "/" + s), base);
-                if (f != null) return f;
-            }
+        if (esde) {
+            for (File root : esdeRoots)
+                for (String s : es) {
+                    File f = exact(new File(root, "downloaded_media/" + folder + "/" + s), base);
+                    if (f != null) return f;
+                }
+            return null;
+        }
         String pl = raPlaylist(g.platform.system);
         if (pl != null) {
             String name = base.replaceAll("[&*/:`<>?\\\\|]", "_");
@@ -502,8 +565,8 @@ final class Library {
                                 if (cur.containsKey("desc")) g.description = cur.get("desc");
                                 File base = gl.getParentFile();
                                 String img = cur.containsKey("image") ? cur.get("image") : cur.get("thumbnail");
-                                if (img != null) g.assets.put("box_front", new File(base, img.replaceFirst("^\\./", "")).getAbsolutePath());
-                                if (cur.containsKey("marquee")) g.assets.put("logo", new File(base, cur.get("marquee").replaceFirst("^\\./", "")).getAbsolutePath());
+                                if (img != null) g.assets.put(ES + "box_front", new File(base, img.replaceFirst("^\\./", "")).getAbsolutePath());
+                                if (cur.containsKey("marquee")) g.assets.put(ES + "logo", new File(base, cur.get("marquee").replaceFirst("^\\./", "")).getAbsolutePath());
                             }
                             cur = null;
                         }
@@ -650,7 +713,7 @@ final class Library {
 
     /** Changes whenever a game, its name, description or pictures change; compared to skip needless redraws. */
     String signature = "";
-    private static final int CACHE_VERSION = 4;
+    private static final int CACHE_VERSION = 5;
 
     private String computeSignature() {
         long h = 1125899906842597L;
@@ -800,7 +863,7 @@ final class Library {
                         if (e.original != null) g.original = e.original;
                         if (e.genre != null && g.genre == null) g.genre = e.genre;
                         for (Map.Entry<String, String> a : e.assets.entrySet())
-                            g.assets.put(a.getKey(), new File(dir, a.getValue()).getAbsolutePath());
+                            g.assets.put(OWN + a.getKey(), new File(dir, a.getValue()).getAbsolutePath());
                         if (!e.assets.isEmpty()) g.resolved.clear();
                         // media/<own title>/ also works, handy for installed titles whose file is just 00000000.app
                         File m = new File(dir, "media/" + g.title);
@@ -882,7 +945,7 @@ final class Library {
     /** Emulators and launchers are not listed as games or apps. */
     private static final Set<String> HIDDEN_APPS = new HashSet<>(Arrays.asList(
             "io.github.azaharplus.android", "org.azahar_emu.azahar", "org.citra.emu", "com.antutu.ABenchMark", "com.dsemu.drastic",
-            "com.retroarch.aarch64", "com.retroarch", "org.pegasus_frontend.android", "me.magnum.melonds",
+            "com.retroarch.aarch64", "com.retroarch", "org.pegasus_frontend.android", "me.magnum.melonds", "me.magnum.melondualds", "com.seedlessds.app",
             "org.ppsspp.ppsspp", "org.ppsspp.ppssppgold", "xyz.aethersx2.android", "com.github.stenzek.duckstation",
             "org.vita3k.emulator", "com.retroidpocket.gamelauncher", "com.android.launcher3", "com.teslacoilsw.launcher",
             "com.armsx2", "dev.eden.eden_emulator", "com.flycast.emulator", "org.dolphinemu.mmjr", "org.dolphinemu.dolphinemu",
@@ -1454,7 +1517,24 @@ final class Library {
             PKG_ARMSX2 = "com.armsx2", PKG_AETHERSX2 = "xyz.aethersx2.android", PKG_VITA3K = "org.vita3k.emulator",
             PKG_EDEN = "dev.eden.eden_emulator", PKG_PPSSPP = "org.ppsspp.ppsspp",
             PKG_DUCKSTATION = "com.github.stenzek.duckstation", PKG_MUPEN = "org.mupen64plusae.v3.fzurita.pro",
-            PKG_DOLPHIN_MMJR = "org.dolphinemu.mmjr", PKG_DOLPHIN = "org.dolphinemu.dolphinemu";
+            PKG_DOLPHIN_MMJR = "org.dolphinemu.mmjr", PKG_DOLPHIN = "org.dolphinemu.dolphinemu",
+            PKG_SEEDLESS = "com.seedlessds.app", PKG_WATERMELON = "me.magnum.melondualds", PKG_MELONDS = "me.magnum.melonds";
+
+    /**
+     * SeedlessDS takes the game's path in "rom_path". It only opens games inside a folder that was added to its own
+     * library, and says so in a dialog otherwise.
+     */
+    static final String SEEDLESS = "am start --user 0 -n com.seedlessds.app/com.seedlessds.app.emu.EmulatorActivity"
+            + " -a android.intent.action.VIEW -e rom_path \"{file.path}\"";
+
+    /**
+     * melonDS and its builds (WatermelonDS, "西瓜NDS", is one under another package) start a game given by path in
+     * "PATH". The activity is named in full: the builds keep melonDS's class names under their own package.
+     */
+    private static String melonDS(String pkg) {
+        return "am start --user 0 -n " + pkg + "/me.magnum.melonds.ui.emulator.EmulatorActivity"
+                + " -a me.magnum.melonds.LAUNCH_ROM -e PATH \"{file.path}\" --activity-clear-top";
+    }
 
     // standalone emulators that take a content link get the game through RomProvider
     static final String ARMSX2 = "am start --user 0 -n com.armsx2/.MainActivity -a android.intent.action.VIEW -d {file.provider} --activity-clear-top";
@@ -1534,9 +1614,11 @@ final class Library {
             {".PpssppActivity", "org.ppsspp.ppsspp.PpssppActivity"},
             {"duckstation/.EmulationActivity", "com.github.stenzek.duckstation.EmulationActivity"},
             {"RetroActivityFuture", "com.retroarch.browser.retroactivity.RetroActivityFuture"},
+            {"me.magnum.melonds.ui.emulator.EmulatorActivity", "me.magnum.melonds.ui.emulator.EmulatorActivity"},
+            {"com.seedlessds.app.emu.EmulatorActivity", "com.seedlessds.app.emu.EmulatorActivity"},
     };
     /** What a fork is a build of, as people call it (AzaharPlus and Azahar are one family: "Azahar"). */
-    private static final String[] FAMILY_NAMES = {"Azahar", "Citra MMJ", "DraStic", "Dolphin", "Eden / yuzu", "PPSSPP", "DuckStation", "RetroArch"};
+    private static final String[] FAMILY_NAMES = {"Azahar", "Citra MMJ", "DraStic", "Dolphin", "Eden / yuzu", "PPSSPP", "DuckStation", "RetroArch", "melonDS", "SeedlessDS"};
 
     /** Installed forks by family index: {package, app name}. Filled by scanForks, read from any thread. */
     private static volatile java.util.Map<Integer, List<String[]>> forks;
@@ -1559,7 +1641,8 @@ final class Library {
     private static void scanForksNow(PackageManager pm) {
         java.util.Set<String> known = new java.util.HashSet<>();
         java.util.Collections.addAll(known, PKG_AZAHAR_PLUS, PKG_AZAHAR, PKG_CITRA, PKG_CITRA_PERF, PKG_DRASTIC, PKG_RETROARCH, PKG_ARMSX2,
-                PKG_AETHERSX2, PKG_VITA3K, PKG_EDEN, PKG_PPSSPP, PKG_DUCKSTATION, PKG_MUPEN, PKG_DOLPHIN_MMJR, PKG_DOLPHIN);
+                PKG_AETHERSX2, PKG_VITA3K, PKG_EDEN, PKG_PPSSPP, PKG_DUCKSTATION, PKG_MUPEN, PKG_DOLPHIN_MMJR, PKG_DOLPHIN,
+                PKG_SEEDLESS, PKG_WATERMELON, PKG_MELONDS);
         java.util.Map<Integer, List<String[]>> found = new java.util.HashMap<>();
         android.content.Intent main = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
         java.util.Set<String> seen = new java.util.HashSet<>();
@@ -1647,7 +1730,7 @@ final class Library {
     static boolean knownPackage(String pkg) {
         return java.util.Arrays.asList(PKG_AZAHAR_PLUS, PKG_AZAHAR, PKG_CITRA, PKG_CITRA_PERF, PKG_DRASTIC, PKG_RETROARCH,
                 PKG_ARMSX2, PKG_AETHERSX2, PKG_VITA3K, PKG_EDEN, PKG_PPSSPP, PKG_DUCKSTATION, PKG_MUPEN, PKG_DOLPHIN_MMJR,
-                PKG_DOLPHIN).contains(pkg);
+                PKG_DOLPHIN, PKG_SEEDLESS, PKG_WATERMELON, PKG_MELONDS).contains(pkg);
     }
 
     /** A launcher app's name, or null when it is not one we have seen. */
@@ -1668,6 +1751,8 @@ final class Library {
         s.add(new String[]{"PPSSPP", retarget(PPSSPP, PKG_PPSSPP, "PKG")});
         s.add(new String[]{"Eden / yuzu", retarget(EDEN, PKG_EDEN, "PKG")});
         s.add(new String[]{"DuckStation", retarget(DUCKSTATION, PKG_DUCKSTATION, "PKG")});
+        s.add(new String[]{"melonDS / WatermelonDS", melonDS("PKG")});
+        s.add(new String[]{"SeedlessDS", retarget(SEEDLESS, PKG_SEEDLESS, "PKG")});
         // anything else: hand the game file to the app's own start screen, the way a file manager opens it
         s.add(new String[]{"", "am start --user 0 -n PKG/ACTIVITY -a android.intent.action.VIEW -d {file.provider}"});
         return s;
@@ -1695,6 +1780,9 @@ final class Library {
                 } else {
                     o.add(new String[]{"DraStic", DRASTIC, PKG_DRASTIC});
                 }
+                o.add(new String[]{"SeedlessDS", SEEDLESS, PKG_SEEDLESS});
+                o.add(new String[]{"WatermelonDS", melonDS(PKG_WATERMELON), PKG_WATERMELON});
+                o.add(new String[]{"melonDS", melonDS(PKG_MELONDS), PKG_MELONDS});
                 o.add(new String[]{"RetroArch · melonDS DS", retroArch("melondsds"), PKG_RETROARCH});
                 break;
             case "GB":
@@ -1870,6 +1958,9 @@ final class Library {
         if (cmd.contains(PKG_CITRA_PERF)) return "Citra MMJ (" + I18n.t(I18n.S.PERF_MODE) + ")";   // before Citra: same activity name
         if (cmd.contains(PKG_CITRA)) return "Citra MMJ";
         if (cmd.contains("drastic")) return "DraStic";
+        if (cmd.contains(PKG_SEEDLESS + "/")) return "SeedlessDS";
+        if (cmd.contains(PKG_WATERMELON + "/")) return "WatermelonDS";
+        if (cmd.contains(PKG_MELONDS + "/")) return "melonDS";
         if (cmd.contains(PKG_ARMSX2 + "/")) return "ARMSX2";
         if (cmd.contains(PKG_AETHERSX2)) return "AetherSX2";
         if (cmd.contains(PKG_VITA3K)) return "Vita3K";

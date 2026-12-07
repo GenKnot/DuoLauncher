@@ -33,6 +33,8 @@ final class ShelfView extends View {
     interface Listener {
         void onFocus(Object item);
         void onDisplayModeChanged(Library.Game g);
+        void onArtSource(Library.Game g, Menu parent);
+        String artSourceLine(Library.Game g);
         void onCheats(Library.Game g);
         void onActivate(Library.Game g);
         void onChoose(Object item, String cmd);
@@ -1301,6 +1303,8 @@ final class ShelfView extends View {
             }
             showMenu(dm);
         }).hint(t(S.H_TOP_DISPLAY));
+        if (g.path != null)
+            im.add(door(t(S.ART_SOURCE) + "  ·  " + listener.artSourceLine(g)), false, () -> listener.onArtSource(g, im)).hint(t(S.H_ART_SOURCE));
         showMenu(im);
     }
 

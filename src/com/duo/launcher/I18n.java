@@ -95,6 +95,11 @@ final class I18n {
         PLAZA_GAMES,
         PLAZA_PICKS,
         PAGES_TINT, H_PAGES_TINT,
+        ROM_ICON_TILE, ROM_ICON_GAME, H_ROM_ICON_TILE,
+        VIDEO_VOLUME, VOL_LOW, VOL_NORMAL, H_VIDEO_VOLUME,
+        ART_ORDER, H_ART_ORDER, ART_SOURCE, H_ART_SOURCE, SRC_PEGASUS, ART_FOLLOW, ART_NOTHING,
+        TILE_FIT, FIT_CROP, FIT_STRETCH, FIT_WHOLE, H_TILE_FIT,
+        FIT_AUTO,
     }
 
     static final String[] CODES = {"zh-CN", "zh-TW", "en", "ja", "ko", "fr", "es", "de", "it", "pt", "ru"};
@@ -182,6 +187,11 @@ final class I18n {
             "游戏",
             "推荐游戏",
             "背景跟随平台颜色", "打开后，上下屏的背景换成所选平台（或文件夹）的颜色；关着时一直是同一种颜色",
+            "NDS / 3DS 方块", "游戏自带图标", "NDS 和 3DS 的游戏文件里自带一个小图标（真机主菜单上那个）；选「封面」就和其他平台一样用封面",
+            "视频预览音量", "小", "正常", "预览视频的声音大小；「正常」和 ES-DE 一样，跟着系统的媒体音量走",
+            "图片来源顺序", "游戏包和其他前端都有图时，排在前面的先用；按 A 把它移到最前面。你自己设的、AI 画的和联网补的图总是先用", "图片来源", "这个游戏先用哪里的图；那里没有的，再按设置里的顺序找", "天马 G（Pegasus）", "跟随设置", "没有图",
+            "封面放法", "裁掉边缘", "拉伸", "完整显示", "「自动」把接近正方形的封面（如 NDS、3DS）稍微拉伸，其他的裁掉边缘；也可以一律裁掉、拉伸或完整显示",
+            "自动",
         },
     }; return a[0]; }
     private static String[] l1() { String[][] a = {
@@ -264,6 +274,11 @@ final class I18n {
             "遊戲",
             "推薦遊戲",
             "背景跟隨平台顏色", "開啟後，上下螢幕的背景換成所選平台（或資料夾）的顏色；關閉時一直是同一種顏色",
+            "NDS / 3DS 方塊", "遊戲內建圖示", "NDS 和 3DS 的遊戲檔案裡內建一個小圖示（實機主選單上那個）；選「封面」就和其他平台一樣用封面",
+            "影片預覽音量", "小", "正常", "預覽影片的聲音大小；「正常」和 ES-DE 一樣，跟著系統的媒體音量走",
+            "圖片來源順序", "遊戲包和其他前端都有圖時，排在前面的先用；按 A 把它移到最前面。你自己設的、AI 畫的和連網補的圖總是先用", "圖片來源", "這個遊戲先用哪裡的圖；那裡沒有的，再按設定裡的順序找", "天馬 G（Pegasus）", "跟隨設定", "沒有圖",
+            "封面放法", "裁掉邊緣", "拉伸", "完整顯示", "「自動」把接近正方形的封面（如 NDS、3DS）稍微拉伸，其他的裁掉邊緣；也可以一律裁掉、拉伸或完整顯示",
+            "自動",
         },
     }; return a[0]; }
     private static String[] l2() { String[][] a = {
@@ -346,6 +361,11 @@ final class I18n {
             "Games",
             "Picks for you",
             "Background follows the platform colour", "On: both screens take the colour of the chosen platform (or folder). Off: one colour all the time",
+            "NDS / 3DS tiles", "Icon inside the game", "NDS and 3DS games carry a small icon of their own (the one on the console's home menu); choose Cover to use the cover, like other platforms",
+            "Video preview volume", "Low", "Normal", "How loud preview videos play; Normal matches ES-DE and follows the system media volume",
+            "Picture sources", "When a pack and other frontends all have pictures, the one on top is used first; press A to move one to the top. Pictures you set yourself, drew with AI or fetched online always come first", "Picture source", "Where this game's pictures come from first; anything missing there follows the order in Settings", "Pegasus", "Follow the settings", "no pictures",
+            "Cover fit", "Crop edges", "Stretch", "Whole cover", "Auto stretches nearly square covers (NDS, 3DS) a little and crops the rest; or always crop, stretch or show the whole cover",
+            "Auto",
         },
     }; return a[0]; }
     private static String[] l3() { String[][] a = {
@@ -428,6 +448,11 @@ final class I18n {
             "ゲーム",
             "おすすめ",
             "背景をプラットフォームの色に合わせる", "オン：上下画面の背景が選んだプラットフォーム（またはフォルダ）の色になる。オフ：いつも同じ色",
+            "NDS / 3DS のタイル", "ゲーム内のアイコン", "NDS と 3DS のゲームには本体のホームメニューに出る小さなアイコンが入っています。「パッケージ」を選ぶとほかの機種と同じくパッケージ画像を使います",
+            "動画プレビューの音量", "小", "標準", "プレビュー動画の音の大きさ。「標準」は ES-DE と同じで、本体のメディア音量に従います",
+            "画像の取得元", "パックやほかのフロントエンドに画像があるとき、上にあるものを先に使います。A で一番上に移動。自分で設定した画像、AI の画像、オンラインで補った画像は常に優先", "画像の取得元", "このゲームの画像をどこから先に使うか。そこにないものは設定の順に探します", "Pegasus", "設定に従う", "画像なし",
+            "カバーの収め方", "端を切る", "引き伸ばす", "全体を表示", "「自動」は正方形に近いカバー（NDS・3DS）を少し引き伸ばし、ほかは端を切ります。常に切る・伸ばす・全体表示も選べます",
+            "自動",
         },
     }; return a[0]; }
     private static String[] l4() { String[][] a = {
@@ -510,6 +535,11 @@ final class I18n {
             "게임",
             "추천 게임",
             "배경이 플랫폼 색을 따름", "켜면 위아래 화면 배경이 선택한 플랫폼(또는 폴더) 색으로 바뀌고, 끄면 항상 같은 색",
+            "NDS / 3DS 타일", "게임 내장 아이콘", "NDS와 3DS 게임 파일에는 본체 홈 메뉴에 나오는 작은 아이콘이 들어 있습니다. '표지'를 고르면 다른 기종처럼 표지를 씁니다",
+            "동영상 미리보기 음량", "작게", "보통", "미리보기 동영상의 소리 크기입니다. '보통'은 ES-DE와 같고 기기의 미디어 음량을 따릅니다",
+            "이미지 출처 순서", "팩과 다른 프런트엔드에 모두 이미지가 있으면 위에 있는 것을 먼저 씁니다. A로 맨 위로 옮깁니다. 직접 정한 이미지, AI 이미지, 온라인으로 받은 이미지는 항상 먼저 씁니다", "이미지 출처", "이 게임의 이미지를 어디서 먼저 가져올지 정합니다. 거기 없는 것은 설정의 순서대로 찾습니다", "Pegasus", "설정 따르기", "이미지 없음",
+            "표지 맞춤", "가장자리 자르기", "늘이기", "전체 표시", "'자동'은 정사각형에 가까운 표지(NDS·3DS)를 조금 늘이고 나머지는 자릅니다. 항상 자르기·늘이기·전체 표시도 고를 수 있습니다",
+            "자동",
         },
     }; return a[0]; }
     private static String[] l5() { String[][] a = {
@@ -592,6 +622,11 @@ final class I18n {
             "Jeux",
             "Suggestions",
             "Fond aux couleurs de la plateforme", "Activé : les deux écrans prennent la couleur de la plateforme (ou du dossier) choisie. Désactivé : toujours la même couleur",
+            "Vignettes NDS / 3DS", "Icône du jeu", "Les jeux NDS et 3DS contiennent leur propre petite icône (celle du menu de la console) ; choisissez Jaquette pour utiliser la jaquette, comme les autres plateformes",
+            "Volume des aperçus vidéo", "Faible", "Normal", "Le volume des vidéos d'aperçu ; Normal correspond à ES-DE et suit le volume multimédia du système",
+            "Sources des images", "Quand un pack et d'autres interfaces ont des images, celle du haut passe en premier ; A la place en haut. Les images choisies par vous, dessinées par l'IA ou récupérées en ligne passent toujours avant", "Source des images", "D'où viennent d'abord les images de ce jeu ; ce qui manque suit l'ordre des réglages", "Pegasus", "Suivre les réglages", "aucune image",
+            "Ajustement des jaquettes", "Rogner les bords", "Étirer", "Jaquette entière", "Auto étire un peu les jaquettes presque carrées (NDS, 3DS) et rogne les autres ; ou toujours rogner, étirer ou tout montrer",
+            "Auto",
         },
     }; return a[0]; }
     private static String[] l6() { String[][] a = {
@@ -674,6 +709,11 @@ final class I18n {
             "Juegos",
             "Recomendados",
             "Fondo con el color de la plataforma", "Activado: las dos pantallas toman el color de la plataforma (o carpeta) elegida. Desactivado: siempre el mismo color",
+            "Mosaicos de NDS / 3DS", "Icono del juego", "Los juegos de NDS y 3DS traen su propio icono pequeño (el del menú de la consola); elige Portada para usar la portada, como en las demás plataformas",
+            "Volumen de los vídeos", "Bajo", "Normal", "El volumen de los vídeos de vista previa; Normal es como en ES-DE y sigue el volumen multimedia del sistema",
+            "Origen de las imágenes", "Si un pack y otros frontends tienen imágenes, se usa primero el de arriba; pulsa A para subirlo. Las imágenes que eliges tú, las dibujadas con IA o las descargadas siempre van primero", "Origen de las imágenes", "De dónde salen primero las imágenes de este juego; lo que falte sigue el orden de los ajustes", "Pegasus", "Según los ajustes", "sin imágenes",
+            "Ajuste de portadas", "Recortar bordes", "Estirar", "Portada completa", "Automático estira un poco las portadas casi cuadradas (NDS, 3DS) y recorta las demás; o siempre recortar, estirar o mostrarla entera",
+            "Automático",
         },
     }; return a[0]; }
     private static String[] l7() { String[][] a = {
@@ -756,6 +796,11 @@ final class I18n {
             "Spiele",
             "Empfehlungen",
             "Hintergrund in der Farbe der Plattform", "Ein: beide Bildschirme nehmen die Farbe der gewählten Plattform (oder des Ordners) an. Aus: immer dieselbe Farbe",
+            "NDS-/3DS-Kacheln", "Symbol aus dem Spiel", "NDS- und 3DS-Spiele bringen ein eigenes kleines Symbol mit (das aus dem Konsolenmenü); mit Cover wird wie bei anderen Plattformen das Cover gezeigt",
+            "Lautstärke der Videovorschau", "Leise", "Normal", "Wie laut Vorschauvideos spielen; Normal entspricht ES-DE und folgt der Medienlautstärke des Systems",
+            "Bildquellen", "Haben ein Paket und andere Frontends Bilder, wird die oberste Quelle zuerst genutzt; A schiebt eine nach oben. Selbst gewählte, per KI gezeichnete oder online geholte Bilder kommen immer zuerst", "Bildquelle", "Woher die Bilder dieses Spiels zuerst kommen; was dort fehlt, folgt der Reihenfolge in den Einstellungen", "Pegasus", "Wie in den Einstellungen", "keine Bilder",
+            "Cover-Anpassung", "Ränder abschneiden", "Strecken", "Ganzes Cover", "Automatisch streckt fast quadratische Cover (NDS, 3DS) etwas und beschneidet die übrigen; oder immer beschneiden, strecken oder ganz zeigen",
+            "Automatisch",
         },
     }; return a[0]; }
     private static String[] l8() { String[][] a = {
@@ -838,6 +883,11 @@ final class I18n {
             "Giochi",
             "Consigliati",
             "Sfondo del colore della piattaforma", "Attivo: entrambi gli schermi prendono il colore della piattaforma (o cartella) scelta. Spento: sempre lo stesso colore",
+            "Riquadri NDS / 3DS", "Icona del gioco", "I giochi NDS e 3DS hanno una piccola icona propria (quella del menu della console); scegli Copertina per usare la copertina, come per le altre piattaforme",
+            "Volume delle anteprime video", "Basso", "Normale", "Il volume dei video di anteprima; Normale è come in ES-DE e segue il volume multimediale del sistema",
+            "Fonti delle immagini", "Se un pacchetto e altri frontend hanno immagini, si usa prima quello in alto; premi A per spostarlo in cima. Le immagini scelte da te, disegnate con l'IA o scaricate online vengono sempre prima", "Fonte delle immagini", "Da dove arrivano prima le immagini di questo gioco; ciò che manca segue l'ordine delle impostazioni", "Pegasus", "Come nelle impostazioni", "nessuna immagine",
+            "Adattamento copertine", "Ritaglia i bordi", "Allunga", "Copertina intera", "Automatico allunga un po' le copertine quasi quadrate (NDS, 3DS) e ritaglia le altre; oppure ritaglia, allunga o mostrala intera",
+            "Automatico",
         },
     }; return a[0]; }
     private static String[] l9() { String[][] a = {
@@ -920,6 +970,11 @@ final class I18n {
             "Jogos",
             "Recomendados",
             "Fundo na cor da plataforma", "Ligado: as duas telas ficam com a cor da plataforma (ou pasta) escolhida. Desligado: sempre a mesma cor",
+            "Blocos de NDS / 3DS", "Ícone do jogo", "Os jogos de NDS e 3DS trazem um pequeno ícone próprio (o do menu do console); escolha Capa para usar a capa, como nas outras plataformas",
+            "Volume das prévias de vídeo", "Baixo", "Normal", "O volume dos vídeos de prévia; Normal é igual ao ES-DE e segue o volume de mídia do sistema",
+            "Fontes das imagens", "Quando um pacote e outros frontends têm imagens, o de cima é usado primeiro; aperte A para levá-lo ao topo. Imagens escolhidas por você, desenhadas por IA ou baixadas online sempre vêm antes", "Fonte das imagens", "De onde vêm primeiro as imagens deste jogo; o que faltar segue a ordem das configurações", "Pegasus", "Conforme as configurações", "sem imagens",
+            "Ajuste das capas", "Cortar bordas", "Esticar", "Capa inteira", "Automático estica um pouco as capas quase quadradas (NDS, 3DS) e corta as outras; ou sempre cortar, esticar ou mostrar inteira",
+            "Automático",
         },
     }; return a[0]; }
     private static String[] l10() { String[][] a = {
@@ -1002,6 +1057,11 @@ final class I18n {
             "Игры",
             "Рекомендуем",
             "Фон в цвет платформы", "Вкл.: оба экрана в цвет выбранной платформы (или папки). Выкл.: всегда один цвет",
+            "Плитки NDS / 3DS", "Значок из игры", "В играх NDS и 3DS есть свой маленький значок (тот, что в меню консоли); выберите «Обложка», чтобы показывать обложку, как у других платформ",
+            "Громкость видеопревью", "Тихо", "Обычно", "Громкость видео в превью; «Обычно» — как в ES-DE, зависит от громкости медиа в системе",
+            "Источники картинок", "Если картинки есть и в сборке, и у других оболочек, сначала берётся верхний источник; A поднимает его наверх. Картинки, выбранные вами, нарисованные ИИ или скачанные, всегда идут первыми", "Источник картинок", "Откуда сначала брать картинки этой игры; чего там нет, ищется по порядку из настроек", "Pegasus", "Как в настройках", "нет картинок",
+            "Подгонка обложек", "Обрезать края", "Растянуть", "Целиком", "«Авто» слегка растягивает почти квадратные обложки (NDS, 3DS) и обрезает остальные; можно всегда обрезать, растягивать или показывать целиком",
+            "Авто",
         },
     }; return a[0]; }
 

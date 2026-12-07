@@ -18,6 +18,9 @@
         <package android:name="org.citra.emu" />
         <package android:name="com.antutu.ABenchMark" />
         <package android:name="com.dsemu.drastic" />
+        <package android:name="com.seedlessds.app" />
+        <package android:name="me.magnum.melondualds" />
+        <package android:name="me.magnum.melonds" />
         <package android:name="com.retroarch.aarch64" />
         <package android:name="com.armsx2" />
         <package android:name="xyz.aethersx2.android" />

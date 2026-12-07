@@ -95,6 +95,10 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }
         shelfState.homeMode = prefs.getInt("homeMode", prefs.getBoolean("homeByGenre", false) ? 1 : 0);
         shelfState.tilePad = prefs.getInt("tilePad", 0);
+        Icons.romIconTile = prefs.getBoolean("romIconTile", true);
+        Icons.tileFit = prefs.getInt("tileFit", 3);
+        applyVideoVolume();
+        loadArtSources();
         hiddenGames.addAll(prefs.getStringSet("hiddenGames", new HashSet<>()));
         Theme.init(this);
         applyTextScale();
@@ -954,6 +958,27 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             look.labels.set(padRow, tilePadLabel());
             shelf.invalidate();
         });
+        int fitRow = look.labels.size();
+        look.add(tileFitLabel(), false, () -> {
+            // shown as auto, crop, stretch, whole
+            int[] next = {1, 2, 3, 0};
+            int v = next[Math.max(0, Math.min(3, prefs.getInt("tileFit", 3)))];
+            prefs.edit().putInt("tileFit", v).apply();
+            Icons.tileFit = v;
+            icons.forgetTiles();
+            look.labels.set(fitRow, tileFitLabel());
+            shelf.invalidate();
+        }).hint(t(S.H_TILE_FIT));
+        // NDS/3DS tiles: the little icon stored in the game, or the cover like every other platform
+        int romRow = look.labels.size();
+        look.add(romIconLabel(), false, () -> {
+            boolean on = !prefs.getBoolean("romIconTile", true);
+            prefs.edit().putBoolean("romIconTile", on).apply();
+            Icons.romIconTile = on;
+            icons.forgetTiles();
+            look.labels.set(romRow, romIconLabel());
+            shelf.invalidate();
+        }).hint(t(S.H_ROM_ICON_TILE));
         boolean video = prefs.getBoolean("videoPreview", true);
         // under Duo Lite these read off, and say why instead of switching
         Runnable liteSays = () -> Toast.makeText(this, t(S.LITE_ON), Toast.LENGTH_LONG).show();
@@ -962,6 +987,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             applyLite();
             onSettings();
         });
+        int volRow = look.labels.size();
+        look.add(videoVolumeLabel(), false, () -> {
+            prefs.edit().putInt("videoVolume", (prefs.getInt("videoVolume", 2) + 1) % 3).apply();
+            applyVideoVolume();
+            look.labels.set(volRow, videoVolumeLabel());
+            shelf.invalidate();
+        }).hint(t(S.H_VIDEO_VOLUME));
         boolean sounds = prefs.getBoolean("sounds", true);
         look.toggle(t(S.SOUNDS), sounds, () -> {
             prefs.edit().putBoolean("sounds", !sounds).apply();
@@ -1007,6 +1039,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             games.add(t(S.HIDDEN_GAMES) + "  ·  " + hiddenGames.size(), false, () -> showHiddenGamesMenu(games, 0));
         games.add(t(S.SOURCES) + "  ·  " + Sources.countOn() + " / " + Sources.ALL.length, false, () -> showSourcesMenu(games, 0))
                 .hint(t(S.H_SOURCES));
+        int artRow = games.labels.size();
+        games.add(artOrderLabel(), false, () -> showArtOrderMenu(games, artRow)).hint(t(S.H_ART_ORDER));
         boolean badges = prefs.getBoolean("newBadges", true);
         games.toggle(t(S.NEW_BADGES), badges, () -> {
             prefs.edit().putBoolean("newBadges", !badges).apply();
@@ -1414,6 +1448,26 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     private static final S[] TEXT_SIZE_NAMES = {S.ZOOM_S, S.ZOOM_M, S.ZOOM_L, S.SIZE_XL};
 
     /** "Cover margin · Fill" and so on: A on the row steps through fill, small, medium and large. */
+    private String videoVolumeLabel() {
+        S[] names = {S.OFF, S.VOL_LOW, S.VOL_NORMAL};
+        return t(S.VIDEO_VOLUME) + "  ·  " + t(names[Math.max(0, Math.min(2, prefs.getInt("videoVolume", 2)))]);
+    }
+
+    /** Off, low (the level used up to 1.7.1) or normal, like ES-DE. */
+    private void applyVideoVolume() {
+        float[] v = {0f, 0.35f, 1f};
+        VideoPane.volume = v[Math.max(0, Math.min(2, prefs.getInt("videoVolume", 2)))];
+    }
+
+    private String tileFitLabel() {
+        S[] names = {S.FIT_CROP, S.FIT_STRETCH, S.FIT_WHOLE, S.FIT_AUTO};
+        return t(S.TILE_FIT) + "  ·  " + t(names[Math.max(0, Math.min(3, prefs.getInt("tileFit", 3)))]);
+    }
+
+    private String romIconLabel() {
+        return t(S.ROM_ICON_TILE) + "  ·  " + t(prefs.getBoolean("romIconTile", true) ? S.ROM_ICON_GAME : S.DISPLAY_COVER);
+    }
+
     private String tilePadLabel() {
         S[] names = {S.TILE_FILL, S.ZOOM_S, S.ZOOM_M, S.ZOOM_L};
         return t(S.TILE_PAD) + "  ·  " + t(names[Math.max(0, Math.min(3, shelfState.tilePad))]);
@@ -6069,6 +6123,94 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             });
         });
         d.show();
+    }
+
+    // ---- picture sources: the order between Pegasus packs, ES-DE and RetroArch, overall and per game ----
+
+    private void loadArtSources() {
+        Library.artOrder = Library.parseArtOrder(prefs.getString("artOrder", null));
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (java.util.Map.Entry<String, ?> e : prefs.getAll().entrySet())
+            if (e.getKey().startsWith("artSrc:") && e.getValue() instanceof String) m.put(e.getKey().substring(7), (String) e.getValue());
+        Library.artChoice = m;
+    }
+
+    private static String sourceName(String src) {
+        return src.equals(Library.PEGASUS) ? t(S.SRC_PEGASUS) : src.equals(Library.ESDE) ? "ES-DE" : "RetroArch";
+    }
+
+    private String artOrderLine() {
+        StringBuilder b = new StringBuilder();
+        for (String s : Library.artOrder) b.append(b.length() == 0 ? "" : " › ").append(sourceName(s));
+        return b.toString();
+    }
+
+    /** Every game looks for its pictures again and the screens redraw (the source order changed). */
+    private void artSourcesChanged() {
+        if (lib != null) for (Library.Platform p : lib.platforms) for (Library.Game g : p.games) g.forgetArt();
+        icons.forgetTiles();
+        top.reset();
+        shelf.invalidate();
+    }
+
+    private String artOrderLabel() { return t(S.ART_ORDER) + "  ·  " + artOrderLine(); }
+
+    /** The order as a list; A moves a source to the top. {@code row} is the settings row that shows the order. */
+    private void showArtOrderMenu(ShelfView.Menu parent, int row) {
+        ShelfView.Menu m = new ShelfView.Menu(t(S.ART_ORDER), null);
+        m.parent = parent;
+        String[] order = Library.artOrder;
+        for (int i = 0; i < order.length; i++) {
+            String src = order[i];
+            m.add((i + 1) + ".  " + sourceName(src), i == 0, () -> {
+                java.util.List<String> l = new java.util.ArrayList<>(java.util.Arrays.asList(Library.artOrder));
+                l.remove(src);
+                l.add(0, src);
+                Library.artOrder = l.toArray(new String[0]);
+                prefs.edit().putString("artOrder", String.join(",", l)).apply();
+                artSourcesChanged();
+                if (row >= 0 && row < parent.labels.size()) parent.labels.set(row, artOrderLabel());
+                showArtOrderMenu(parent, row);
+            }).hint(t(S.H_ART_ORDER));
+        }
+        m.sel = 0;
+        shelf.showMenu(m);
+    }
+
+    @Override public String artSourceLine(Library.Game g) {
+        String c = Library.artChoice.get(g.key());
+        return c == null ? t(S.ART_FOLLOW) : sourceName(c);
+    }
+
+    /** What one source has for this game: "Cover, Logo, Video", or "no pictures". */
+    private String sourceHas(Library.Game g, String src) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        for (String kind : new String[]{"box_front", "background", "logo"}) if (g.fromSource(src, kind) != null) l.add(picNoun(kind));
+        if (g.fromSource(src, "video") != null) l.add(t(S.DISPLAY_VIDEO));
+        return l.isEmpty() ? t(S.ART_NOTHING) : String.join(I18n.code().startsWith("zh") || I18n.code().equals("ja") ? "、" : ", ", l);
+    }
+
+    @Override public void onArtSource(Library.Game g, ShelfView.Menu parent) {
+        ShelfView.Menu m = new ShelfView.Menu(t(S.ART_SOURCE), g.title);
+        m.parent = parent;
+        String now = Library.artChoice.get(g.key());
+        m.add(t(S.ART_FOLLOW) + "  ·  " + artOrderLine(), now == null, () -> setArtSource(g, null)).hint(t(S.H_ART_SOURCE));
+        for (String src : Library.ART_SOURCES)
+            m.add(sourceName(src) + "  ·  " + sourceHas(g, src), src.equals(now), () -> setArtSource(g, src)).hint(t(S.H_ART_SOURCE));
+        shelf.showMenu(m);
+    }
+
+    private void setArtSource(Library.Game g, String src) {
+        java.util.Map<String, String> m = new java.util.HashMap<>(Library.artChoice);
+        if (src == null) { m.remove(g.key()); prefs.edit().remove("artSrc:" + g.key()).apply(); }
+        else { m.put(g.key(), src); prefs.edit().putString("artSrc:" + g.key(), src).apply(); }
+        Library.artChoice = m;
+        g.forgetArt();
+        icons.forget(g, null);
+        shelf.closeMenu();
+        top.reset();
+        shelf.invalidate();
+        onFocus(g);
     }
 
     @Override public void onDisplayModeChanged(Library.Game g) {

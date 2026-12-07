@@ -5,6 +5,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -31,6 +32,14 @@ final class Icons {
 
     private final PackageManager pm;
 
+    /** NDS/3DS tiles show the icon stored in the game (true) or the cover, like other platforms (false). */
+    static volatile boolean romIconTile = true;
+    /**
+     * How a cover that is not square fits a tile: 0 crop the edges, 1 stretch, 2 whole cover on a blurred copy,
+     * 3 auto (nearly square covers such as NDS and 3DS boxes, about 1.12 : 1, are stretched; the rest are cropped).
+     */
+    static volatile int tileFit = 3;
+
     Icons(Context c) {
         pm = c.getPackageManager();
         cacheDir = new File(c.getCacheDir(), "icons");
@@ -38,6 +47,12 @@ final class Icons {
         mem = new LruCache<String, Bitmap>(128 * 1024 * 1024) {
             @Override protected int sizeOf(String k, Bitmap b) { return b.getAllocationByteCount(); }
         };
+    }
+
+    /** Forgets every game tile, so they are drawn again (the tile setting changed). */
+    void forgetTiles() {
+        for (String k : mem.snapshot().keySet()) if (k.startsWith("tile:")) mem.remove(k);
+        missing.removeIf(k -> k.startsWith("tile:"));
     }
 
     /** Drops the pictures held in memory (a game is starting); they come back from the disk cache when needed. */
@@ -112,17 +127,18 @@ final class Icons {
         File own = g.ownMedia != null && new File(g.ownMedia, Library.COVER_ON_TILE).isFile() ? g.asset("box_front") : null;
         if (own != null && own.getPath().startsWith(g.ownMedia.getPath())) {
             Bitmap s = decode(own, 360);
-            if (s != null) return centerCropSquare(trimBorder(s), 256);
+            if (s != null) return fitSquare(trimBorder(s), 256);
         }
-        Bitmap b = romIconSync(g);
+        Bitmap b = romIconTile ? romIconSync(g) : null;
         if (b != null) return b;
         File f = g.asset("box_front");
         if (f == null) f = g.asset("background");
         if (f != null) {
             Bitmap s = decode(f, 360);
-            if (s != null) return centerCropSquare(trimBorder(s), 256);
+            if (s != null) return fitSquare(trimBorder(s), 256);
         }
-        return null;
+        // no cover: the icon inside the game is still better than nothing
+        return romIconTile ? null : romIconSync(g);
     }
 
     Bitmap romIconSync(Library.Game g) {
@@ -195,6 +211,33 @@ final class Icons {
         int step = Math.max(1, (y1 - y0) / 48);
         for (int y = y0; y <= y1; y += step) if (!blank(s.getPixel(x, y))) return false;
         return true;
+    }
+
+    /** A cover made square for a tile, the way Settings › Cover fit says. */
+    static Bitmap fitSquare(Bitmap s, int size) {
+        int w = s.getWidth(), h = s.getHeight();
+        if (w <= 0 || h <= 0) return centerCropSquare(s, size);
+        float ratio = w / (float) h;
+        int fit = tileFit == 3 ? (ratio >= 0.87f && ratio <= 1.15f ? 1 : 0) : tileFit;
+        if (fit == 0) return centerCropSquare(s, size);
+        if (fit == 1) {
+            // stretch, but never more than a quarter: a very wide or tall picture is cropped that far first
+            float r = w / (float) h;
+            if (r > 1.25f) { int cw = Math.round(h * 1.25f); s = Bitmap.createBitmap(s, (w - cw) / 2, 0, cw, h); }
+            else if (r < 0.8f) { int ch = Math.round(w / 0.8f); s = Bitmap.createBitmap(s, 0, (h - ch) / 2, w, ch); }
+            return Bitmap.createScaledBitmap(s, size, size, true);
+        }
+        // whole cover: a blurred, darker copy fills the square and the cover sits on it, all of it visible
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Bitmap small = Bitmap.createScaledBitmap(centerCropSquare(s, 64), 6, 6, true);
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+        c.drawBitmap(Bitmap.createScaledBitmap(small, size, size, true), 0, 0, p);
+        c.drawColor(0x33000000);
+        float k = Math.min(size / (float) w, size / (float) h);
+        float dw = w * k, dh = h * k;
+        c.drawBitmap(s, null, new android.graphics.RectF((size - dw) / 2, (size - dh) / 2, (size + dw) / 2, (size + dh) / 2), p);
+        return out;
     }
 
     static Bitmap centerCropSquare(Bitmap s, int size) {
