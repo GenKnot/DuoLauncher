@@ -403,7 +403,7 @@ Duo Launcher 一開始只是一個玩家幫自己的掌機做的啟動器，到�
 
 ## 遊戲庫
 
-- **自己找遊戲。** 會在內部儲存空間和記憶卡上找 `Roms` 資料夾；更多資料夾可以在「設定 → 主頁與遊戲庫 → 遊戲資料夾」裡新增。上一次掃描的結果會快取起來，所以主頁一秒就能開好，下一次掃描則在背景默默完成。
+- **自己找遊戲。** 會在內部儲存空間和記憶卡上找 `Roms` 資料夾；更多資料夾可以在「設定 → 主頁與遊戲庫 → 遊戲資料夾」裡新增。上一次掃描的結果會快取起來，所以主頁一秒就能開好，下一次掃描則在背景默默完成。第一次掃描（或匯入設定之後的那次）沒有快取可以先顯示，讀取畫面會寫出正在讀哪個資料夾、已經找到多少款遊戲，卡再大、機器再慢，也不會看起來像當機。
 - **支援的主機**：3DS、NDS、GBA（還有 GBA 震動版和改版資料夾）、GBC、GB、NES、SNES、N64、GameCube、Wii、Mega Drive、PlayStation 1/2/3、PSP、PS Vita 和 Switch，PS4、PS5、Xbox 360 和 Xbox Series 也有主機圖。Pegasus G 整合包裡的其他主機也都認得：Virtual Boy、Master System、Game Gear、32X、Mega-CD、Saturn、Dreamcast、NAOMI、PC Engine 及其 CD 版、PC-FX、Neo Geo CD、Neo Geo Pocket Color、WonderSwan 和 WonderSwan Color、Pokémon Mini、Atari Lynx、Atari 2600、Game & Watch、3DO、DOS 和街機。
 - **多光碟遊戲合成一款。** 同一個資料夾裡的 `Disc A/B`、`Disc 1/2`、`CD1/CD2`、`(Disc 2 of 3)`，或是 Pegasus 的 `files:` 清單，都會合併成一筆。RetroArch 和 DuckStation 會拿到一個包含所有光碟的 `.m3u` 播放清單，在遊戲裡就能換片。
 - **Android 遊戲和應用程式**：已安裝的 Android 遊戲會自動歸到它們自己的資料夾；其他應用程式（影音、瀏覽器……）可以加進「應用程式」資料夾。很多遊戲（尤其中國大陸版）沒在安裝包裡標明自己是遊戲，以前會跑到應用程式裡。「自動認出 Android 遊戲」（「設定 → 主頁與遊戲庫」，預設開啟）會依遊戲引擎（Unity、Unreal、Cocos、Godot、SDL 等）或開發商認出它們，放進 Android 遊戲。認錯的話，Y →「移到應用程式」或「移到安卓遊戲」就能移過去，而且會記住。

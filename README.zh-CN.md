@@ -403,7 +403,7 @@ Duo Launcher 一开始只是一个玩家给自己的掌机做的启动器，到�
 
 ## 游戏库
 
-- **自己找游戏。** 会在内部存储和 TF 卡上找 `Roms` 文件夹；更多文件夹可以在「设置 → 主页与游戏库 → 游戏文件夹」里添加。上一次扫描的结果会缓存下来，所以主页一秒就能打开，下一次扫描在后台悄悄完成。
+- **自己找游戏。** 会在内部存储和 TF 卡上找 `Roms` 文件夹；更多文件夹可以在「设置 → 主页与游戏库 → 游戏文件夹」里添加。上一次扫描的结果会缓存下来，所以主页一秒就能打开，下一次扫描在后台悄悄完成。第一次扫描（或导入配置之后的那次）没有缓存可以先显示，读取画面会写出正在读哪个文件夹、已经找到多少个游戏，卡再大、机器再慢，也不会看起来像卡住了。
 - **支持的主机**：3DS、NDS、GBA（还有 GBA 震动版和改版文件夹）、GBC、GB、NES、SNES、N64、GameCube、Wii、Mega Drive、PlayStation 1/2/3、PSP、PS Vita 和 Switch，PS4、PS5、Xbox 360 和 Xbox Series 也有主机图。Pegasus G 整合包里的其他主机也都认得：Virtual Boy、Master System、Game Gear、32X、Mega-CD、Saturn、Dreamcast、NAOMI、PC Engine 及其 CD 版、PC-FX、Neo Geo CD、Neo Geo Pocket Color、WonderSwan 和 WonderSwan Color、Pokémon Mini、Atari Lynx、Atari 2600、Game & Watch、3DO、DOS 和街机。
 - **多碟游戏合成一个。** 同一文件夹里的 `Disc A/B`、`Disc 1/2`、`CD1/CD2`、`(Disc 2 of 3)`，或者 Pegasus 的 `files:` 列表，都会合成一条。RetroArch 和 DuckStation 会拿到一个包含所有碟的 `.m3u` 播放列表，游戏里就能换碟。
 - **安卓游戏和应用**：装好的安卓游戏会自动归到自己的文件夹；其他应用（视频、浏览器……）可以加进「应用」文件夹。很多游戏（尤其国内版）没在安装包里写自己是游戏，以前会跑到应用里。「自动认出安卓游戏」（「设置 → 主页与游戏库」，默认打开）会按游戏引擎（Unity、Unreal、Cocos、Godot、SDL 等）或开发商认出它们，放进安卓游戏。认错了的话，Y →「移到应用」或「移到安卓游戏」就能挪过去，并且会记住。
