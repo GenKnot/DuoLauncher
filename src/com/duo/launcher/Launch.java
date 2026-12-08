@@ -147,4 +147,24 @@ final class Launch {
         it.addFlags(flags);
         return it;
     }
+
+    /**
+     * A folder link ("content://…externalstorage…/tree/X/document/X/game.cci") only opens in an emulator that was
+     * given folder X, or a folder above it, in its own settings. Azahar builds take nothing else (a one-file link
+     * makes them crash), so a build that was given another folder (Azahar RF pointed at a different games folder)
+     * cannot open the game: the folder it needs, to tell the player, or null when access is there or unknown.
+     */
+    static String missingAccess(android.content.Context c, Intent it, Library.Game g) {
+        Uri data = it.getData();
+        ComponentName cn = it.getComponent();
+        if (data == null || cn == null || g.path == null || !"com.android.externalstorage.documents".equals(data.getAuthority())) return null;
+        try {
+            int uid = c.getPackageManager().getApplicationInfo(cn.getPackageName(), 0).uid;
+            int r = c.checkUriPermission(data, 0, uid, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (r == android.content.pm.PackageManager.PERMISSION_GRANTED) return null;
+        } catch (Exception e) {
+            return null;
+        }
+        return g.path.getParent();
+    }
 }

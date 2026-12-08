@@ -61,7 +61,12 @@ final class Library {
             return consoleType(system.isEmpty() ? name : system);
         }
         String backdropType() { return bgArt != null ? bgArt : type(); }
-        int accent() { return color != 0 ? color : Palette.folder(type(), platformColor(type())); }
+        int accent() {
+            if (color != 0) return color;
+            // shortcuts share the Apps picture, so a colour of their own tells the two folders apart
+            if ("SHORTCUTS".equals(system)) return Palette.folder("shortcuts", 0xFFB45FA8);
+            return Palette.folder(type(), platformColor(type()));
+        }
         boolean isCustom() { return system.equals("CUSTOM"); }
     }
 
@@ -90,6 +95,11 @@ final class Library {
         private final Map<String, File> resolved = new HashMap<>();
 
         /** Stable id for settings and recents; scanned games include their folder since names may repeat. */
+        /** For an entry in the Shortcuts folder: the shortcut's id (its file is "package/id"). */
+        String shortcutId() {
+            return platform != null && "SHORTCUTS".equals(platform.system) && pkg != null && file != null && file.startsWith(pkg + "/") ? file.substring(pkg.length() + 1) : null;
+        }
+
         String key() { return scanned ? platform.name + "/" + relDir + "/" + file : platform.name + "/" + file; }
 
         boolean scanned;             // found by scanning rather than listed in Pegasus metadata
@@ -106,24 +116,20 @@ final class Library {
 
         /**
          * Artwork lookup, first hit wins: the player's own pictures (chosen by hand, AI, fetched online), then the
-         * frontends in the order chosen for this game or in Settings (Pegasus pack, ES-DE, RetroArch), then
-         * covers|images|boxart/ next to the ROM.
+         * sources in the order chosen for this game or in Settings (Pegasus pack, ES-DE, RetroArch, and a picture
+         * named like the game beside it or in covers|images|boxart/).
          */
         synchronized File asset(String kind) {
             if (resolved.containsKey(kind)) return resolved.get(kind);
             File f = ownMedia == null ? null : findImage(ownMedia, aliases(kind));
             if (f == null && dir != null) {
                 f = explicit(OWN, kind);
+                // Y › picture source picked one source for this very game; otherwise Settings › picture sources
+                String picked = artChoice.get(key());
+                if (f == null && picked != null && !picked.equals(OWN)) f = fromSource(picked, kind);
                 for (String src : artOrder(this)) {
                     if (f != null) break;
                     f = fromSource(src, kind);
-                }
-                if (f == null && kind.equals("box_front")) {
-                    String base = new File(baseName()).getName();
-                    for (String sub : new String[]{"covers", "images", "boxart"}) {
-                        f = exact(new File(dir, sub), base, base + "-image", base + "-thumb");
-                        if (f != null) break;
-                    }
                 }
             }
             resolved.put(kind, f);
@@ -145,6 +151,17 @@ final class Library {
                     return f != null ? f : esdeArt(this, kind);
                 }
                 case RETROARCH: return raArt(this, kind);
+                case SAMENAME: {
+                    // "Zelda.gba" with "Zelda.png" beside it, or in a covers / images / boxart folder next to it
+                    if (!kind.equals("box_front")) return null;
+                    String base = new File(baseName()).getName();
+                    File f = exact(dir, base);
+                    for (String sub : new String[]{"covers", "images", "boxart"}) {
+                        if (f != null) break;
+                        f = exact(new File(dir, sub), base, base + "-image", base + "-thumb");
+                    }
+                    return f;
+                }
                 default: return null;
             }
         }
@@ -163,9 +180,9 @@ final class Library {
 
     // ---- where pictures come from: the order between the frontends a pack or the card has art for ----
 
-    static final String PEGASUS = "pegasus", ESDE = "esde", RETROARCH = "retroarch";
+    static final String PEGASUS = "pegasus", ESDE = "esde", RETROARCH = "retroarch", SAMENAME = "samename";
     static final String ES = "es:", OWN = "own:";
-    static final String[] ART_SOURCES = {PEGASUS, ESDE, RETROARCH};
+    static final String[] ART_SOURCES = {PEGASUS, ESDE, RETROARCH, SAMENAME};
     /** Settings › picture sources, first one wins. */
     static volatile String[] artOrder = ART_SOURCES.clone();
     /** Per game (key): the one source to look at first. */
@@ -181,7 +198,7 @@ final class Library {
         return l.toArray(new String[0]);
     }
 
-    /** "pegasus,esde,retroarch" from the settings, with any missing source added at the end. */
+    /** "pegasus,esde,retroarch,samename" from the settings, with any missing source added at the end. */
     static String[] parseArtOrder(String saved) {
         List<String> l = new ArrayList<>();
         if (saved != null) for (String s : saved.split(",")) if (Arrays.asList(ART_SOURCES).contains(s) && !l.contains(s)) l.add(s);
@@ -955,7 +972,7 @@ final class Library {
             "io.github.borked3ds.android", "com.explusalpha.GbaEmu", "com.explusalpha.GbcEmu", "com.explusalpha.NesEmu",
             "com.explusalpha.Snes9xPlus", "com.explusalpha.MdEmu", "com.explusalpha.NgpEmu", "com.explusalpha.NeoEmu",
             "com.explusalpha.MsxEmu", "com.explusalpha.Saturn", "com.explusalpha.C64Emu", "com.explusalpha.SwanEmu",
-            "com.explusalpha.LynxEmu", "com.explusalpha.A2600Emu", "com.explusalpha.PceEmu", "com.PceEmu",
+            "com.explusalpha.LynxEmu", "com.explusalpha.A2600Emu", "com.explusalpha.PceEmu", "com.PceEmu", "com.explusalpha.SaturnEmu",
             "io.recompiled.redream", "org.devmiyax.yabasanshioro2.pro", "org.devmiyax.yabasanshioro2", "org.easyrpg.player",
             "xyz.aethersx2.android", "xyz.nethersx2.android", "org.yuzu.yuzu_emu", "org.sudachi.sudachi_emu", "org.citron.citron_emu",
             "skyline.emu", "com.winlator", "com.magneticchen.daijishou", "org.es_de.frontend", "com.ylm.launcher", "com.ylm.game",
@@ -970,7 +987,90 @@ final class Library {
     }
 
     private static boolean isGame(ApplicationInfo ai) {
-        return ai.category == ApplicationInfo.CATEGORY_GAME || (ai.flags & ApplicationInfo.FLAG_IS_GAME) != 0;
+        if (asGame.contains(ai.packageName)) return true;
+        if (asApp.contains(ai.packageName)) return false;
+        return ownGame(ai);
+    }
+
+    /** Whether the app itself says it is a game, whatever the player moved. */
+    static boolean markedGame(Context ctx, String pkg) {
+        try {
+            return ownGame(ctx.getPackageManager().getApplicationInfo(pkg, 0));
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    /** Guess games that don't say so (many Chinese releases leave the game category out): off in settings if it guesses wrong. */
+    static volatile boolean guessGames = true;
+
+    private static boolean ownGame(ApplicationInfo ai) {
+        if (ai.category == ApplicationInfo.CATEGORY_GAME || (ai.flags & ApplicationInfo.FLAG_IS_GAME) != 0) return true;
+        return guessGames && looksLikeGame(ai);
+    }
+
+    // package names that only game studios use
+    private static final String[] GAME_PKG = {"com.tencent.tmgp.", "com.mihoyo.", "com.miHoYo.", "com.hypergryph.", "com.supercell.",
+            "com.mojang.", "com.gameloft.", "com.kurogame.", "com.papegames.", "com.yostar.", "com.sunborn.", "com.lilithgame.",
+            "com.lilithgames.", "com.ea.game.", "com.ea.games.", "com.rockstargames.", "com.square_enix.", "com.netease.l", "com.netease.g",
+            "com.netease.dwrg", "com.netease.mrzh", "com.netease.onmyoji", "com.netease.sky", "com.tencent.ig", "com.pubg.", "com.garena.game", "com.galalab."};
+    // files only game engines ship (Unity, Unreal, Cocos, Godot, libGDX, GameMaker, Ren'Py, LÖVE, SDL, FMOD sound, Lua game scripting, APKVision ports)
+    private static final String[] GAME_LIBS = {"libunity.so", "libil2cpp.so", "libUE4.so", "libUnreal.so", "libcocos2dcpp.so",
+            "libcocos2djs.so", "libcocos2dlua.so", "libcocos.so", "libgodot_android.so", "libgdx.so", "libyoyo.so", "librenpython.so",
+            "libfmod.so", "libfmodex.so", "libfmodstudio.so", "libxlua.so", "libtolua.so", "libslua.so", "libSDL2.so", "libSDL3.so", "liblove.so",
+            "libAPKVISION.so", "libapkvisionorg.so"};
+    private static final java.util.Map<String, Boolean> guessed = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean looksLikeGame(ApplicationInfo ai) {
+        if ((ai.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) return false;
+        String key = ai.packageName + "|" + ai.sourceDir;  // the path changes when the app is updated
+        Boolean known = guessed.get(key);
+        if (known != null) return known;
+        boolean r = guessGame(ai);
+        guessed.put(key, r);
+        return r;
+    }
+
+    private static boolean guessGame(ApplicationInfo ai) {
+        String pkg = ai.packageName;
+        for (String p : GAME_PKG) if (pkg.startsWith(p)) return true;
+        for (String part : pkg.split("\\.")) if (part.equals("game") || part.equals("games")) return true;
+        Set<String> libs = new HashSet<>(Arrays.asList(GAME_LIBS));
+        if (ai.nativeLibraryDir != null) {
+            String[] names = new File(ai.nativeLibraryDir).list();
+            if (names != null) for (String n : names) if (libs.contains(n)) return true;
+        }
+        List<String> apks = new ArrayList<>();
+        if (ai.sourceDir != null) apks.add(ai.sourceDir);
+        if (ai.splitSourceDirs != null) apks.addAll(Arrays.asList(ai.splitSourceDirs));
+        for (String apk : apks) {
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(apk)) {
+                java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries();
+                while (en.hasMoreElements()) {
+                    String n = en.nextElement().getName();
+                    if (n.startsWith("assets/bin/Data/")) return true;  // Unity's game data
+                    if (n.startsWith("lib/") && libs.contains(n.substring(n.lastIndexOf('/') + 1))) return true;
+                }
+            } catch (Exception ignored) { }
+        }
+        return false;
+    }
+
+    /** The player's word over the app's own: apps moved into Android games, and games moved out to Apps. */
+    static volatile Set<String> asGame = new HashSet<>(), asApp = new HashSet<>();
+
+    /** Every launchable package with its version, to notice an app installed, updated or removed while away. */
+    static String appsStamp(Context ctx) {
+        PackageManager pm = ctx.getPackageManager();
+        List<String> out = new ArrayList<>();
+        for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+            String pkg = ri.activityInfo.packageName;
+            long t = 0;
+            try { t = pm.getPackageInfo(pkg, 0).lastUpdateTime; } catch (PackageManager.NameNotFoundException ignored) { }
+            out.add(pkg + ":" + t);
+        }
+        java.util.Collections.sort(out);
+        return String.join(",", out);
     }
 
     /** Launchable apps that are not games, for the "choose apps" setting: {label, package}. */
@@ -998,7 +1098,7 @@ final class Library {
             ApplicationInfo ai = ri.activityInfo.applicationInfo;
             String pkg = ai.packageName;
             if (hiddenApp(pkg, pm) || pkg.equals(ctx.getPackageName()) || !seen.add(pkg)) continue;
-            Platform target = isGame(ai) ? games : shownApps.contains(pkg) ? apps : null;
+            Platform target = isGame(ai) ? games : shownApps.contains(pkg) || asApp.contains(pkg) ? apps : null;
             if (target == null) continue;
             Game g = new Game();
             g.pkg = pkg;
@@ -1011,6 +1111,27 @@ final class Library {
             p.games.sort((a, b) -> col.compare(a.title, b.title));
             if (!p.games.isEmpty()) lib.platforms.add(p);
         }
+        // shortcuts other apps pinned here (Winlator, DroidDeck…), newest first; only while this is the home screen
+        Platform cuts = new Platform();
+        cuts.name = cuts.system = "SHORTCUTS";
+        for (android.content.pm.ShortcutInfo s : Shortcuts.pinned(ctx)) {
+            Game g = new Game();
+            g.pkg = s.getPackage();
+            g.file = s.getPackage() + "/" + s.getId();
+            CharSequence label = s.getShortLabel() != null ? s.getShortLabel() : s.getLongLabel();
+            g.title = label != null ? label.toString() : s.getId();
+            g.platform = cuts;
+            cuts.games.add(g);
+        }
+        for (String[] f : Shortcuts.own(ctx)) {
+            Game g = new Game();
+            g.pkg = f[1];
+            g.file = f[1] + "/" + Shortcuts.OWN + f[0];
+            g.title = f[2];
+            g.platform = cuts;
+            cuts.games.add(g);
+        }
+        if (!cuts.games.isEmpty()) lib.platforms.add(cuts);
     }
 
     /** Display order: by system, Pegasus collections next to the system they belong to. */
@@ -1045,6 +1166,7 @@ final class Library {
                 p.games.removeIf(g -> g.file == null || !g.path.isFile());
                 // games copied in later without a metadata entry still show up
                 Set<String> listed = new HashSet<>(p.listedFiles);
+                for (Game g : p.games) listed.add(g.file);   // incl. an "x.cci" entry found as "x.zcci"
                 List<Game> extra = new ArrayList<>();
                 for (File f : fs) {
                     String n = f.getName();
@@ -1111,6 +1233,17 @@ final class Library {
      * copied: the first file that exists is used, and listed files that are not there are no extra discs.
      */
     private static void useExistingFile(Game g, File dir) {
+        if (g.file != null && !g.path.isFile()) {
+            // a 3DS game compressed by Azahar after the pack was made: "x.cci" is now "x.zcci", same game
+            String ext = extension(g.file);
+            if (ext.equals("cci") || ext.equals("cxi") || ext.equals("cia") || ext.equals("3dsx")) {
+                String z = g.file.substring(0, g.file.length() - ext.length()) + "z" + ext;
+                if (new File(dir, z).isFile()) {
+                    g.file = z;
+                    g.path = new File(dir, z);
+                }
+            }
+        }
         if (g.file == null || g.discs.isEmpty()) return;
         g.discs.removeIf(d -> !new File(dir, d).isFile());
         if (g.path.isFile() || g.discs.isEmpty()) return;
@@ -1353,6 +1486,7 @@ final class Library {
             case "XBOX": return "Xbox";
             case "ANDROID": return I18n.t(I18n.S.ANDROID_GAMES);
             case "APPS": return I18n.t(I18n.S.APPS);
+            case "SHORTCUTS": return I18n.t(I18n.S.SHORTCUTS);
             default: return n;
         }
     }
@@ -1421,7 +1555,7 @@ final class Library {
             case "XBOX360": case "X360": return "xbox360";
             case "XBOX": case "XBOXSERIES": case "XBOXSERIESX": case "XSX": return "xboxsx";
             case "ANDROID": return "android";
-            case "APPS": return "apps";
+            case "APPS": case "SHORTCUTS": return "apps";
             case "NES": case "SNES": case "N64": case "MD": case "PS1": case "PS2": case "PS3": case "PS4": case "PS5":
             case "PSP": case "PSV": case "SWITCH":
                 return u.toLowerCase(Locale.ROOT);
@@ -1649,6 +1783,8 @@ final class Library {
         for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
             String pkg = ri.activityInfo.packageName;
             if (!seen.add(pkg) || known.contains(pkg)) continue;
+            // a single game wrapped in an emulator (APKVision's Celeste, Hades…) opens straight into its game: not a fork
+            if (ri.activityInfo.name.startsWith("com.apkvision.")) continue;
             for (int f = 0; f < FAMILIES.length; f++) {
                 try {
                     pm.getActivityInfo(new android.content.ComponentName(pkg, FAMILIES[f][1]), 0);
@@ -1899,6 +2035,81 @@ final class Library {
         if (system == null || system.isEmpty()) return null;
         for (String[] o : allOptions(system)) if (installed(pm, o[2])) return o[1];
         return null;
+    }
+
+    /**
+     * The well-known RetroArch cores for each system, shown first under Another core…: "Label:core|Label:core" where core
+     * is the file name without "_libretro_android.so". Every other core is in {@link RaCores}, found by searching. Which
+     * are downloaded can't be seen (RetroArch keeps them in its private folder), so RetroArch says if one is missing.
+     */
+    private static final String[][] RA_CORES = {
+            {"GB GBC", "Gambatte:gambatte|mGBA:mgba|SameBoy:sameboy|Gearboy:gearboy|TGB Dual:tgbdual|VBA-M:vbam"},
+            {"GBA", "mGBA:mgba|gpSP:gpsp|VBA-M:vbam|VBA Next:vba_next|Meteor:meteor"},
+            {"NES", "FCEUmm:fceumm|Nestopia:nestopia|Mesen:mesen|QuickNES:quicknes"},
+            {"SNES", "Snes9x:snes9x|Snes9x 2010:snes9x2010|Snes9x 2005:snes9x2005|Snes9x 2005 Plus:snes9x2005_plus|bsnes:bsnes"},
+            {"N64", "Mupen64Plus-Next:mupen64plus_next_gles3|Mupen64Plus-Next GLES2:mupen64plus_next_gles2|ParaLLEl N64:parallel_n64"},
+            {"NDS", "melonDS DS:melondsds|melonDS:melonds|DeSmuME:desmume|DeSmuME 2015:desmume2015"},
+            {"MD SMS GG SEGACD 32X", "Genesis Plus GX:genesis_plus_gx|Genesis Plus GX Wide:genesis_plus_gx_wide|PicoDrive:picodrive|BlastEm:blastem|Gearsystem:gearsystem"},
+            {"PS1", "PCSX ReARMed:pcsx_rearmed|SwanStation:swanstation|Beetle PSX:mednafen_psx|Beetle PSX HW:mednafen_psx_hw"},
+            {"PSP", "PPSSPP:ppsspp"},
+            {"NGC WII", "Dolphin:dolphin"},
+            {"DC NAOMI", "Flycast:flycast"},
+            {"SATURN", "Yaba Sanshiro:yabasanshiro|Yabause:yabause|Beetle Saturn:mednafen_saturn|Kronos:kronos"},
+            {"PCE PCECD", "Beetle PCE Fast:mednafen_pce_fast|Beetle PCE:mednafen_pce|Beetle SuperGrafx:mednafen_supergrafx"},
+            {"PCFX", "Beetle PC-FX:mednafen_pcfx"},
+            {"NEOGEOCD", "NeoCD:neocd|FinalBurn Neo:fbneo"},
+            {"NGPC", "Beetle NeoPop:mednafen_ngp|RACE:race"},
+            {"WS WSC", "Beetle Cygne:mednafen_wswan"},
+            {"VB", "Beetle VB:mednafen_vb"},
+            {"POKEMINI", "PokeMini:pokemini"},
+            {"LYNX", "Handy:handy|Beetle Lynx:mednafen_lynx"},
+            {"ATARI", "Stella 2014:stella2014|Stella:stella"},
+            {"ATARI5200", "a5200:a5200|Atari800:atari800"},
+            {"ATARI7800", "ProSystem:prosystem"},
+            {"GW", "Game & Watch:gw"},
+            {"3DO", "Opera:opera"},
+            {"DOS", "DOSBox Pure:dosbox_pure|DOSBox-core:dosbox_core|DOSBox-SVN:dosbox_svn"},
+            {"ARCADE CPS1 CPS2 CPS3 MODEL2", "FinalBurn Neo:fbneo|MAME 2003-Plus:mame2003_plus|MAME 2003:mame2003|MAME 2010:mame2010|MAME 2000:mame2000|MAME:mame|FB Alpha 2012:fbalpha2012"},
+            {"MSX", "blueMSX:bluemsx|fMSX:fmsx"},
+            {"PICO8", "FAKE-08:fake08|Retro8:retro8"},
+            {"J2ME", "FreeJ2ME:freej2me"},
+            {"EASYRPG", "EasyRPG:easyrpg"},
+            {"OPENBOR", ""},
+    };
+
+    /**
+     * {label, core} for Another core…: the well-known cores for this system that the Android build of RetroArch
+     * offers; the rest are found by searching {@link #allCores}.
+     */
+    static List<String[]> cores(String system) {
+        Set<String> onAndroid = new HashSet<>();
+        for (String[] c : RaCores.ALL) onAndroid.add(c[0]);
+        List<String[]> out = new ArrayList<>();
+        for (String[] row : RA_CORES) {
+            if (!(" " + row[0] + " ").contains(" " + system + " ")) continue;
+            for (String item : row[1].split("\\|")) {
+                int c = item.lastIndexOf(':');
+                if (c > 0 && onAndroid.contains(item.substring(c + 1))) out.add(new String[]{item.substring(0, c), item.substring(c + 1)});
+            }
+        }
+        return out;
+    }
+
+    /** Every core RetroArch for Android offers, {core, name, systems, what it runs}: this system's first, then the rest. */
+    static List<String[]> allCores(String system) {
+        List<String[]> mine = new ArrayList<>(), rest = new ArrayList<>();
+        for (String[] c : RaCores.ALL) (system != null && (" " + c[2] + " ").contains(" " + system + " ") ? mine : rest).add(c);
+        Collator co = Collator.getInstance(Locale.ROOT);
+        mine.sort((a, b) -> co.compare(a[1], b[1]));
+        rest.sort((a, b) -> co.compare(a[1], b[1]));
+        mine.addAll(rest);
+        return mine;
+    }
+
+    /** A core name typed by hand ("mgba", "mgba_libretro_android.so"), cleaned; null when it can't be one. */
+    static String coreName(String typed) {
+        String s = typed == null ? "" : typed.trim().toLowerCase(Locale.ROOT).replace(".so", "").replace("_android", "").replace("_libretro", "");
+        return s.matches("[a-z0-9_]{2,40}") ? s : null;
     }
 
     private static void ra(List<String[]> o, String label, String core) {

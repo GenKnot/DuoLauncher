@@ -16,6 +16,11 @@ final class ChipsView extends View {
     private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
 
+    /** The key hints at the corner of the upper screen are switched off (Settings › Look and sound › Key bar). */
+    static volatile boolean keyHintsOff;
+    /** This row shows keys ("A  Play"), so it obeys keyHintsOff. */
+    boolean keys;
+
     ChipsView(Context c, boolean alignRight) {
         super(c);
         this.alignRight = alignRight;
@@ -62,6 +67,7 @@ final class ChipsView extends View {
     }
 
     @Override protected void onDraw(Canvas c) {
+        if (keys && keyHintsOff) return;
         float x = alignRight ? getWidth() - total() - 1 : (getWidth() - total()) / 2;
         float top = 1, bottom = 1 + h(), cy = (top + bottom) / 2;
         int bg = dark ? 0x33FFFFFF : 0x14203040, fg = dark ? 0xFFFFFFFF : 0xFF2A3644;

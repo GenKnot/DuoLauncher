@@ -56,7 +56,14 @@ final class TopView extends ViewGroup {
     private int crossFollow;
     /** Channel pages: a quiet room with a floor; the chosen thing on a round stand, notes and games floating round it. */
     private final Plaza plaza;
+    /** Channel pages, game page: what is drawn over the picture when it fills the screen (layout B). */
+    private final View plazaFront;
     private boolean plazaGame;
+    /** Channel pages, the game page's layout: 0 picture beside the text, 1 picture filling the screen, 2 cover in the middle. */
+    static int gameLayout = 1;
+    static final int GAME_SIDE = 0, GAME_POSTER = 1, GAME_CENTER = 2;
+    /** The game page layout in use: the handheld style always has the cover in the middle. */
+    static int layoutNow() { return ShelfView.handheld ? GAME_CENTER : gameLayout; }
     /** Set just before showPlatform: extra notes and games for the plaza (most played, last played). */
     private String[] plazaExtra;
     private List<Library.Game> plazaGames;
@@ -115,6 +122,11 @@ final class TopView extends ViewGroup {
 
         plaza = new Plaza(c);
         plaza.setVisibility(GONE);
+        plazaFront = new View(c) {
+            @Override protected void onDraw(Canvas cv) {
+                if (plaza.getVisibility() == VISIBLE && plazaGame && layoutNow() == GAME_POSTER) plaza.drawFront(cv);
+            }
+        };
         crossBg = new CrossBg(c);
         crossBg.setVisibility(GONE);
         shade = new View(c) {
@@ -158,13 +170,15 @@ final class TopView extends ViewGroup {
         info.setVisibility(GONE);
         chips = new ChipsView(c, false);
         hints = new ChipsView(c, true);
+        hints.keys = true;
         status = new StatusView(c);
+        status.onWidth = () -> { if (plaza != null) { plaza.invalidate(); plazaFront.invalidate(); } };
         saver = new SaverView(c);
         stats = new StatsView(c, icons);
         video = new VideoPane(c);
         video.setCallbacks(() -> hero.animate().alpha(0f).setDuration(450).start(),
                 () -> hero.animate().alpha(1f).setDuration(250).start());
-        for (View v : new View[]{plaza, crossBg, dots, bg, scrim, hero, video, shade, title, chips, info, desc, hints, stats, status, message, saver}) addView(v);
+        for (View v : new View[]{plaza, crossBg, dots, bg, scrim, hero, video, plazaFront, shade, title, chips, info, desc, hints, stats, status, message, saver}) addView(v);
 
         tilt = ObjectAnimator.ofFloat(hero, "rotationY", -10f, 10f);
         tilt.setDuration(4200);
@@ -246,7 +260,7 @@ final class TopView extends ViewGroup {
         info.measure(MeasureSpec.makeMeasureSpec(textW, ex), MeasureSpec.makeMeasureSpec(h, at));
         int mw = (int) (msgLayout == MSG_QR ? Math.min(960 * u, w * 0.5f) : msgLayout == MSG_TEXT ? Math.min(1400 * u, w - 80 * u) : w - 300 * u);
         if (msgLayout != MSG_LOGO) message.setTextSize(TypedValue.COMPLEX_UNIT_PX, 34 * ts);
-        message.measure(MeasureSpec.makeMeasureSpec(mw, ex), MeasureSpec.makeMeasureSpec(h, at));
+        message.measure(MeasureSpec.makeMeasureSpec(mw, ex), MeasureSpec.makeMeasureSpec(msgLayout == MSG_TEXT ? h - (int) (220 * u) : h, at));
         chips.measure(MeasureSpec.makeMeasureSpec(w, ex), MeasureSpec.makeMeasureSpec(h, at));
         hints.measure(MeasureSpec.makeMeasureSpec(w, ex), MeasureSpec.makeMeasureSpec(h, at));
         status.measure(MeasureSpec.makeMeasureSpec((int) (420 * u), ex), MeasureSpec.makeMeasureSpec((int) (56 * u), ex));
@@ -254,16 +268,17 @@ final class TopView extends ViewGroup {
             plaza.frame(w, h, u);
             RectF f = plaza.inner;
             if (plazaGame) {
-                for (View v : new View[]{bg, video, hero}) v.measure(MeasureSpec.makeMeasureSpec((int) f.width(), ex), MeasureSpec.makeMeasureSpec((int) f.height(), ex));
+                int pw = layoutNow() == GAME_CENTER ? 0 : (int) f.width(), ph = layoutNow() == GAME_CENTER ? 0 : (int) f.height();
+                for (View v : new View[]{bg, video, hero}) v.measure(MeasureSpec.makeMeasureSpec(pw, ex), MeasureSpec.makeMeasureSpec(ph, ex));
             } else hero.measure(MeasureSpec.makeMeasureSpec((int) f.width(), ex), MeasureSpec.makeMeasureSpec((int) f.height(), ex));
-            status.measure(MeasureSpec.makeMeasureSpec((int) (400 * u), ex), MeasureSpec.makeMeasureSpec((int) (52 * u), ex));
+            status.measure(MeasureSpec.makeMeasureSpec((int) (520 * u), ex), MeasureSpec.makeMeasureSpec((int) (56 * u), ex));
         }
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int w = r - l, h = b - t;
         float u = unit(w, h);
-        for (View v : new View[]{plaza, crossBg, shade, dots, bg, scrim, saver, stats}) v.layout(0, 0, w, h);
+        for (View v : new View[]{plaza, plazaFront, crossBg, shade, dots, bg, scrim, saver, stats}) v.layout(0, 0, w, h);
         if (overlay != null) {
             overlay.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
             overlay.layout(0, 0, w, h);
@@ -296,7 +311,8 @@ final class TopView extends ViewGroup {
             RectF f = plaza.inner;
             if (plazaGame) for (View v : new View[]{bg, video}) place(v, (int) f.left, (int) f.top);
             place(hero, (int) f.left, (int) f.top);
-            place(status, (int) (w - 445 * u), (int) (52 * u));
+            // the status view's right edge sits a pill's padding inside the pill's right end (W - 36)
+            place(status, (int) (w - (36 + Plaza.STATUS_PAD + 6) * u) - status.getMeasuredWidth(), (int) (50 * u));
             return;
         }
         if (crossBg.getVisibility() != VISIBLE) return;
@@ -413,6 +429,7 @@ final class TopView extends ViewGroup {
         plazaGames = null;
         plaza.set(k);
         plaza.setVisibility(VISIBLE);
+        plazaFront.invalidate();
         for (View v : new View[]{dots, scrim, shade, chips, title, desc, hints}) v.setVisibility(GONE);
         setBackgroundColor(WiiLook.pageTop());
         status.dark = Palette.dark;
@@ -425,7 +442,7 @@ final class TopView extends ViewGroup {
             for (View v : new View[]{bg, video}) {
                 v.setClipToOutline(true);
                 v.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                    @Override public void getOutline(View vv, android.graphics.Outline o) { o.setRoundRect(0, 0, vv.getWidth(), vv.getHeight(), 24 * unit(getWidth(), getHeight())); }
+                    @Override public void getOutline(View vv, android.graphics.Outline o) { o.setRoundRect(0, 0, vv.getWidth(), vv.getHeight(), layoutNow() == GAME_POSTER ? 0 : 24 * unit(getWidth(), getHeight())); }
                 });
             }
             video.setFill(true);
@@ -436,6 +453,9 @@ final class TopView extends ViewGroup {
         }
         requestLayout();
     }
+
+    /** Redraws the key hints after they were switched on or off. */
+    void refreshKeyHints() { hints.invalidate(); }
 
     /** The label of the Play button (from the hints of the game shown), or null. */
     private String hintsPlay;
@@ -475,7 +495,36 @@ final class TopView extends ViewGroup {
 
         Plaza(Context c) { super(c); }
 
-        void set(Content c) { k = c; invalidate(); }
+        void set(Content c) { k = c; descLine = 0; descLines = null; invalidate(); }
+
+        static final float STATUS_PAD = 34;
+        private static final float PLAY_H = 104, DESC_SIZE = 30, DESC_LH = 48, DESC_PAD = 34;
+        /** The description wrapped to the card (worked out once per width), the first line shown and how many fit. */
+        private List<String> descLines;
+        private float descW;
+        private int descLine, descVisible;
+
+        /** Moves the description one line; false at either end, or when it all fits. */
+        boolean scrollDesc(int dir) {
+            if (descLines == null) return false;
+            int max = Math.max(0, descLines.size() - descVisible);
+            int n = Math.max(0, Math.min(max, descLine + dir));
+            if (n == descLine) return false;
+            descLine = n;
+            invalidate();
+            return true;
+        }
+
+        /** Every line of {@code s} in {@code maxW}; its own line breaks kept. */
+        private List<String> wrapAll(String s, float maxW, float size) {
+            List<String> out = new ArrayList<>();
+            for (String para : s.split("\n")) {
+                if (para.trim().isEmpty()) { if (!out.isEmpty()) out.add(""); continue; }
+                out.addAll(wrap(para.trim(), maxW, size, false, Integer.MAX_VALUE));
+            }
+            while (!out.isEmpty() && out.get(out.size() - 1).isEmpty()) out.remove(out.size() - 1);
+            return out;
+        }
         void tint(int color) { tint = color; }
 
         private float U, W, H;
@@ -483,9 +532,29 @@ final class TopView extends ViewGroup {
         /** Works out the areas for a screen this size (design units: 1080 high, as wide as the screen's shape). */
         void frame(int w, int h, float u) {
             U = u; W = w / u; H = h / u;
-            if (plazaGame) {
-                float fw = W * 0.54f - 50, fh = Math.min(fw * 0.62f, H - 470);
-                fw = Math.min(fw, fh / 0.62f);
+            if (ShelfView.handheld) {
+                // handheld home: the picture alone in the middle, the name and a line under it
+                if (plazaGame) {
+                    float ch = H * 0.62f;
+                    frameR.set((W / 2 - ch * 0.9f) * u, 120 * u, (W / 2 + ch * 0.9f) * u, (120 + ch) * u);
+                } else frameR.set((W / 2 - 600) * u, 110 * u, (W / 2 + 600) * u, (H - 300) * u);  // wide enough for the recent games fanned out
+                inner.set(frameR);
+                return;
+            }
+            if (plazaGame && layoutNow() == GAME_POSTER) {
+                // the picture fills the screen; the words are drawn over its darkened lower part
+                frameR.set(0, 0, w, h);
+                inner.set(frameR);
+            } else if (plazaGame && layoutNow() == GAME_CENTER) {
+                // the cover in the middle, as on a handheld's home screen; name, facts and Play under it
+                float ch = H - 150 - 40 - PLAY_H - 200;
+                frameR.set((W / 2 - ch * 0.62f) * u, 150 * u, (W / 2 + ch * 0.62f) * u, (150 + ch) * u);
+                inner.set(frameR);
+            } else if (plazaGame) {
+                // the picture on the left, the Play button under it; the right column takes the name, facts and description
+                float fw = W * 0.54f - 50, fh = H - 150 - 40 - PLAY_H - 36;
+                fh = Math.min(fh, fw * 0.75f);
+                fw = Math.min(fw, fh / 0.56f);
                 frameR.set(50 * u, 150 * u, (50 + fw) * u, (150 + fh) * u);
                 inner.set(frameR);
                 inner.inset(16 * u, 16 * u);
@@ -518,6 +587,8 @@ final class TopView extends ViewGroup {
             return s + "…";
         }
 
+        private static final String OPENERS = "《「『（(“‘【〈", CLOSERS = "，。、；：！？》」』）)”’】〉…,.;:!?";
+
         /** Up to {@code max} lines of {@code s} in {@code maxW}, the last one cut short with "…" if needed. */
         private List<String> wrap(String s, float maxW, float size, boolean bold, int max) {
             List<String> out = new ArrayList<>();
@@ -530,6 +601,11 @@ final class TopView extends ViewGroup {
                 if (j <= i) j = i + 1;
                 // prefer breaking at a space for words
                 if (j < s.length()) { int sp = s.lastIndexOf(' ', j); if (sp > i + (j - i) / 2) j = sp + 1; }
+                // CJK line breaking: an opening bracket goes to the next line, closing punctuation stays on this one
+                if (j < s.length() && j - i > 2) {
+                    if (OPENERS.indexOf(s.charAt(j - 1)) >= 0) j--;
+                    else if (CLOSERS.indexOf(s.charAt(j)) >= 0) j++;
+                }
                 String line = s.substring(i, j).trim();
                 if (out.size() == max - 1 && j < s.length()) line = fit(s.substring(i).trim(), maxW, size, bold);
                 out.add(line);
@@ -542,6 +618,11 @@ final class TopView extends ViewGroup {
         private float cardH() { return Math.min(380, Math.max(290, H * 0.3f)); }
 
         private RectF R(float l, float t, float rr, float b) { r.set(l * U, t * U, rr * U, b * U); return r; }
+
+        private float pillWidth(float h, String icon, String s, float size, boolean bold) {
+            float pad = h * 0.42f, iw = icon == null || icon.isEmpty() ? 0 : h * 0.5f + h * 0.22f;
+            return 2 * pad + iw + measure(s, size, bold);
+        }
 
         /** A white pill with an optional line icon and its text; returns its width. */
         private float pill(Canvas c, float x, float y, float h, String icon, String s, float size, boolean bold, float maxW) {
@@ -561,9 +642,26 @@ final class TopView extends ViewGroup {
             float w = getWidth(), h = getHeight();
             if (U == 0) frame((int) w, (int) h, unit((int) w, (int) h));
             float t = lite ? 0 : android.os.SystemClock.uptimeMillis() / 1000f;
+            if (ShelfView.handheld) {
+                HandheldLook.backdrop(c, p, path, w, h, t, tint, U, true);
+                if (!plazaGame) HandheldLook.pedestal(c, p, inner, U);
+                handheldCorner(c);
+                if (plazaGame) drawCenter(c); else handheldPlatform(c);
+                if (!lite) postInvalidateDelayed(33);  // the ribbons are the whole show here: a steadier 30 frames a second
+                return;
+            }
             waves(c, w, h, t);
             if (!plazaGame) stage(c, t);
-            // the bar: home, the way here, and a pill behind the clock
+            boolean poster = plazaGame && layoutNow() == GAME_POSTER;
+            if (!poster) {
+                drawBar(c);
+                if (plazaGame) { if (layoutNow() == GAME_CENTER) drawCenter(c); else drawGame(c); } else drawPlatform(c);
+            }
+            if (!lite) postInvalidateDelayed(50);
+        }
+
+        /** The bar: home, the way here, and a pill behind the clock. */
+        private void drawBar(Canvas c) {
             WiiLook.roundButton(c, p, R(46, 40, 126, 120), "home", U);
             if (k.crumb != null) {
                 String[] parts = k.crumb.split("\n");
@@ -582,9 +680,14 @@ final class TopView extends ViewGroup {
                     tx += text(c, parts[i], tx, y + hh / 2 + 11, size, last ? 0xFF1D9BC4 : WiiLook.ink(), last, Paint.Align.LEFT);
                 }
             }
-            WiiLook.glass(c, p, R(W - 470, 40, W - 36, 116), 38 * U, U);
-            if (plazaGame) drawGame(c); else drawPlatform(c);
-            if (!lite) postInvalidateDelayed(50);
+            // the pill behind the clock and battery, as wide as they are
+            // even room on both sides: the same padding left of the clock as right of the battery
+            float pl = W - 470, pr = W - 36;
+            if (status.contentLeft >= 0) {
+                pl = (status.getLeft() + status.contentLeft) / U - STATUS_PAD;
+                pr = (status.getLeft() + status.contentRight) / U + STATUS_PAD;
+            }
+            WiiLook.glass(c, p, R(pl, 40, pr, 116), 38 * U, U);
         }
 
         /** The platform's colour glowing behind its picture, and a soft shadow and sheen under it, as on a table. */
@@ -723,21 +826,68 @@ final class TopView extends ViewGroup {
             p.setColor(Palette.dark ? 0xFF1B2029 : 0xFFE9EEF3);
             c.drawRoundRect(inner, 24 * U, 24 * U, p);
             float col = frameR.right / U + 50, colW = W - 50 - col;
-            float y = 240, size = Math.min(84, Math.max(56, colW / 7f));
+            float size = Math.min(80, Math.max(56, colW / 7.5f));
+            // the name's capitals line up with the top of the picture
+            float y = frameR.top / U + size * 0.78f;
             accentTitle(c, col, y, colW, size, 2);
-            y = titleBottom(y, colW, size, 2) + 46;
-            float rowsBottom = frameR.bottom / U;
-            float hh = Math.min(70, (rowsBottom - y - 3 * 16) / Math.max(1, k.rows.size()));
-            for (String[] r : k.rows) {
-                if (y + hh > rowsBottom + 10) break;
-                pill(c, col, y, hh, r[0], r[1], Math.min(30, hh * 0.44f), false, colW);
-                y += hh + 16;
+            y = titleBottom(y, colW, size, 2) + 30;
+            y = facts(c, col + 40, y, colW - 40, 28, WiiLook.ink2(), false) + 30;
+            boolean hasDesc = k.desc != null && !k.desc.trim().isEmpty();
+            if (hasDesc) drawDesc(c, col, y, W - 50, H - 40);
+            if (k.play != null) playButton(c, frameR.centerX() / U, H - 40 - PLAY_H, Math.min(560, frameR.width() / U));
+        }
+
+        /**
+         * The game's facts (genre, time played, last played, emulator) as one quiet line, each with its small icon,
+         * flowing on to a second line only when they do not fit; centred, the ones that do not fit are left out.
+         * Returns the y below them.
+         */
+        private float facts(Canvas c, float x0, float y, float maxW, float size, int color, boolean center) {
+            float ic = size * 0.95f, icGap = size * 0.35f, gap = size * 1.5f, lh = size * 1.6f;
+            List<float[]> ws = new ArrayList<>();
+            for (String[] r : k.rows) ws.add(new float[]{(r[0].isEmpty() ? 0 : ic + icGap) + measure(r[1], size, false)});
+            float x = x0, top = y;
+            int n = k.rows.size();
+            if (center) {
+                float tot = 0;
+                int fitN = 0;
+                for (int i = 0; i < n; i++) {
+                    float add = ws.get(i)[0] + (i > 0 ? gap : 0);
+                    if (tot + add > maxW) break;
+                    tot += add;
+                    fitN++;
+                }
+                n = fitN;
+                x = x0 - tot / 2;
             }
-            float dy = frameR.bottom / U + 70;
-            List<String> d = wrap(k.desc, W - 160, 30, false, 2);
-            for (int i = 0; i < d.size(); i++) text(c, d.get(i), 80, dy + i * 44, 30, WiiLook.ink2(), false, Paint.Align.LEFT);
-            if (k.play != null) {
-                float bw = 560, bh = 104, bx = (W - bw) / 2, by = H - 40 - bh;
+            if (n == 0) return y;
+            for (int i = 0; i < n; i++) {
+                String[] r = k.rows.get(i);
+                float sw = Math.min(maxW, ws.get(i)[0]);
+                if (i > 0) {
+                    if (!center && x + gap + sw > x0 + maxW) { x = x0; y += lh; }
+                    else {
+                        // a small dot between two facts
+                        p.setColor((color & 0x00FFFFFF) | 0x80000000);
+                        c.drawCircle((x + gap / 2) * U, (y + lh / 2) * U, size * 0.1f * U, p);
+                        x += gap;
+                    }
+                }
+                if (!r[0].isEmpty()) {
+                    float iy = y + (lh - ic) / 2;
+                    WiiLook.drawIcon(c, p, r[0], new RectF(x * U, iy * U, (x + ic) * U, (iy + ic) * U), color);
+                    x += ic + icGap;
+                }
+                String s = fit(r[1], x0 + maxW - x, size, false);
+                x += text(c, s, x, y + lh / 2 + size * 0.36f, size, color, false, Paint.Align.LEFT);
+            }
+            return y + lh;
+        }
+
+        /** The round Play button, centred on {@code cx}, its top at {@code by}. */
+        private void playButton(Canvas c, float cx, float by, float bw) {
+            {
+                float bh = PLAY_H, bx = cx - bw / 2;
                 RectF br = R(bx, by, bx + bw, by + bh);
                 p.setShadowLayer(18 * U, 0, 6 * U, 0x5529C9EE);
                 p.setShader(new LinearGradient(0, br.top, 0, br.bottom, 0xFF5FE3FA, 0xFF14B4DD, Shader.TileMode.CLAMP));
@@ -749,12 +899,150 @@ final class TopView extends ViewGroup {
                 p.setColor(0xCCFFFFFF);
                 c.drawRoundRect(br, bh / 2 * U, bh / 2 * U, p);
                 p.setStyle(Paint.Style.FILL);
-                float lw = measure(k.play, 44, true), cr = 32, gx = W / 2 - (lw + 2 * cr + 22) / 2;
+                float lw = measure(k.play, 44, true), cr = 32, gx = cx - (lw + 2 * cr + 22) / 2;
                 p.setColor(0xFFFFFFFF);
                 c.drawCircle((gx + cr) * U, (by + bh / 2) * U, cr * U, p);
                 text(c, "A", gx + cr, by + bh / 2 + 13, 36, 0xFF14B4DD, true, Paint.Align.CENTER);
                 text(c, k.play, gx + 2 * cr + 22, by + bh / 2 + 16, 44, 0xFFFFFFFF, true, Paint.Align.LEFT);
             }
+        }
+
+        /** The cover on show, when it appeared, the shape of the last one, and whether the one before had to be waited for. */
+        private Bitmap coverNow;
+        private long coverAt;
+        private float coverAspect = 0.9f;
+        private boolean coverWaited;
+        private static final long COVER_FADE = 140;
+
+        /** C: the cover whole in the middle, the name, facts and Play button centred under it. */
+        private void drawCenter(Canvas c) {
+            Library.Game g = shown instanceof Library.Game ? (Library.Game) shown : null;
+            Bitmap b = null;
+            boolean waiting = false;
+            if (g != null) {
+                java.io.File box = g.asset("box_front");
+                b = box != null ? icons.image(box, 640, this::invalidate) : null;
+                // the box art still loading: keep the frame as it was and wait for it, rather than showing the small
+                // tile picture first and jumping to the box's shape a moment later
+                waiting = b == null && box != null && !icons.failed("img:640:" + box.getPath());
+                if (b == null && !waiting) b = icons.tile(g, this::invalidate);
+            }
+            long now = android.os.SystemClock.uptimeMillis();
+            if (b != coverNow) {
+                // a picture that had to be waited for fades in; one already in memory shows at once
+                coverAt = coverWaited ? now : now - COVER_FADE;
+                coverNow = b;
+            }
+            if (b != null) coverAspect = b.getWidth() / (float) b.getHeight();
+            coverWaited = waiting;
+            float cx = W / 2;
+            RectF fr = new RectF(frameR);
+            {
+                // as large as the space allows, the cover's own shape (the last one's while it loads)
+                float aw = frameR.width(), ah = frameR.height(), ar = coverAspect;
+                float bw = Math.min(aw, ah * ar), bh = bw / ar;
+                fr.set(cx * U - bw / 2, frameR.top, cx * U + bw / 2, frameR.top + bh);
+            }
+            RectF outer = new RectF(fr);
+            boolean hh = ShelfView.handheld;
+            outer.inset((hh ? -8 : -12) * U, (hh ? -8 : -12) * U);
+            if (hh) HandheldLook.card(c, p, outer, 24 * U, U);
+            else WiiLook.raised(c, p, outer, 30 * U, WiiLook.surface(), U);
+            if (b != null) {
+                c.save();
+                path.reset();
+                path.addRoundRect(fr, 20 * U, 20 * U, android.graphics.Path.Direction.CW);
+                c.clipPath(path);
+                src.set(0, 0, b.getWidth(), b.getHeight());
+                float fade = Math.min(1f, (now - coverAt) / (float) COVER_FADE);
+                p.setAlpha((int) (255 * fade));
+                c.drawBitmap(b, src, fr, p);
+                p.setAlpha(255);
+                c.restore();
+                if (fade < 1f) postInvalidateOnAnimation();
+            }
+            float size = 64, y = outer.bottom / U + 36 + size * 0.8f;
+            text(c, fit(k.title, W - 200, size, true), cx, y, size, hh ? HandheldLook.ink() : WiiLook.ink(), true, Paint.Align.CENTER);
+            facts(c, cx, y + 16, W - 240, 28, hh ? HandheldLook.ink2() : WiiLook.ink2(), true);
+            if (k.play != null && !hh) playButton(c, cx, H - 40 - PLAY_H, 500);
+        }
+
+        /** Handheld home: where this is, in small letters at the top left (the clock sits top right on its own). */
+        private void handheldCorner(Canvas c) {
+            if (k.crumb == null) return;
+            String s = String.join("  ·  ", k.crumb.split("\n"));
+            text(c, fit(s, W - 700, 28, false), 56, 74, 28, HandheldLook.ink2(), false, Paint.Align.LEFT);
+        }
+
+        /** Handheld home, a platform: its picture on a round stand in the middle, the name and its first fact under it. */
+        private void handheldPlatform(Canvas c) {
+            float cx = W / 2, size = 70, y = inner.bottom / U + 70 + size * 0.5f;
+            text(c, fit(k.title, W - 200, size, true), cx, y, size, HandheldLook.ink(), true, Paint.Align.CENTER);
+            if (!k.rows.isEmpty()) text(c, fit(k.rows.get(0)[1], W - 240, 34, false), cx, y + 62, 34, HandheldLook.ink2(), false, Paint.Align.CENTER);
+        }
+
+        /** B: over the picture that fills the screen: shades top and bottom, the bar, then name, facts, description and Play. */
+        void drawFront(Canvas c) {
+            float w = getWidth(), h = getHeight();
+            p.setShader(new LinearGradient(0, 0, 0, 230 * U, 0x8C000000, 0x00000000, Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, 230 * U, p);
+            p.setShader(new LinearGradient(0, h * 0.34f, 0, h, new int[]{0x00000000, 0xB0000000, 0xEB000000}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            c.drawRect(0, h * 0.34f, w, h, p);
+            p.setShader(null);
+            drawBar(c);
+            float l = 80, bw = 470, right = W - 80;
+            float textR = k.play != null ? right - bw - 60 : right;
+            boolean hasDesc = k.desc != null && !k.desc.trim().isEmpty();
+            // from the bottom up: three lines of description, the facts, the name
+            float descB = H - 56, descT = hasDesc ? descB - 3 * DESC_LH + (DESC_LH - DESC_SIZE) : descB;
+            float factsH = 28 * 1.6f, factsT = descT - 22 - factsH;
+            float size = 76, titleY = factsT - 18;
+            p.setColor(WiiLook.CYAN);
+            c.drawRoundRect(R(l, titleY - size * 0.8f, l + 14, titleY + 4), 7 * U, 7 * U, p);
+            text(c, fit(k.title, textR - l - 40, size, true), l + 40, titleY, size, 0xFFFFFFFF, true, Paint.Align.LEFT);
+            facts(c, l + 40, factsT, textR - l - 40, 28, 0xDDFFFFFF, false);
+            if (hasDesc) {
+                float tw = textR - l - 40;
+                if (descLines == null || descW != tw) { descLines = wrapAll(k.desc, tw, DESC_SIZE); descW = tw; }
+                descVisible = 3;
+                descLine = Math.max(0, Math.min(descLine, descLines.size() - 3));
+                for (int i = 0; i < 3 && descLine + i < descLines.size(); i++) {
+                    boolean fade = i == 2 && descLine + 3 < descLines.size();
+                    text(c, descLines.get(descLine + i), l + 40, descT + DESC_SIZE * 0.86f + i * DESC_LH, DESC_SIZE,
+                            fade ? 0x66FFFFFF : 0xCCFFFFFF, false, Paint.Align.LEFT);
+                }
+            }
+            if (k.play != null) playButton(c, right - bw / 2, H - 56 - PLAY_H, bw);
+        }
+
+        /** The description on a glass card filling the rest of the column; the right stick scrolls it when it is longer. */
+        private void drawDesc(Canvas c, float l, float t, float rr, float b) {
+            if (b - t < DESC_PAD * 2 + DESC_LH) return;
+            float tw = rr - l - DESC_PAD * 2 - 18;
+            if (descLines == null || descW != tw) { descLines = wrapAll(k.desc, tw, DESC_SIZE); descW = tw; }
+            int vis = Math.max(1, (int) ((b - t - DESC_PAD * 2 + (DESC_LH - DESC_SIZE)) / DESC_LH));
+            descVisible = vis;
+            boolean more = descLines.size() > vis;
+            // a card only as tall as its text when that is short, so a line or two does not sit in a big empty box
+            float bottom = more ? b : Math.min(b, t + DESC_PAD * 2 + descLines.size() * DESC_LH - (DESC_LH - DESC_SIZE));
+            WiiLook.glass(c, p, R(l, t, rr, bottom), 30 * U, U);
+            descLine = Math.max(0, Math.min(descLine, descLines.size() - vis));
+            float ty = t + DESC_PAD + DESC_SIZE * 0.86f;
+            for (int i = 0; i < vis && descLine + i < descLines.size(); i++) {
+                // the last line shown fades when the text goes on, instead of stopping hard
+                boolean fade = i == vis - 1 && descLine + vis < descLines.size();
+                int col = fade ? (WiiLook.ink2() & 0x00FFFFFF) | 0x59000000 : WiiLook.ink2();
+                text(c, descLines.get(descLine + i), l + DESC_PAD, ty + i * DESC_LH, DESC_SIZE, col, false, Paint.Align.LEFT);
+            }
+            if (!more) return;
+            // where in the text this is: a thin track with its thumb along the card's right edge
+            float trackT = t + DESC_PAD, trackB = bottom - DESC_PAD, x = rr - 22;
+            p.setColor((WiiLook.ink2() & 0x00FFFFFF) | 0x30000000);
+            c.drawRoundRect(R(x, trackT, x + 6, trackB), 3 * U, 3 * U, p);
+            float total = descLines.size(), th = Math.max(40, (trackB - trackT) * vis / total);
+            float ty0 = trackT + (trackB - trackT - th) * descLine / Math.max(1, total - vis);
+            p.setColor(WiiLook.CYAN);
+            c.drawRoundRect(R(x, ty0, x + 6, ty0 + th), 3 * U, 3 * U, p);
         }
     }
 
@@ -819,12 +1107,31 @@ final class TopView extends ViewGroup {
         status.invalidate();
     }
 
+    /** Starts loading the box art of the games either side of this one, so moving along shows them at once. */
+    private void loadAround(Library.Game g) {
+        // the shelf's own order (its sort), else the platform's
+        List<?> list = shelfOrder != null && shelfOrder.contains(g) ? shelfOrder : g.platform != null ? g.platform.games : null;
+        if (list == null) return;
+        int i = list.indexOf(g);
+        if (i < 0) return;
+        for (int d : new int[]{1, -1, 2, -2, 3}) {
+            int j = i + d;
+            if (j < 0 || j >= list.size() || !(list.get(j) instanceof Library.Game)) continue;
+            java.io.File box = ((Library.Game) list.get(j)).asset("box_front");
+            if (box != null) icons.image(box, 640, null);
+        }
+    }
+
+    /** What the shelf shows, in its order (set before showGame). */
+    List<?> shelfOrder;
+
     /** Fade and scale the new content in when the selection changes. */
     private void enter(Object item) {
         if (stats != null && item != ShelfView.STATS) stats.setVisibility(GONE);
         if (item != shown) stopVideo();
         if (item == shown) return;
         shown = item;
+        if (item instanceof Library.Game && ShelfView.pages && layoutNow() == GAME_CENTER) loadAround((Library.Game) item);
         if (lite) {
             for (View v : new View[]{hero, title, chips, desc}) { v.animate().cancel(); v.setAlpha(1f); v.setTranslationY(0); }
             hero.setScaleX(1f);
@@ -860,6 +1167,30 @@ final class TopView extends ViewGroup {
         message(m, MSG_TEXT);
     }
 
+    /** A long text (a game's whole description) on a card; {@link #scrollText} moves it when it is taller than the screen. */
+    void showLongText(String m) {
+        showText(m);
+        message.scrollTo(0, 0);
+    }
+
+    /** The right stick: the description on a style 2 game page, otherwise a long text when one is up. */
+    boolean scrollDesc(int dir) {
+        if (plaza.getVisibility() == VISIBLE && plazaGame) { boolean m = plaza.scrollDesc(dir); plazaFront.invalidate(); return m; }
+        return scrollText(dir);
+    }
+
+    /** Scrolls the long text by about a third of the card; false when it is already at that end (or fits). */
+    boolean scrollText(int dir) {
+        android.text.Layout l = message.getLayout();
+        if (message.getVisibility() != VISIBLE || msgLayout != MSG_TEXT || l == null) return false;
+        int view = message.getHeight() - message.getPaddingTop() - message.getPaddingBottom();
+        int max = Math.max(0, l.getHeight() - view);
+        int y = Math.max(0, Math.min(max, message.getScrollY() + dir * Math.max(1, view / 3)));
+        if (y == message.getScrollY()) return false;
+        message.scrollTo(0, y);
+        return true;
+    }
+
     /** A QR code on the left (the Wi-Fi page address) and its explanation on the right. */
     void showQr(Bitmap qr, String m) {
         hero.setBitmap(HeroView.PIXEL, qr);
@@ -890,6 +1221,7 @@ final class TopView extends ViewGroup {
             int pad = (int) (48 * u);
             message.setPadding(pad, pad, pad, pad);
         }
+        message.scrollTo(0, 0);
         message.setText(m);
         message.setVisibility(VISIBLE);
         requestLayout();
@@ -910,7 +1242,7 @@ final class TopView extends ViewGroup {
             hero.setDrawable(ConsoleDrawable.of(p, true));
             dots.set(p.accent(), p.isCustom() ? p.title() : p.name, Theme.background(p));
         }
-        boolean native_ = p.system.equals("ANDROID") || p.system.equals("APPS") || p.isCustom();
+        boolean native_ = p.system.equals("ANDROID") || p.system.equals("APPS") || p.system.equals("SHORTCUTS") || p.isCustom();
         title.setText(recent ? label : p.title());
         if (genre && emu != null) chips.set(Palette.dark, I18n.f(S.GAMES_COUNT, p.games.size()), emu);
         else if (recent || native_ || emu == null) chips.set(Palette.dark, I18n.f(S.GAMES_COUNT, p.games.size()));
@@ -954,12 +1286,12 @@ final class TopView extends ViewGroup {
         if (icon == null && random) { name = "recent"; icon = Theme.toolIcon(name); }
         if (icon != null) hero.setDrawable(new ConsoleDrawable(name, icon, true));
         else hero.setDrawable(new ConsoleDrawable(settings ? "gear" : desktop ? "apps" : "search", null, true));
-        String label = add ? ShelfView.toolName("add", t(S.NEW_FOLDER)) : settings ? ShelfView.toolName("settings", t(S.SETTINGS))
+        String label = add ? ShelfView.toolName("add", t(S.NEW_ITEM)) : settings ? ShelfView.toolName("settings", t(S.SETTINGS))
                 : desktop ? ShelfView.toolName("desktop", t(S.ANDROID_DESKTOP)) : random ? ShelfView.toolName("random", t(S.RANDOM_GAME))
                 : ShelfView.toolName("search", t(S.SEARCH));
         dots.set(add ? ShelfView.FAVORITES_COLOR : settings ? 0xFF6D8299 : desktop ? ShelfView.DESKTOP_COLOR : random ? ShelfView.RANDOM_COLOR : 0xFF2F8BFF, label, Theme.toolBackground(name));
         title.setText(label);
-        if (add) chips.set(Palette.dark, t(S.NEW_FOLDER_HINT));
+        if (add) chips.set(Palette.dark, t(S.NEW_ITEM_HINT));
         else if (settings) chips.set(Palette.dark, t(S.SETTINGS_HINT), I18n.name());
         else if (desktop) chips.set(Palette.dark, t(S.DESKTOP_HINT));
         else if (random) chips.set(Palette.dark, t(S.RANDOM_HINT));
@@ -970,12 +1302,31 @@ final class TopView extends ViewGroup {
         if (ShelfView.cross) {
             Bitmap w = CrossLook.icon(add ? "add" : name);
             hero.setDrawable(new ConsoleDrawable(name, w != null ? w : icon != null ? icon : Theme.toolIcon("apps"), true));
-            String line = add ? t(S.NEW_FOLDER_HINT) : settings ? t(S.SETTINGS_HINT) + "  ·  " + I18n.name() : desktop ? t(S.DESKTOP_HINT) : random ? t(S.RANDOM_HINT) : t(S.SEARCH_HINT);
+            String line = add ? t(S.NEW_ITEM_HINT) : settings ? t(S.SETTINGS_HINT) + "  ·  " + I18n.name() : desktop ? t(S.DESKTOP_HINT) : random ? t(S.RANDOM_HINT) : t(S.SEARCH_HINT);
             crossStyle(false, add ? ShelfView.FAVORITES_COLOR : settings ? 0xFF6D8299 : desktop ? ShelfView.DESKTOP_COLOR : random ? ShelfView.RANDOM_COLOR : 0xFF2F8BFF, line);
         }
         plaza.tint(0xFF2F8BFF);
-        plazaStyle(false, t(S.HOME) + "\n" + label, "|" + (add ? t(S.NEW_FOLDER_HINT) : settings ? t(S.SETTINGS_HINT) : desktop ? t(S.DESKTOP_HINT) : random ? t(S.RANDOM_HINT) : t(S.SEARCH_HINT)),
+        plazaStyle(false, t(S.HOME) + "\n" + label, "|" + (add ? t(S.NEW_ITEM_HINT) : settings ? t(S.SETTINGS_HINT) : desktop ? t(S.DESKTOP_HINT) : random ? t(S.RANDOM_HINT) : t(S.SEARCH_HINT)),
                 settings ? "|" + I18n.name() : null);
+        requestLayout();
+    }
+
+    /** The "add shortcut" tile in the Shortcuts folder: what it does, and that apps can add them too. */
+    void showAddShortcut() {
+        message.setVisibility(GONE);
+        setDark(false);
+        enter(ShelfView.ADD_CUT);
+        int color = ShelfView.toolColor("apps", 0xFF5B7FE0);
+        hero.setDrawable(new ConsoleDrawable("apps", Theme.toolIcon("apps"), true));
+        String label = t(S.CUT_ADD);
+        dots.set(color, label, Theme.toolBackground("apps"));
+        title.setText(label);
+        chips.set(Palette.dark, t(S.SHORTCUTS));
+        desc.setText(t(S.H_CUT_ADD));
+        desc.setVisibility(VISIBLE);
+        hints.set(Palette.dark, "A|" + t(S.OPEN));
+        plaza.tint(color);
+        plazaStyle(false, t(S.SHORTCUTS) + "\n" + label, "|" + t(S.H_CUT_ADD), null);
         requestLayout();
     }
 
@@ -1072,7 +1423,7 @@ final class TopView extends ViewGroup {
         if (emu != null) tags.add("▶ " + emu);
         for (String s : played) if (s != null) tags.add(s);
         chips.set(true, tags.toArray(new String[0]));
-        String text = g.description.replace('\n', ' ');
+        String text = g.description.replace("\\n", " ").replace('\n', ' ');
         String note = prefs != null && g.path != null ? prefs.getString("note:" + g.key(), null) : null, why = extra.get(g);
         if (note != null) text = "✎ " + note + (text.isEmpty() ? "" : "\n" + text);
         if (why != null) text = "✦ " + why + (text.isEmpty() ? "" : "\n" + text);
@@ -1085,7 +1436,7 @@ final class TopView extends ViewGroup {
             hero.clear();
         }
         refreshGameImages(g);
-        if (fresh && wantsVideo(g)) {
+        if (fresh && wantsVideo(g) && !(ShelfView.pages && layoutNow() == GAME_CENTER)) {
             startVideo = () -> {
                 File v = shown == g && !quiet ? g.asset("video") : null;
                 if (v != null) video.play(v);
@@ -1145,16 +1496,67 @@ final class TopView extends ViewGroup {
     }
 
     /** Clock and battery, top right. */
+    static final int BAT_CLASSIC = 0, BAT_CELLS = 1, BAT_RING = 2, BAT_NUMBER = 3, BAT_OFF = 4;
+    /** The battery's look (Settings › Look › Battery), its colour (0 = the style's own) and whether its percentage shows. */
+    static int batStyle = BAT_CLASSIC, batColor = 0;
+    static boolean batPercent = true, batPctRight = false, wifiShow = true, wifiRight = false;
+    static final int[] BAT_COLORS = {0, 0xFF3FBF4F, 0xFF2F8BFF, 0xFFF2994A, 0xFFE86AA6, 1};
+
+    /** The fill of the battery: the cells of the 3DS look are green unless another colour was picked. */
+    private static int batColor(int fg) {
+        int c = BAT_COLORS[Math.max(0, Math.min(BAT_COLORS.length - 1, batColor))];
+        if (c == 0) return batStyle == BAT_CELLS || batStyle == BAT_RING ? BAT_COLORS[1] : fg;
+        return c == 1 ? fg : c;
+    }
+
+    void refreshStatus() { status.invalidate(); }
+
+    /**
+     * The clock, Wi-Fi and battery, drawn from the right edge leftwards: battery and its percentage (on the side the
+     * player picked), the Wi-Fi fan, then the time. {@link #contentLeft} and {@link #contentRight} say where it all
+     * went, so the pill behind it on the channel pages can fit it with even room on both sides.
+     */
     private static final class StatusView extends View {
         boolean dark;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
+        private final android.content.BroadcastReceiver net = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) { if (wifiShow) invalidate(); }
+        };
 
         StatusView(Context c) { super(c); }
 
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            IntentFilter f = new IntentFilter(android.net.wifi.WifiManager.RSSI_CHANGED_ACTION);
+            f.addAction(android.net.wifi.WifiManager.NETWORK_STATE_CHANGED_ACTION);
+            f.addAction(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION);
+            try { getContext().registerReceiver(net, f); } catch (RuntimeException ignored) { }
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            try { getContext().unregisterReceiver(net); } catch (RuntimeException ignored) { }
+            super.onDetachedFromWindow();
+        }
+
+        /** Wi-Fi strength as 0-3 lit arcs, or -1 when not connected to one. */
+        private int wifiLevel() {
+            try {
+                android.net.ConnectivityManager cm = getContext().getSystemService(android.net.ConnectivityManager.class);
+                android.net.NetworkCapabilities nc = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+                if (nc == null || !nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) return -1;
+                android.net.wifi.WifiManager wm = getContext().getApplicationContext().getSystemService(android.net.wifi.WifiManager.class);
+                @SuppressWarnings("deprecation") int rssi = wm.getConnectionInfo().getRssi();
+                int lv = wm.calculateSignalLevel(rssi), max = Math.max(1, wm.getMaxSignalLevel());
+                return Math.max(1, Math.round(lv * 3f / max));
+            } catch (RuntimeException e) {
+                return -1;
+            }
+        }
+
         @Override protected void onDraw(Canvas c) {
             float h = getHeight(), w = getWidth();
-            int fg = dark ? 0xFFFFFFFF : 0xFF3A4654;
+            int fg = dark ? 0xFFFFFFFF : 0xFF3A4654, faint = (fg & 0x00FFFFFF) | (dark ? 0x40000000 : 0x2E000000);
             Intent bat = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             int pct = 0;
             boolean charging = false;
@@ -1164,31 +1566,143 @@ final class TopView extends ViewGroup {
                 int st = bat.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
                 charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
             }
-            // battery body
-            float bh = h * 0.5f, bw = bh * 2.1f, bx = w - bw - h * 0.08f, by = (h - bh) / 2;
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(h * 0.05f);
-            p.setColor(fg);
-            r.set(bx, by, bx + bw, by + bh);
-            c.drawRoundRect(r, bh * 0.25f, bh * 0.25f, p);
-            p.setStyle(Paint.Style.FILL);
-            r.set(bx + bw + h * 0.02f, by + bh * 0.3f, bx + bw + h * 0.08f, by + bh * 0.7f);
-            c.drawRoundRect(r, h * 0.02f, h * 0.02f, p);
-            float in = h * 0.07f;
-            p.setColor(pct <= 15 && !charging ? 0xFFE5484D : charging ? 0xFF3FBF6F : fg);
-            r.set(bx + in, by + in, bx + in + (bw - in * 2) * pct / 100f, by + bh - in);
-            c.drawRoundRect(r, bh * 0.12f, bh * 0.12f, p);
-            // text
+            int col = batColor(fg);
+            if (charging && batColor == 0 && batStyle == BAT_CLASSIC) col = 0xFF3FBF6F;
+            boolean low = pct <= 15 && !charging;
+            if (low) col = 0xFFE5484D;
+            // room between the groups (clock, Wi-Fi, battery), so each reads on its own; less between a battery and its number
+            float gap = h * 0.5f, near = h * 0.2f, base = h * 0.68f;
+            float x = w - h * 0.06f, right = x;
+            p.setTypeface(Theme.font(true));
+            p.setTextAlign(Paint.Align.RIGHT);
+            String pctText = (charging ? "⚡" : "") + pct + "%";
+            boolean showPct = batStyle == BAT_NUMBER || batStyle != BAT_OFF && batPercent;
+            boolean icon = batStyle == BAT_CLASSIC || batStyle == BAT_CELLS || batStyle == BAT_RING;
+            if (showPct && batPctRight && icon) { x = pctAt(c, pctText, x, base, h, fg) - near; }
+            if (icon) x = battery(c, x, h, pct, col, fg, faint);
+            if (showPct && (!batPctRight || !icon)) {
+                if (icon) x -= near;
+                x = pctAt(c, pctText, x, base, h, batStyle == BAT_NUMBER ? col : fg);
+            } else if (charging && icon && !showPct) {
+                p.setColor(fg);
+                p.setTextSize(h * 0.5f);
+                c.drawText("⚡", x - h * 0.12f, base, p);
+                x -= h * 0.12f + p.measureText("⚡");
+            }
+            if (batStyle != BAT_OFF) x -= gap;
+            int level = wifiShow ? wifiLevel() : -2;
+            if (wifiShow && wifiRight) x = wifi(c, x, h, level, fg, faint) - gap;
             p.setColor(fg);
             p.setTextAlign(Paint.Align.RIGHT);
-            p.setTypeface(Theme.font(true));
-            p.setTextSize(h * 0.5f);
-            String s = (charging ? "⚡" : "") + pct + "%";
-            c.drawText(s, bx - h * 0.25f, h * 0.68f, p);
-            float tw = p.measureText(s);
             p.setTextSize(h * 0.52f);
             String time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, Locale.forLanguageTag(I18n.code())).format(new Date());
-            c.drawText(time, bx - h * 0.25f - tw - h * 0.5f, h * 0.68f, p);
+            c.drawText(time, x, base, p);
+            float left = x - p.measureText(time);
+            if (wifiShow && !wifiRight) left = wifi(c, left - gap, h, level, fg, faint);
+            if (Math.abs(left - contentLeft) > 0.5f || Math.abs(right - contentRight) > 0.5f) {
+                contentLeft = left;
+                contentRight = right;
+                if (onWidth != null) onWidth.run();
+            }
         }
+
+        private float pctAt(Canvas c, String s, float x, float base, float h, int color) {
+            p.setColor(color);
+            p.setTextSize(h * 0.48f);
+            p.setTextAlign(Paint.Align.RIGHT);
+            c.drawText(s, x, base, p);
+            return x - p.measureText(s);
+        }
+
+        /** The battery icon with its right edge at {@code x}; returns its left edge. */
+        private float battery(Canvas c, float x, float h, int pct, int col, int fg, int faint) {
+            if (batStyle == BAT_RING) {
+                float rad = h * 0.27f, cx = x - rad - h * 0.045f, cy = h / 2;
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(h * 0.09f);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setColor(faint);
+                c.drawCircle(cx, cy, rad, p);
+                p.setColor(col);
+                r.set(cx - rad, cy - rad, cx + rad, cy + rad);
+                c.drawArc(r, -90, 360f * pct / 100f, false, p);
+                p.setStrokeCap(Paint.Cap.BUTT);
+                p.setStyle(Paint.Style.FILL);
+                return cx - rad - h * 0.045f;
+            }
+            if (batStyle == BAT_CLASSIC) {
+                float bh = h * 0.5f, bw = bh * 2.1f, tip = h * 0.06f, bx = x - tip - h * 0.02f - bw, by = (h - bh) / 2;
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(h * 0.05f);
+                p.setColor(fg);
+                r.set(bx, by, bx + bw, by + bh);
+                c.drawRoundRect(r, bh * 0.25f, bh * 0.25f, p);
+                p.setStyle(Paint.Style.FILL);
+                r.set(bx + bw + h * 0.02f, by + bh * 0.3f, bx + bw + h * 0.02f + tip, by + bh * 0.7f);
+                c.drawRoundRect(r, h * 0.02f, h * 0.02f, p);
+                float in = h * 0.07f;
+                p.setColor(col);
+                r.set(bx + in, by + in, bx + in + (bw - in * 2) * pct / 100f, by + bh - in);
+                c.drawRoundRect(r, bh * 0.12f, bh * 0.12f, p);
+                return bx;
+            }
+            // the 3DS look: a soft rounded case, a separate nub, and evenly spaced cells with a little shine on top
+            float bh = h * 0.54f, bw = bh * 2.0f, sw = h * 0.05f, nubW = h * 0.07f, nubGap = h * 0.035f;
+            float bx = x - nubW - nubGap - bw, by = (h - bh) / 2, rad = bh * 0.3f;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            p.setColor(fg);
+            r.set(bx, by, bx + bw, by + bh);
+            c.drawRoundRect(r, rad, rad, p);
+            p.setStyle(Paint.Style.FILL);
+            r.set(bx + bw + nubGap, by + bh * 0.32f, bx + bw + nubGap + nubW, by + bh * 0.68f);
+            c.drawRoundRect(r, nubW * 0.45f, nubW * 0.45f, p);
+            int cells = 4, lit = pct <= 0 ? 0 : Math.max(1, Math.min(cells, Math.round(pct / 25f)));
+            float pad = sw / 2 + h * 0.045f, cg = h * 0.04f;
+            float ix = bx + pad, iy = by + pad, iw = bw - pad * 2, ih = bh - pad * 2, cw = (iw - cg * (cells - 1)) / cells;
+            float cr = Math.min(cw, ih) * 0.28f;
+            for (int i = 0; i < cells; i++) {
+                float cx = ix + i * (cw + cg);
+                r.set(cx, iy, cx + cw, iy + ih);
+                if (i < lit) {
+                    p.setShader(new LinearGradient(0, iy, 0, iy + ih, WiiLook.mix(col, 0xFFFFFFFF, 0.38f), col, Shader.TileMode.CLAMP));
+                    c.drawRoundRect(r, cr, cr, p);
+                    p.setShader(null);
+                } else {
+                    p.setColor(faint);
+                    c.drawRoundRect(r, cr, cr, p);
+                }
+            }
+            return bx;
+        }
+
+        private final android.graphics.Path wpath = new android.graphics.Path();
+
+        /**
+         * Wi-Fi as a solid fan cut into three bands, lit from the point outwards by strength; faint when not connected.
+         * Filled bands with soft corners read more cleanly at this size than thin arcs.
+         */
+        private float wifi(Canvas c, float x, float h, int level, int fg, int faint) {
+            float R = h * 0.56f, half = R * 0.7071f, cx = x - half, by = h / 2 + R * 0.4f, cut = h * 0.045f;
+            p.setStyle(Paint.Style.FILL);
+            p.setPathEffect(new android.graphics.CornerPathEffect(h * 0.035f));
+            for (int i = 0; i < 3; i++) {
+                float in = i == 0 ? 0 : R * i / 3f + cut / 2, out = R * (i + 1) / 3f - (i == 2 ? 0 : cut / 2);
+                wpath.reset();
+                if (in <= 0) wpath.moveTo(cx, by);
+                else { r.set(cx - in, by - in, cx + in, by + in); wpath.arcTo(r, -45, -90, true); }
+                r.set(cx - out, by - out, cx + out, by + out);
+                wpath.arcTo(r, -135, 90, false);
+                wpath.close();
+                p.setColor(level > i ? fg : faint);
+                c.drawPath(wpath, p);
+            }
+            p.setPathEffect(null);
+            return x - 2 * half;
+        }
+
+        /** Where the clock starts and the battery ends, from this view's left edge: the pill behind is sized to fit. */
+        float contentLeft = -1, contentRight = -1;
+        Runnable onWidth;
     }
 }

@@ -148,7 +148,8 @@ final class HeroView extends View {
                 int n = 0;
                 for (Bitmap b : fan) if (b != null) n++;
                 if (n == 0) break;
-                float side = getHeight() * 0.62f, rad = side * 0.14f;
+                // the fan spreads about 3.1 cards wide (outer cards turned): small enough that none is cut at the sides
+                float side = Math.min(getHeight() * 0.62f, getWidth() / 3.2f), rad = side * 0.14f;
                 float cx = getWidth() / 2f, cy = getHeight() / 2f + side * 0.08f;
                 // back cards first, the most recent game ends up in front, in the middle
                 int[] order = {4, 3, 2, 1, 0};

@@ -40,7 +40,10 @@ final class Icons {
      */
     static volatile int tileFit = 3;
 
+    private final Context ctx;
+
     Icons(Context c) {
+        ctx = c.getApplicationContext();
         pm = c.getPackageManager();
         cacheDir = new File(c.getCacheDir(), "icons");
         cacheDir.mkdirs();
@@ -108,21 +111,66 @@ final class Icons {
         return get("img:" + maxPx + ":" + f.getPath(), () -> decode(f, maxPx), done);
     }
 
+    /** An app's icon, or for a pinned shortcut its own picture (falling back to the app's). */
+    private Bitmap nativeIcon(Library.Game g) {
+        String id = g.shortcutId();
+        Bitmap b = id == null ? null : Shortcuts.icon(ctx, g.pkg, id);
+        return b != null ? b : appIcon(g.pkg);
+    }
+
     private Bitmap appIcon(String pkg) {
         try {
-            Drawable d = pm.getApplicationIcon(pkg);
-            Bitmap b = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888);
-            Canvas c = new Canvas(b);
-            d.setBounds(0, 0, 192, 192);
-            d.draw(c);
-            return b;
+            return square(pm.getApplicationIcon(pkg), 192);
         } catch (PackageManager.NameNotFoundException e) {
             return null;
         }
     }
 
+    /**
+     * An app or shortcut icon filling a square edge to edge, so every tile has the same shape: an adaptive icon
+     * without the system's mask (our tile rounds it), an older round or padded one on a soft wash of its own colours.
+     */
+    static Bitmap square(Drawable d, int px) {
+        Bitmap b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        if (d instanceof android.graphics.drawable.AdaptiveIconDrawable) {
+            android.graphics.drawable.AdaptiveIconDrawable a = (android.graphics.drawable.AdaptiveIconDrawable) d;
+            // layers are 108 units with the visible part the middle 72: scale so that part fills the square
+            int o = px / 4;
+            for (Drawable layer : new Drawable[]{a.getBackground(), a.getForeground()}) {
+                if (layer == null) continue;
+                layer.setBounds(-o, -o, px + o, px + o);
+                layer.draw(c);
+            }
+            return b;
+        }
+        Bitmap raw = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, px, px);
+        d.draw(new Canvas(raw));
+        if (opaqueCorners(raw)) return raw;
+        // the icon's own colours, blurred to a wash, behind it
+        Bitmap tiny = Bitmap.createScaledBitmap(raw, 3, 3, true);
+        Bitmap opaque = Bitmap.createBitmap(3, 3, Bitmap.Config.ARGB_8888);
+        Canvas oc = new Canvas(opaque);
+        oc.drawColor(0xFFFFFFFF);
+        oc.drawBitmap(tiny, 0, 0, null);
+        android.graphics.Paint fp = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+        c.drawBitmap(opaque, new android.graphics.Rect(0, 0, 3, 3), new android.graphics.RectF(-px * 0.3f, -px * 0.3f, px * 1.3f, px * 1.3f), fp);
+        c.drawColor(0x33FFFFFF);
+        float in = px * 0.1f;
+        c.drawBitmap(raw, new android.graphics.Rect(0, 0, px, px), new android.graphics.RectF(in, in, px - in, px - in), fp);
+        return b;
+    }
+
+    private static boolean opaqueCorners(Bitmap b) {
+        int w = b.getWidth() - 1, h = b.getHeight() - 1, k = Math.max(1, w / 24);
+        for (int[] xy : new int[][]{{k, k}, {w - k, k}, {k, h - k}, {w - k, h - k}})
+            if ((b.getPixel(xy[0], xy[1]) >>> 24) < 200) return false;
+        return true;
+    }
+
     private Bitmap loadTile(Library.Game g) {
-        if (g.pkg != null) return appIcon(g.pkg);
+        if (g.pkg != null) return nativeIcon(g);
         // a cover the player chose by hand wins over the icon inside the ROM
         File own = g.ownMedia != null && new File(g.ownMedia, Library.COVER_ON_TILE).isFile() ? g.asset("box_front") : null;
         if (own != null && own.getPath().startsWith(g.ownMedia.getPath())) {
@@ -142,7 +190,7 @@ final class Icons {
     }
 
     Bitmap romIconSync(Library.Game g) {
-        if (g.pkg != null) return appIcon(g.pkg);
+        if (g.pkg != null) return nativeIcon(g);
         if (g.path == null) return null;
         String id = Integer.toHexString(g.path.getAbsolutePath().hashCode()) + "_" + g.path.length();
         File cf = new File(cacheDir, id + ".png"), none = new File(cacheDir, id + ".none");

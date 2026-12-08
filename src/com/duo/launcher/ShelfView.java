@@ -40,6 +40,15 @@ final class ShelfView extends View {
         void onChoose(Object item, String cmd);
         /** Any installed app as the emulator, for builds the launcher does not recognise. */
         void onPickEmulatorApp(Object item, Menu parent);
+        void onPickCore(Object item, String system, Menu parent);
+        /** Y on an entry of the Shortcuts folder › remove: unpins it. */
+        void onRemoveShortcut(Library.Game g);
+        /** Y on an installed app › move between Android games and Apps. */
+        void onMoveApp(Library.Game g, boolean toGames);
+        /** The "add shortcut" tile at the end of the Shortcuts folder. */
+        void onAddShortcut();
+        /** Puts a game on the home page as a tile of its own, or takes it off. */
+        void onPinHome(Library.Game g, boolean pin);
         String chosenCmd(Object item);
         /** Which screen a game (or a console's games) opens on, for its menu row; null with only one screen. */
         String screenLabel(Object item);
@@ -152,6 +161,8 @@ final class ShelfView extends View {
     /** Marker items for the Search, Settings, "new folder" and "continue playing" tiles on the home page. */
     static final Object SETTINGS = new Object(), SEARCH = new Object(), ADD = new Object(), CONTINUE = new Object(),
             DESKTOP = new Object(), STATS = new Object(), RANDOM = new Object(), STORAGE = new Object();
+    /** Last tile of the Shortcuts folder: makes another shortcut. */
+    static final Object ADD_CUT = new Object();
 
     static final int SORT_DEFAULT = 0, SORT_NAME = 1, SORT_RECENT = 2, SORT_PLAYTIME = 3;
     /** Language tags in game names that the filter understands. */
@@ -174,6 +185,8 @@ final class ShelfView extends View {
         Runnable reopen;
         /** Called with the new row whenever the cursor moves (e.g. to preview a picture on the upper screen). */
         java.util.function.IntConsumer onSelect;
+        /** Up and down (d-pad or stick) go here instead of moving the cursor, e.g. to scroll a text on the upper screen. */
+        java.util.function.IntConsumer onScroll;
         int sel, top;
         /** A full-screen page of categories (Settings): their names on the left, the rows of one on the right. */
         final List<Menu> tabs = new ArrayList<>();
@@ -265,6 +278,8 @@ final class ShelfView extends View {
         final java.util.Set<String> hidden = new java.util.HashSet<>();
         /** The user's own order of the home tiles, by {@link ShelfView#homeKey}; empty for the built-in order. */
         final List<String> homeOrder = new ArrayList<>();
+        /** Games and shortcuts the player put on the home page as tiles of their own (game keys, in the order added). */
+        final List<String> homePins = new ArrayList<>();
         /** Index the lifted tile came from while it is being moved, or -1. */
         int moveFrom = -1;
         /** The player's own order of games per folder (folder name -> game keys), over the Pegasus or file order. */
@@ -273,6 +288,10 @@ final class ShelfView extends View {
         int homeMode;
         /** Space around a game's picture in its tile: 0 fills the tile, 1-3 leave a small, medium or large margin. */
         int tilePad;
+        /** The key bar along the bottom is hidden (Settings › Look and sound), giving its room to the games. */
+        boolean footerOff;
+        /** Hints left out of the key bar, as FOOT_* bits. */
+        int footerHide;
         /** An AI key is set, so holding R asks the AI (shown in the footer). */
         boolean askAi;
         /** One folder per series with at least two games. */
@@ -474,6 +493,21 @@ final class ShelfView extends View {
         return out;
     }
 
+    /** The games put on the home page, found in their own platforms (a removed one is simply left out). */
+    private List<Library.Game> pinnedGames() {
+        List<Library.Game> out = new ArrayList<>();
+        if (st.lib == null || st.homePins.isEmpty()) return out;
+        Map<String, Library.Game> byKey = new HashMap<>();
+        for (Library.Platform p : st.lib.platforms) {
+            if (p.isCustom()) continue;
+            for (Library.Game g : p.games) if (st.homePins.contains(g.key())) byKey.putIfAbsent(g.key(), g);
+        }
+        for (String k : st.homePins) { Library.Game g = byKey.get(k); if (g != null) out.add(g); }
+        return out;
+    }
+
+    boolean isPinned(Library.Game g) { return st.homePins.contains(g.key()); }
+
     /** SELECT on the home page: platforms ⇄ genres. */
     void toggleHomeMode() {
         st.homeMode = (st.homeMode + 1) % 3;
@@ -492,6 +526,7 @@ final class ShelfView extends View {
         }
         if (!st.favorites.games.isEmpty()) addTool(st.favorites);
         st.items.addAll(homePlatforms());
+        if (st.homeMode == 0) st.items.addAll(pinnedGames());
         addTool(ADD);
         addTool(SEARCH);
         addTool(STATS);
@@ -521,6 +556,7 @@ final class ShelfView extends View {
     String homeKey(Object o) {
         String id = toolId(o);
         if (id != null) return "tool:" + id;
+        if (o instanceof Library.Game) return "g:" + ((Library.Game) o).key();
         return o instanceof Library.Platform ? "p:" + ((Library.Platform) o).name : null;
     }
 
@@ -551,7 +587,7 @@ final class ShelfView extends View {
     boolean moving() { return st.moveFrom >= 0; }
 
     private void startMove() {
-        if ((st.current != null && !canReorder()) || st.menu != null || selected() == null) return;
+        if ((st.current != null && !canReorder()) || st.menu != null || selected() == null || selected() == ADD_CUT) return;
         st.moveFrom = st.sel;
         beforeMove = new ArrayList<>(st.items);
         listener.onCue(Sfx.OPEN);
@@ -636,6 +672,7 @@ final class ShelfView extends View {
         st.current = pl;
         st.items.clear();
         if (pl == st.tools) st.items.addAll(st.crossTools); else st.items.addAll(arranged(pl));
+        if ("SHORTCUTS".equals(pl.system) && !cross) st.items.add(ADD_CUT);
         Integer s = st.lastSel.get(pl.name);
         st.sel = clampSel(s != null ? s : 0);
         jumpTo();
@@ -847,6 +884,7 @@ final class ShelfView extends View {
         else if (o == RANDOM) listener.onRandom();
         else if (o == SEARCH) listener.onSearch();
         else if (o == ADD) listener.onAddFolder();
+        else if (o == ADD_CUT) listener.onAddShortcut();
         else if (o instanceof Library.Platform) open((Library.Platform) o);
         else if (o instanceof Library.Game) listener.onActivate((Library.Game) o);
     }
@@ -1169,7 +1207,7 @@ final class ShelfView extends View {
         String tool = st.current == null || st.current == st.tools ? toolId(o) : null;
         if (tool != null) {
             String label = o == st.recent ? toolName(tool, t(S.RECENT)) : o == st.favorites ? toolName(tool, t(S.FAVORITES))
-                    : o == CONTINUE ? toolName(tool, t(S.CONTINUE)) : o == ADD ? toolName(tool, t(S.NEW_FOLDER))
+                    : o == CONTINUE ? toolName(tool, t(S.CONTINUE)) : o == ADD ? toolName(tool, t(S.NEW_ITEM))
                     : o == SEARCH ? toolName(tool, t(S.SEARCH)) : o == SETTINGS ? toolName(tool, t(S.SETTINGS))
                     : o == STATS ? toolName(tool, t(S.STATS)) : o == RANDOM ? toolName(tool, t(S.RANDOM_GAME))
                     : o == STORAGE ? toolName(tool, t(S.STORAGE)) : toolName(tool, t(S.ANDROID_DESKTOP));
@@ -1190,8 +1228,10 @@ final class ShelfView extends View {
                     Menu em = new Menu(t(S.CHOOSE_EMULATOR), I18n.f(S.PLATFORM_DEFAULT, pl.name));
                     em.parent = m;
                     em.add(I18n.f(S.PEGASUS_DEFAULT, Library.emulatorLabel(pl.launch)), cur == null, () -> { listener.onChoose(o, null); closeMenu(); });
-                    for (String[] opt : Library.options(pl, getContext().getPackageManager()))
+                    List<String[]> opts = Library.options(pl, getContext().getPackageManager());
+                    for (String[] opt : opts)
                         em.add(opt[0], opt[1].equals(cur), () -> { listener.onChoose(o, opt[1]); closeMenu(); });
+                    addCoreRows(em, o, pl.system, cur, opts);
                     em.add(door(t(S.EMU_OTHER_APP)), false, () -> listener.onPickEmulatorApp(o, em)).hint(t(S.H_EMU_OTHER_APP));
                     showMenu(em);
                 }).hint(t(S.H_PLATFORM_EMULATOR));
@@ -1211,6 +1251,19 @@ final class ShelfView extends View {
         showGameMenu((Library.Game) o);
     }
 
+    /**
+     * RetroArch with a core of the player's own: the one picked earlier (when it isn't one of the listed choices) stays
+     * as a ticked row, and Another core… lists every core for the system or takes a typed name.
+     */
+    private void addCoreRows(Menu em, Object item, String system, String cur, List<String[]> opts) {
+        boolean listed = false;
+        for (String[] opt : opts) listed |= opt[1].equals(cur);
+        if (cur != null && !listed && cur.contains("RetroActivityFuture"))
+            em.add(Library.emulatorLabel(cur), true, () -> closeMenu());
+        if (Library.installed(getContext().getPackageManager(), Library.PKG_RETROARCH))
+            em.add(door(t(S.RA_OTHER_CORE)), false, () -> listener.onPickCore(item, system, em)).hint(t(S.H_RA_OTHER_CORE));
+    }
+
     /** A row that opens a submenu ends with an arrow. */
     private static String door(String label) { return label + "  ›"; }
 
@@ -1222,6 +1275,11 @@ final class ShelfView extends View {
         boolean emulated = g.pkg == null;
         Menu m = new Menu(g.title, g.platform.title());
         boolean unsorted = Library.UNSORTED.equals(g.platform.system);
+        if (g.shortcutId() != null) m.add(t(S.REMOVE_SHORTCUT), false, () -> listener.onRemoveShortcut(g)).hint(t(S.H_REMOVE_SHORTCUT));
+        if (g.pkg != null && g.shortcutId() == null && "APPS".equals(g.platform.system))
+            m.add(t(S.MOVE_TO_GAMES), false, () -> listener.onMoveApp(g, true)).hint(t(S.H_MOVE_TO_GAMES));
+        if (g.pkg != null && g.shortcutId() == null && "ANDROID".equals(g.platform.system))
+            m.add(t(S.MOVE_TO_APPS), false, () -> listener.onMoveApp(g, false)).hint(t(S.H_MOVE_TO_APPS));
         if (g.path != null && (unsorted || Library.chosenSystems.containsKey(g.path.getAbsolutePath())))
             m.add(door(t(S.PICK_SYSTEM)), false, () -> listener.onPickSystem(g)).hint(t(S.H_PICK_SYSTEM));
         if (emulated && !unsorted) {
@@ -1230,14 +1288,18 @@ final class ShelfView extends View {
                 Menu em = new Menu(t(S.CHOOSE_EMULATOR), g.title);
                 em.parent = m;
                 em.add(t(S.FOLLOW_PLATFORM), cur == null, () -> { listener.onChoose(g, null); closeMenu(); }).hint(t(S.H_FOLLOW_PLATFORM));
-                for (String[] opt : Library.options(g.platform, getContext().getPackageManager()))
+                List<String[]> opts = Library.options(g.platform, getContext().getPackageManager());
+                for (String[] opt : opts)
                     em.add(opt[0], opt[1].equals(cur), () -> { listener.onChoose(g, opt[1]); closeMenu(); });
+                addCoreRows(em, g, g.platform.system, cur, opts);
                 em.add(door(t(S.EMU_OTHER_APP)), false, () -> listener.onPickEmulatorApp(g, em)).hint(t(S.H_EMU_OTHER_APP));
                 showMenu(em);
             }).hint(t(S.H_EMULATOR));
             String scr = listener.screenLabel(g);
             if (scr != null) m.add(door(t(S.GAME_SCREEN) + "  ·  " + scr), false, () -> listener.onPickScreen(g, m)).hint(t(S.H_GAME_SCREEN));
         }
+        boolean pinned = isPinned(g);
+        m.add(t(pinned ? S.UNPIN_HOME : S.PIN_HOME), false, () -> { closeMenu(); listener.onPinHome(g, !pinned); }).hint(t(S.H_PIN_HOME));
         boolean fav = listener.isFavorite(g);
         m.add(t(fav ? S.REMOVE_FAVORITE : S.ADD_FAVORITE), false, () -> { closeMenu(); listener.onToggleFavorite(g); }).hint(t(S.H_FAVORITE));
         m.add(door(t(S.ADD_TO_FOLDER)), false, () -> listener.onAddToFolder(g, m)).hint(t(S.H_FOLDER));
@@ -1374,6 +1436,7 @@ final class ShelfView extends View {
             switch (code) {
                 case KeyEvent.KEYCODE_DPAD_UP:
                 case KeyEvent.KEYCODE_DPAD_DOWN: {
+                    if (m.onScroll != null) { m.onScroll.accept(code == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1); return true; }
                     int n = code == KeyEvent.KEYCODE_DPAD_UP ? Math.max(0, m.sel - 1) : Math.min(m.labels.size() - 1, m.sel + 1);
                     if (n != m.sel) listener.onCue(Sfx.MOVE);
                     m.sel = n;
@@ -1462,7 +1525,13 @@ final class ShelfView extends View {
 
     private float u() { return getWidth() / 1280f; }
     private float headerH() { return 96 * u(); }
-    private float footerH() { return 76 * u(); }
+    /** The key bar; none when it is switched off, except on the settings page, which needs its keys. */
+    private float footerH() { return st.footerOff && (st.menu == null || !st.menu.isPage()) ? 0 : 76 * u(); }
+
+    /** Hints in the home and folder key bar that can be left out one by one. */
+    static final int FOOT_A = 1, FOOT_B = 2, FOOT_Y = 4, FOOT_SEL = 8, FOOT_X = 16, FOOT_R = 32, FOOT_L = 64, FOOT_MOVE = 128;
+
+    private boolean shows(int bit) { return (st.footerHide & bit) == 0; }
     private float pad() { return (paged() ? 58 : 30) * u(); }
     private float cellW() { return (getWidth() - 2 * pad()) / cols(); }
     private float cellH() { return st.current == null ? cellW() * (pages ? 1f : 0.8f) : listView() ? 116 * u() * Palette.textScale : cellW(); }
@@ -1702,6 +1771,8 @@ final class ShelfView extends View {
      * menu) instead of one long grid scrolled up and down. The list view of a folder stays a scrolled list.
      */
     static boolean pages;
+    /** Home style "handheld": the pages, plain white or graphite like a handheld's own home (pages is on with it). */
+    static boolean handheld;
     /** Pages style: the backdrop takes the chosen platform's colour (off: one fixed colour). */
     static boolean pagesTint;
 
@@ -1841,6 +1912,7 @@ final class ShelfView extends View {
 
     /** Pages style: the moving backdrop of the upper screen, in the chosen platform's colour (easing to a new one). */
     private void pagesBackground(Canvas c, float w, float h) {
+        if (handheld) { HandheldLook.backdrop(c, p, path, w, h, 0, 0, u(), false); return; }
         Object focus = st.current == null ? selected() : st.current;
         int target = pagesTint && focus instanceof Library.Platform && focus != st.tools ? ((Library.Platform) focus).accent() : WiiLook.CYAN;
         bgFrom = lite || bgFrom == 0 ? target : CrossLook.toward(bgFrom, target, 0.12f);
@@ -1946,6 +2018,7 @@ final class ShelfView extends View {
     }
 
     private String rowLabel(Object o) {
+        if (o == ADD_CUT) return t(S.CUT_ADD);
         if (o == CONTINUE) return toolName("continue", t(S.CONTINUE));
         if (o == st.recent) return toolName("recent", t(S.RECENT));
         if (o == st.favorites) return toolName("favorites", t(S.FAVORITES));
@@ -1955,7 +2028,7 @@ final class ShelfView extends View {
         String id = toolId(o);
         if (id == null) return "";
         switch (id) {
-            case "add": return toolName(id, t(S.NEW_FOLDER));
+            case "add": return toolName(id, t(S.NEW_ITEM));
             case "search": return toolName(id, t(S.SEARCH));
             case "settings": return toolName(id, t(S.SETTINGS));
             case "desktop": return toolName(id, t(S.ANDROID_DESKTOP));
@@ -2197,7 +2270,7 @@ final class ShelfView extends View {
             outer = new RectF(r);
             rad = r.width() * 0.15f;
             // the frame: white in light mode, slate in dark mode, softly raised
-            WiiLook.raised(c, p, r, rad, WiiLook.surface(), u());
+            WiiLook.raised(c, p, r, rad, handheld ? HandheldLook.frame() : WiiLook.surface(), u());
             float f = r.width() * 0.04f;
             r.inset(f, f);
             rad = Math.max(4 * u(), rad - f * 0.8f);
@@ -2217,11 +2290,16 @@ final class ShelfView extends View {
         }
         else if (o == SEARCH) drawSearchTile(c, rad);
         else if (o == ADD) drawAddTile(c, rad);
-        else if (o instanceof Library.Platform && (isGenre((Library.Platform) o) && !((Library.Platform) o).ownIcon || ((Library.Platform) o).smart != null && !((Library.Platform) o).games.isEmpty()))
+        else if (o instanceof Library.Platform && (isGenre((Library.Platform) o) && !((Library.Platform) o).ownIcon || ((Library.Platform) o).smart != null && !((Library.Platform) o).games.isEmpty()
+                || "SHORTCUTS".equals(((Library.Platform) o).system) && !((Library.Platform) o).ownIcon))
             drawFan(c, rad, (Library.Platform) o, ((Library.Platform) o).accent(), ((Library.Platform) o).title());
         else if (o instanceof Library.Platform) drawFolder(c, (Library.Platform) o, rad);
+        else if (o == ADD_CUT) drawAddCut(c, rad);
         else if (listView()) drawRow(c, (Library.Game) o);
         else drawGame(c, (Library.Game) o, rad);
+        // the selected tile's name is in the bubble over it; drawn here as well, its top half would peek out above the bubble
+        // (only once the page has settled: while it slides the bubble is not drawn, and the tile keeps its own name)
+        if (bare && selected && st.menu == null && !moving() && Math.abs(st.scroll - st.scrollTarget) <= 2) bare = false;
         if (bare) {
             bare = false;
             String name = o instanceof Library.Platform && o != st.recent && o != st.favorites ? homeLabel((Library.Platform) o) : rowLabel(o);
@@ -2437,7 +2515,9 @@ final class ShelfView extends View {
     private void folderShape(Canvas c, float rad, int color) {
         float w = r.width(), h = r.height();
         if (paged()) {
-            WiiLook.tileFill(c, p, r, rad, color);
+            // handheld home: every tile the same plain card, the picture says what it is
+            if (handheld) HandheldLook.tileFill(c, p, r, rad);
+            else WiiLook.tileFill(c, p, r, rad, color);
             return;
         }
         r2.set(r.left, r.top, r.left + w * 0.42f, r.top + h * 0.3f);
@@ -2659,11 +2739,34 @@ final class ShelfView extends View {
         c.drawRoundRect(r2, rad * 0.8f, rad * 0.8f, p);
         p.setPathEffect(null);
         p.setStyle(Paint.Style.FILL);
-        folderContent(c, Theme.toolIcon("custom"), "apps", toolName("add", t(S.NEW_FOLDER)), "+");
+        folderContent(c, Theme.toolIcon("custom"), "apps", toolName("add", t(S.NEW_ITEM)), "+");
+    }
+
+    /** The Shortcuts folder's last tile: a dashed card with a plus, like the "new folder" one. */
+    private void drawAddCut(Canvas c, float rad) {
+        boolean row = listView();
+        float rr = row ? 18 * u() : rad;
+        card(c, r, rr, Palette.cardSoft());
+        float inset = 6 * u();
+        r2.set(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(2.5f * u());
+        p.setPathEffect(new android.graphics.DashPathEffect(new float[]{12 * u(), 9 * u()}, 0));
+        p.setColor(Palette.text3());
+        c.drawRoundRect(r2, rr * 0.8f, rr * 0.8f, p);
+        p.setPathEffect(null);
+        p.setStyle(Paint.Style.FILL);
+        float h = r.height();
+        if (row) {
+            text(c, "+  " + t(S.CUT_ADD), r.left + 28 * u(), r.centerY() + h * 0.12f, h * 0.32f, Palette.text2(), true, Paint.Align.LEFT);
+            return;
+        }
+        text(c, "+", r.centerX(), r.centerY() + h * 0.06f, h * 0.36f, Palette.text2(), false, Paint.Align.CENTER);
+        text(c, ellipsize(t(S.CUT_ADD), r.width() * 0.86f, h * 0.11f), r.centerX(), r.bottom - h * 0.12f, h * 0.11f, Palette.text2(), true, Paint.Align.CENTER);
     }
 
     /** Installed Android games and apps, which run without an emulator. */
-    private static boolean isNative(Library.Platform p) { return p.system.equals("ANDROID") || p.system.equals("APPS"); }
+    private static boolean isNative(Library.Platform p) { return p.system.equals("ANDROID") || p.system.equals("APPS") || p.system.equals("SHORTCUTS"); }
 
     private void drawSearchTile(Canvas c, float rad) {
         folderShape(c, rad, toolColor("search", SEARCH_COLOR));
@@ -2743,7 +2846,7 @@ final class ShelfView extends View {
         hitSearch.set(getWidth() - pad() - sw, y, getWidth() - pad(), y + hh);
         pill(c, hitSearch, "⌕ " + t(S.SEARCH), false);
         int shown = homePlatforms().size();
-        String right = st.current == null ? I18n.f(st.homeMode == 1 ? S.GENRES_COUNT : st.homeMode == 2 ? S.SERIES_COUNT : S.PLATFORMS_COUNT, shown) : I18n.f(S.GAMES_COUNT, st.items.size());
+        String right = st.current == null ? I18n.f(st.homeMode == 1 ? S.GENRES_COUNT : st.homeMode == 2 ? S.SERIES_COUNT : S.PLATFORMS_COUNT, shown) : I18n.f(S.GAMES_COUNT, st.items.size() - (st.items.contains(ADD_CUT) ? 1 : 0));
         float rx = hitSearch.left - 20 * u;
         if (rx - measure(right, hh * 0.42f) > hitR.right + 10 * u)
             text(c, right, rx, y + hh * 0.68f, hh * 0.42f, Palette.text2(), true, Paint.Align.RIGHT);
@@ -2759,7 +2862,7 @@ final class ShelfView extends View {
                 : st.current == st.results ? (st.listTitle != null ? st.listTitle : I18n.f(S.SEARCH_RESULTS, st.query)) : st.current.title();
         String home = t(S.HOME);
         float size = 25 * u, gap = 16 * u, sep = measure("›", size);
-        String count = I18n.f(S.GAMES_COUNT, st.items.size());
+        String count = I18n.f(S.GAMES_COUNT, st.items.size() - (st.items.contains(ADD_CUT) ? 1 : 0));
         float cw = measure(count, size), sw = d;
         hitSearch.set(getWidth() - pad() - sw, y, getWidth() - pad(), y + d);
         WiiLook.roundButton(c, p, hitSearch, "search", u);
@@ -2781,6 +2884,11 @@ final class ShelfView extends View {
     }
 
     private void drawFooter(Canvas c) {
+        if (footerH() <= 0) {
+            hitZoom.setEmpty();
+            hitSort.setEmpty();
+            return;
+        }
         float u = u(), top = getHeight() - footerH(), cy = top + footerH() / 2;
         if (cross) {
             // cross menu: a dark veil over the colour instead of a white bar
@@ -2817,9 +2925,11 @@ final class ShelfView extends View {
             hitSort.setEmpty();
             return;
         }
-        x = hintItem(c, x, cy, "A", sel instanceof Library.Game ? t(S.PLAY) : t(S.OPEN));
-        if (st.current != null) x = hintItem(c, x, cy, "B", t(S.BACK));
-        if (st.current == null && toolId(sel) != null) {
+        if (shows(FOOT_A)) x = hintItem(c, x, cy, "A", sel instanceof Library.Game ? t(S.PLAY) : t(S.OPEN));
+        if (st.current != null && shows(FOOT_B)) x = hintItem(c, x, cy, "B", t(S.BACK));
+        if (!shows(FOOT_Y)) {
+            // menu hint left out
+        } else if (st.current == null && toolId(sel) != null) {
             x = hintItem(c, x, cy, "Y", t(S.EDIT_FOLDER));
         } else if (sel instanceof Library.Game) {
             x = hintItem(c, x, cy, "Y", t(S.GAME_MENU));
@@ -2832,7 +2942,7 @@ final class ShelfView extends View {
         }
         hitZoom.setEmpty();
         hitSort.setEmpty();
-        if (st.current == null) {
+        if (st.current == null && shows(FOOT_SEL)) {
             float x0 = x;
             x = hintItem(c, x, cy, "SEL", st.homeMode == 0 ? t(S.HOME_BY_GENRE) : st.homeMode == 1 ? t(S.HOME_BY_SERIES) : t(S.HOME_BY_PLATFORM));
             hitSort.set(x0, top, x, getHeight());
@@ -2840,23 +2950,25 @@ final class ShelfView extends View {
         if (st.current != null && !cross) {
             String[] z = {t(S.ZOOM_L), t(S.ZOOM_M), t(S.ZOOM_S), t(S.ZOOM_XS), t(S.LIST_VIEW)};
             float x0 = x;
-            x = hintItem(c, x, cy, "X", t(S.SIZE) + " · " + z[st.zoom]);
-            hitZoom.set(x0, top, x, getHeight());
-            if (st.current != st.recent) {
+            if (shows(FOOT_X)) {
+                x = hintItem(c, x, cy, "X", t(S.SIZE) + " · " + z[st.zoom]);
+                hitZoom.set(x0, top, x, getHeight());
+            }
+            if (st.current != st.recent && shows(FOOT_SEL)) {
                 x0 = x;
                 x = hintItem(c, x, cy, "SEL", t(S.SORT) + " · " + t(SORT_LABELS[st.sortMode]) + (st.langFilter == null ? "" : " · " + st.langFilter));
                 hitSort.set(x0, top, x, getHeight());
             }
         }
         x = askHint(c, x, cy);
-        if (st.current == null) hintItem(c, x, cy, "A", t(S.HOLD_TO_MOVE));   // the first to go when space runs out
+        if (st.current == null && shows(FOOT_MOVE)) hintItem(c, x, cy, "A", t(S.HOLD_TO_MOVE));   // the first to go when space runs out
     }
 
     /** "R  Hold: ask AI" at the end of the footer, when an AI key is set and it fits. */
     private float askHint(Canvas c, float x, float cy) {
         if (!st.askAi) return x;
-        x = hintItem(c, x, cy, "R", t(S.R_ASK_AI));
-        if (!st.typing) x = hintItem(c, x, cy, "L", t(S.L_VOICE_SEARCH));
+        if (st.typing || shows(FOOT_R)) x = hintItem(c, x, cy, "R", t(S.R_ASK_AI));
+        if (!st.typing && shows(FOOT_L)) x = hintItem(c, x, cy, "L", t(S.L_VOICE_SEARCH));
         return x;
     }
 
@@ -2947,8 +3059,17 @@ final class ShelfView extends View {
                 c.drawBitmap(img, src, ir, p);
                 tx = ir.right + 16 * u;
             }
-            text(c, ellipsize(m.labels.get(i), r2.right - tx - 80 * u, 27 * u), tx, r2.centerY() + 10 * u, 27 * u, fg, on, Paint.Align.LEFT);
-            if (m.marks.get(i)) text(c, "✓", r2.right - 28 * u, r2.centerY() + 11 * u, 30 * u, on ? 0xFFFFFFFF : Palette.accent(), true, Paint.Align.RIGHT);
+            text(c, ellipsize(m.labels.get(i), r2.right - tx - 110 * u, 27 * u), tx, r2.centerY() + 10 * u, 27 * u, fg, on, Paint.Align.LEFT);
+            if (m.toggles.contains(i)) {
+                // a switch, so a row that is off still shows it can be turned on (a bare "✓" leaves an off row blank)
+                boolean v = m.marks.get(i);
+                float swW = 64 * u, sh = 36 * u, rx = r2.right - 24 * u;
+                RectF tr = new RectF(rx - swW, r2.centerY() - sh / 2, rx, r2.centerY() + sh / 2);
+                p.setColor(v ? (on ? 0xFFFFFFFF : Palette.accent()) : on ? 0x66FFFFFF : Palette.footerLine());
+                c.drawRoundRect(tr, sh / 2, sh / 2, p);
+                p.setColor(v ? (on ? Palette.accent() : 0xFFFFFFFF) : 0xFFFFFFFF);
+                c.drawCircle(v ? tr.right - sh / 2 : tr.left + sh / 2, tr.centerY(), sh / 2 - 5 * u, p);
+            } else if (m.marks.get(i)) text(c, "✓", r2.right - 28 * u, r2.centerY() + 11 * u, 30 * u, on ? 0xFFFFFFFF : Palette.accent(), true, Paint.Align.RIGHT);
         }
         if (m.top > 0) text(c, "▲", cardR.centerX(), cardR.top + 92 * u, 18 * u, 0xFF8090A0, false, Paint.Align.CENTER);
         float listEnd = cardR.top + 94 * u + rows * menuRowH();
