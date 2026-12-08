@@ -81,6 +81,9 @@ final class HeroView extends View {
     }
 
     @Override protected void onDraw(Canvas c) {
+        // laid out at no size (the game page with the cover in the middle draws the cover itself): Android 13 still
+        // calls this, and the shadows below cannot be drawn at no size
+        if (getWidth() < 2 || getHeight() < 2) return;
         float u = getWidth() / 1120f;
         switch (mode) {
             case DRAWABLE:

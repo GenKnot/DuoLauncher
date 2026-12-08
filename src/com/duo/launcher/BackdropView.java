@@ -73,6 +73,7 @@ final class BackdropView extends View {
 
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight(), u = w / 1920f;
+        if (w < 2 || h < 2) return;  // a gradient's radius must be above zero (Android 13 draws views of no size)
         float cx = w / 2, cy = h * 0.37f;
         boolean dark = Palette.dark;
         double time = SystemClock.uptimeMillis() / 1000.0;

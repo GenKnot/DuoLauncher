@@ -148,6 +148,7 @@ final class TopView extends ViewGroup {
             final Paint p = new Paint();
             @Override protected void onDraw(Canvas cv) {
                 float w = getWidth(), h = getHeight();
+                if (w < 2 || h < 2) return;  // a gradient's radius must be above zero
                 p.setShader(new LinearGradient(0, 0, 0, h, new int[]{0x55000000, 0x33000000, 0xDD000000},
                         new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
                 cv.drawRect(0, 0, w, h, p);

@@ -32,6 +32,9 @@ final class ConsoleDrawable extends Drawable {
 
     @Override public void draw(Canvas c) {
         Rect b = getBounds();
+        // Android 13 still draws a view laid out at no size (Android 16 skips it); a shadow gradient of radius 0
+        // throws there, and closed the launcher on the AYN Thor
+        if (b.width() < 2 || b.height() < 2) return;
         float w = b.width(), h = b.height();
         if (photo != null) {
             drawPhoto(c, b, photo);
