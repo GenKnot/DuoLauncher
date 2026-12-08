@@ -16,15 +16,18 @@ New-Item -ItemType Directory -Force "$out\classes", "$out\dex" | Out-Null
 & "$bt\aapt2.exe" compile --dir "$root\res" -o "$out\res.zip"
 if ($LASTEXITCODE) { throw 'aapt2 compile failed' }
 & "$bt\aapt2.exe" link -o "$out\base.apk" -I $jar --manifest "$root\AndroidManifest.xml" -R "$out\res.zip" --auto-add-overlay `
-    --min-sdk-version 30 --target-sdk-version 35 --version-code 172 --version-name 1.7.2
+    --min-sdk-version 30 --target-sdk-version 35 --version-code 173 --version-name 1.7.3
 if ($LASTEXITCODE) { throw 'aapt2 link failed' }
 
 $srcs = Get-ChildItem "$root\src" -Recurse -Filter *.java | ForEach-Object FullName
 & "$jdk\bin\javac.exe" -encoding UTF-8 -source 11 -target 11 -Xlint:-options -nowarn -classpath $jar -d "$out\classes" @srcs
 if ($LASTEXITCODE) { throw 'javac failed' }
 
-$classes = Get-ChildItem "$out\classes" -Recurse -Filter *.class | ForEach-Object FullName
-& "$bt\d8.bat" --release --min-api 30 --lib $jar --output "$out\dex" @classes
+# one jar instead of every class file: their list grew past the longest command line Windows takes
+if (Test-Path "$out\classes.jar") { Remove-Item "$out\classes.jar" }
+& "$jdk\bin\jar.exe" cf "$out\classes.jar" -C "$out\classes" .
+if ($LASTEXITCODE) { throw 'jar failed' }
+& "$bt\d8.bat" --release --min-api 30 --lib $jar --output "$out\dex" "$out\classes.jar"
 if ($LASTEXITCODE) { throw 'd8 failed' }
 
 Copy-Item "$out\base.apk" "$out\unsigned.apk"
