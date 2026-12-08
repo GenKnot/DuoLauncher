@@ -528,6 +528,8 @@ final class TopView extends ViewGroup {
         void tint(int color) { tint = color; }
 
         private float U, W, H;
+        /** The handheld style's upper screen failed to draw once (see onDraw): the plainer page is used instead. */
+        private boolean handheldFailed;
 
         /** Works out the areas for a screen this size (design units: 1080 high, as wide as the screen's shape). */
         void frame(int w, int h, float u) {
@@ -642,11 +644,21 @@ final class TopView extends ViewGroup {
             float w = getWidth(), h = getHeight();
             if (U == 0) frame((int) w, (int) h, unit((int) w, (int) h));
             float t = lite ? 0 : android.os.SystemClock.uptimeMillis() / 1000f;
-            if (ShelfView.handheld) {
-                HandheldLook.backdrop(c, p, path, w, h, t, tint, U, true);
-                if (!plazaGame) HandheldLook.pedestal(c, p, inner, U);
-                handheldCorner(c);
-                if (plazaGame) drawCenter(c); else handheldPlatform(c);
+            if (ShelfView.handheld && !handheldFailed) {
+                try {
+                    HandheldLook.backdrop(c, p, path, w, h, t, tint, U, true);
+                    if (!plazaGame) HandheldLook.pedestal(c, p, inner, U);
+                    handheldCorner(c);
+                    if (plazaGame) drawCenter(c); else handheldPlatform(c);
+                } catch (RuntimeException e) {
+                    // drawn the plainer way from now on rather than closing the launcher; the error is kept to be sent
+                    handheldFailed = true;
+                    p.setShader(null);
+                    p.setStyle(Paint.Style.FILL);
+                    CrashGuard.caught(e);
+                    invalidate();
+                    return;
+                }
                 if (!lite) postInvalidateDelayed(33);  // the ribbons are the whole show here: a steadier 30 frames a second
                 return;
             }
@@ -963,8 +975,26 @@ final class TopView extends ViewGroup {
             }
             float size = 64, y = outer.bottom / U + 36 + size * 0.8f;
             text(c, fit(k.title, W - 200, size, true), cx, y, size, hh ? HandheldLook.ink() : WiiLook.ink(), true, Paint.Align.CENTER);
-            facts(c, cx, y + 16, W - 240, 28, hh ? HandheldLook.ink2() : WiiLook.ink2(), true);
+            float fy = facts(c, cx, y + 16, W - 240, 28, hh ? HandheldLook.ink2() : WiiLook.ink2(), true);
             if (k.play != null && !hh) playButton(c, cx, H - 40 - PLAY_H, 500);
+            if (hh && k.desc != null && !k.desc.trim().isEmpty()) centerDesc(c, cx, fy + 10, H - 24);
+        }
+
+        /** Handheld home: the description centred under the facts, the lines that fit; the right stick scrolls it. */
+        private void centerDesc(Canvas c, float cx, float top, float bottom) {
+            int vis = (int) ((bottom - top + (DESC_LH - DESC_SIZE)) / DESC_LH);
+            if (vis < 1) return;
+            float tw = Math.min(W - 240, 1500);
+            if (descLines == null || descW != tw) { descLines = wrapAll(k.desc, tw, DESC_SIZE); descW = tw; }
+            descVisible = vis;
+            descLine = Math.max(0, Math.min(descLine, descLines.size() - vis));
+            int ink = HandheldLook.ink2();
+            for (int i = 0; i < vis && descLine + i < descLines.size(); i++) {
+                // the last line shown fades when the text goes on
+                boolean fade = i == vis - 1 && descLine + vis < descLines.size();
+                text(c, descLines.get(descLine + i), cx, top + DESC_SIZE * 0.86f + i * DESC_LH, DESC_SIZE,
+                        fade ? (ink & 0x00FFFFFF) | 0x8C000000 : ink, false, Paint.Align.CENTER);   // only two lines: still readable
+            }
         }
 
         /** Handheld home: where this is, in small letters at the top left (the clock sits top right on its own). */
@@ -1180,8 +1210,31 @@ final class TopView extends ViewGroup {
 
     /** The right stick: the description on a style 2 game page, otherwise a long text when one is up. */
     boolean scrollDesc(int dir) {
+        if (message.getVisibility() == VISIBLE && msgLayout == MSG_TEXT) return scrollText(dir);
         if (plaza.getVisibility() == VISIBLE && plazaGame) { boolean m = plaza.scrollDesc(dir); plazaFront.invalidate(); return m; }
-        return scrollText(dir);
+        return scrollDescView(dir);
+    }
+
+    /** The game's whole description, and the first of its lines shown in the two-line text under the name. */
+    private String descFull;
+    private int descLineAt;
+
+    /**
+     * Duo Launcher 1 and PSP style: the description is two lines cut short with "…"; the right stick moves it a line
+     * at a time by showing it from a later line on, so the "…" still says when there is more.
+     */
+    private boolean scrollDescView(int dir) {
+        if (descFull == null || descFull.isEmpty() || desc.getVisibility() != VISIBLE || !(shown instanceof Library.Game)) return false;
+        int w = desc.getWidth() - desc.getTotalPaddingLeft() - desc.getTotalPaddingRight();
+        if (w <= 0) return false;
+        android.text.StaticLayout sl = android.text.StaticLayout.Builder.obtain(descFull, 0, descFull.length(), desc.getPaint(), w)
+                .setLineSpacing(desc.getLineSpacingExtra(), desc.getLineSpacingMultiplier()).build();
+        int max = Math.max(0, sl.getLineCount() - desc.getMaxLines());
+        int n = Math.max(0, Math.min(max, descLineAt + dir));
+        if (n == descLineAt) return false;
+        descLineAt = n;
+        desc.setText(descFull.substring(sl.getLineStart(n)));
+        return true;
     }
 
     /** Scrolls the long text by about a third of the card; false when it is already at that end (or fits). */
@@ -1433,6 +1486,8 @@ final class TopView extends ViewGroup {
         if (note != null) text = "✎ " + note + (text.isEmpty() ? "" : "\n" + text);
         if (why != null) text = "✦ " + why + (text.isEmpty() ? "" : "\n" + text);
         desc.setText(text);
+        descFull = text;
+        descLineAt = 0;
         desc.setVisibility(text.isEmpty() ? GONE : VISIBLE);
         if (emu != null) hints.set(true, "A|" + t(S.PLAY), "Y|" + t(S.GAME_MENU));
         else hints.set(true, "A|" + t(S.OPEN));

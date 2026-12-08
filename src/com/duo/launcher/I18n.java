@@ -118,6 +118,8 @@ final class I18n {
         GUESS_GAMES, H_GUESS_GAMES,
         STYLE_HANDHELD, H_STYLE_HANDHELD,
         SCAN_PROGRESS, SCAN_SORTING,
+        CRASH_SAVED, CRASH_STYLE_RESET,
+        CRASH_LOGS_TITLE, H_CRASH_LOGS, CRASH_LOGS_CLEAR, CRASH_LOGS_CLEARED,
     }
 
     static final String[] CODES = {"zh-CN", "zh-TW", "en", "ja", "ko", "fr", "es", "de", "it", "pt", "ru"};
@@ -288,6 +290,12 @@ final class I18n {
             "白色干净的样子，像掌机自己的主页：上屏正中只放选中的封面或主机，后面有慢慢飘动的 S 形波浪；下屏是一页页方块",
             "正在读取 %1$s · 已找到 %2$d 个游戏",
             "已找到 %d 个游戏，正在整理…",
+            "上次 Duo Launcher 意外关闭了。记录已保存为 %s，可在 Wi-Fi 传输的下载里找到",
+            "上次 Duo Launcher 刚打开就意外关闭了，界面风格已换回 Duo Launcher 1。记录已保存为 %s，可在 Wi-Fi 传输的下载里找到",
+            "闪退记录",
+            "启动器意外关闭时留下的记录：A 在上屏查看。也可以在 Wi-Fi 传输的下载里拿到，发给开发者",
+            "清除全部记录",
+            "闪退记录已清除",
         },
     }; return a[0]; }
     private static String[] l1() { String[][] a = {
@@ -453,6 +461,12 @@ final class I18n {
             "白色乾淨的樣子，像掌機自己的主頁：上屏正中只放選中的封面或主機，後面有慢慢飄動的 S 形波浪；下屏是一頁頁方塊",
             "正在讀取 %1$s · 已找到 %2$d 款遊戲",
             "已找到 %d 款遊戲，正在整理…",
+            "上次 Duo Launcher 意外關閉了。記錄已存為 %s，可在 Wi-Fi 傳輸的下載裡找到",
+            "上次 Duo Launcher 剛開啟就意外關閉了，介面風格已換回 Duo Launcher 1。記錄已存為 %s，可在 Wi-Fi 傳輸的下載裡找到",
+            "閃退記錄",
+            "啟動器意外關閉時留下的記錄：A 在上螢幕查看。也可以在 Wi-Fi 傳輸的下載裡取得，傳給開發者",
+            "清除全部記錄",
+            "閃退記錄已清除",
         },
     }; return a[0]; }
     private static String[] l2() { String[][] a = {
@@ -618,6 +632,12 @@ final class I18n {
             "Clean and white, like a handheld's own home: the chosen cover or console alone in the middle of the upper screen, slow S-shaped waves behind it; pages of square tiles below",
             "Reading %1$s · %2$d games found",
             "%d games found, putting them in order…",
+            "Duo Launcher closed unexpectedly last time. A report was saved as %s – download it from Wi-Fi transfer",
+            "Duo Launcher closed unexpectedly right after starting, so the home style is back to Duo Launcher 1. A report was saved as %s – download it from Wi-Fi transfer",
+            "Crash reports",
+            "Left when the launcher closed by itself: A shows one on the upper screen. They can also be downloaded from Wi-Fi transfer and sent to the developer",
+            "Clear all reports",
+            "Crash reports cleared",
         },
     }; return a[0]; }
     private static String[] l3() { String[][] a = {
@@ -783,6 +803,12 @@ final class I18n {
             "携帯機本体のホームのような白くすっきりした見た目：上画面の中央に選んだパッケージかハードだけ、後ろでS字の波がゆっくり流れ、下画面は四角いタイルのページ",
             "%1$s を読み込み中 · %2$d 本見つかりました",
             "%d 本見つかりました。整理しています…",
+            "前回 Duo Launcher が予期せず終了しました。記録を %s として保存しました。Wi-Fi 転送のダウンロードから取得できます",
+            "前回 Duo Launcher が起動直後に予期せず終了したため、ホームのスタイルを Duo Launcher 1 に戻しました。記録は %s として保存され、Wi-Fi 転送のダウンロードから取得できます",
+            "強制終了の記録",
+            "ランチャーが予期せず終了したときの記録です。A で上画面に表示。Wi-Fi 転送のダウンロードから取得して開発者に送ることもできます",
+            "記録をすべて消去",
+            "記録を消去しました",
         },
     }; return a[0]; }
     private static String[] l4() { String[][] a = {
@@ -948,6 +974,12 @@ final class I18n {
             "휴대기 자체 홈처럼 하얗고 깔끔한 모습: 위 화면 가운데에 고른 표지나 기기만, 뒤로 S자 물결이 천천히 흐르고, 아래 화면은 네모 타일 페이지",
             "%1$s 읽는 중 · 게임 %2$d개 찾음",
             "게임 %d개를 찾았습니다. 정리하는 중…",
+            "지난번에 Duo Launcher가 예기치 않게 종료되었습니다. 기록을 %s(으)로 저장했습니다. Wi-Fi 전송의 다운로드에서 받을 수 있습니다",
+            "지난번에 Duo Launcher가 시작하자마자 종료되어 홈 스타일을 Duo Launcher 1로 되돌렸습니다. 기록은 %s(으)로 저장되어 Wi-Fi 전송의 다운로드에서 받을 수 있습니다",
+            "종료 기록",
+            "런처가 예기치 않게 종료되었을 때 남은 기록입니다. A로 위 화면에서 봅니다. Wi-Fi 전송의 다운로드에서 받아 개발자에게 보낼 수도 있습니다",
+            "기록 모두 지우기",
+            "기록을 지웠습니다",
         },
     }; return a[0]; }
     private static String[] l5() { String[][] a = {
@@ -1113,6 +1145,12 @@ final class I18n {
             "Blanc et épuré, comme l'accueil d'une console portable : la jaquette ou la console choisie seule au centre de l'écran du haut, de lentes vagues en S derrière ; des pages de tuiles carrées en bas",
             "Lecture de %1$s · %2$d jeux trouvés",
             "%d jeux trouvés, mise en ordre…",
+            "Duo Launcher s'est fermé inopinément la dernière fois. Un rapport a été enregistré sous %s – à télécharger depuis le transfert Wi-Fi",
+            "Duo Launcher s'est fermé juste après son ouverture : le style d'accueil est revenu à Duo Launcher 1. Un rapport a été enregistré sous %s – à télécharger depuis le transfert Wi-Fi",
+            "Rapports de plantage",
+            "Laissés quand le lanceur s'est fermé tout seul : A en affiche un sur l'écran du haut. Ils se téléchargent aussi depuis le transfert Wi-Fi, pour les envoyer au développeur",
+            "Effacer tous les rapports",
+            "Rapports effacés",
         },
     }; return a[0]; }
     private static String[] l6() { String[][] a = {
@@ -1278,6 +1316,12 @@ final class I18n {
             "Limpio y blanco, como el inicio de una portátil: la portada o consola elegida sola en el centro de la pantalla superior, lentas ondas en S detrás; páginas de mosaicos cuadrados abajo",
             "Leyendo %1$s · %2$d juegos encontrados",
             "%d juegos encontrados, ordenándolos…",
+            "Duo Launcher se cerró inesperadamente la última vez. Se guardó un informe como %s: descárgalo desde la transferencia Wi-Fi",
+            "Duo Launcher se cerró nada más abrirse, así que el estilo de inicio volvió a Duo Launcher 1. Se guardó un informe como %s: descárgalo desde la transferencia Wi-Fi",
+            "Informes de cierre",
+            "Quedan cuando el lanzador se cierra solo: A muestra uno en la pantalla de arriba. También se pueden descargar desde la transferencia Wi-Fi y enviar al desarrollador",
+            "Borrar todos los informes",
+            "Informes borrados",
         },
     }; return a[0]; }
     private static String[] l7() { String[][] a = {
@@ -1443,6 +1487,12 @@ final class I18n {
             "Hell und aufgeräumt wie die Startseite eines Handhelds: oben nur das gewählte Cover oder die Konsole in der Mitte, dahinter langsame S-förmige Wellen; unten Seiten mit quadratischen Kacheln",
             "Lese %1$s · %2$d Spiele gefunden",
             "%d Spiele gefunden, werden sortiert …",
+            "Duo Launcher wurde zuletzt unerwartet beendet. Ein Bericht liegt als %s bereit – herunterladen über die WLAN-Übertragung",
+            "Duo Launcher wurde gleich nach dem Start unerwartet beendet, daher gilt wieder der Stil Duo Launcher 1. Ein Bericht liegt als %s bereit – herunterladen über die WLAN-Übertragung",
+            "Absturzberichte",
+            "Entstehen, wenn sich der Launcher selbst schließt: A zeigt einen auf dem oberen Bildschirm. Sie lassen sich auch über die WLAN-Übertragung herunterladen und an den Entwickler schicken",
+            "Alle Berichte löschen",
+            "Berichte gelöscht",
         },
     }; return a[0]; }
     private static String[] l8() { String[][] a = {
@@ -1608,6 +1658,12 @@ final class I18n {
             "Bianco e pulito, come la home di una portatile: la copertina o la console scelta da sola al centro dello schermo superiore, lente onde a S dietro; pagine di riquadri quadrati sotto",
             "Lettura di %1$s · %2$d giochi trovati",
             "%d giochi trovati, li metto in ordine…",
+            "L'ultima volta Duo Launcher si è chiuso all'improvviso. Il rapporto è salvato come %s: scaricalo dal trasferimento Wi-Fi",
+            "Duo Launcher si è chiuso appena aperto, quindi lo stile della home è tornato a Duo Launcher 1. Il rapporto è salvato come %s: scaricalo dal trasferimento Wi-Fi",
+            "Rapporti di chiusura",
+            "Restano quando il launcher si chiude da solo: A ne mostra uno sullo schermo superiore. Si possono anche scaricare dal trasferimento Wi-Fi e inviare allo sviluppatore",
+            "Cancella tutti i rapporti",
+            "Rapporti cancellati",
         },
     }; return a[0]; }
     private static String[] l9() { String[][] a = {
@@ -1773,6 +1829,12 @@ final class I18n {
             "Limpo e branco, como o início de um portátil: a capa ou o console escolhido sozinho no centro da tela de cima, ondas lentas em S atrás; páginas de blocos quadrados embaixo",
             "Lendo %1$s · %2$d jogos encontrados",
             "%d jogos encontrados, organizando…",
+            "O Duo Launcher fechou inesperadamente da última vez. Um relatório foi salvo como %s – baixe-o pela transferência Wi-Fi",
+            "O Duo Launcher fechou logo após abrir, então o estilo da tela inicial voltou para Duo Launcher 1. Um relatório foi salvo como %s – baixe-o pela transferência Wi-Fi",
+            "Relatórios de falha",
+            "Ficam quando o launcher fecha sozinho: A mostra um na tela de cima. Também dá para baixá-los pela transferência Wi-Fi e enviar ao desenvolvedor",
+            "Apagar todos os relatórios",
+            "Relatórios apagados",
         },
     }; return a[0]; }
     private static String[] l10() { String[][] a = {
@@ -1938,6 +2000,12 @@ final class I18n {
             "Светлый и чистый, как главный экран портативной консоли: в центре верхнего экрана только выбранная обложка или консоль, позади медленные S-образные волны; внизу страницы квадратных плиток",
             "Читаю %1$s · найдено игр: %2$d",
             "Найдено игр: %d, раскладываю по местам…",
+            "В прошлый раз Duo Launcher неожиданно закрылся. Отчёт сохранён как %s – его можно скачать через передачу по Wi-Fi",
+            "Duo Launcher закрылся сразу после запуска, поэтому стиль главного экрана снова Duo Launcher 1. Отчёт сохранён как %s – его можно скачать через передачу по Wi-Fi",
+            "Отчёты о сбоях",
+            "Остаются, когда лаунчер закрылся сам: A показывает отчёт на верхнем экране. Их также можно скачать через передачу по Wi-Fi и отправить разработчику",
+            "Удалить все отчёты",
+            "Отчёты удалены",
         },
     }; return a[0]; }
 

@@ -79,6 +79,8 @@ final class HandheldLook {
 
     /** A round white stand under a platform's picture, with its shadow on the floor. */
     static void pedestal(Canvas c, Paint p, RectF pic, float u) {
+        // a gradient's radius must be above zero: a stand with no room is not drawn
+        if (pic.width() < 2 || pic.height() < 2) return;
         float cx = pic.centerX(), rw = Math.min(pic.width(), pic.height()) * 0.5f, rh = rw * 0.16f, top = pic.bottom - rh * 1.3f, depth = 26 * u;
         // shadow
         p.setShader(new RadialGradient(cx, top + depth + rh, rw * 1.15f, Palette.dark ? 0x66000000 : 0x26203040, 0x00000000, Shader.TileMode.CLAMP));

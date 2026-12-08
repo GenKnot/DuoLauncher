@@ -123,6 +123,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         applyLite();
         Storage.mode = prefs.getString("dataHome", Storage.AUTO);
         Storage.init(this);
+        CrashGuard.install(this);
+        File crashDir = null;
+        try { crashDir = new File(Backups.folder(volumeRoots()).getParentFile(), "exports"); } catch (RuntimeException ignored) { }
+        CrashGuard.Result cg = CrashGuard.check(this, prefs, crashDir);
+        if (cg.styleReset) applyLite();
+        // the last run closed by itself: say so, and where the report is (Wi-Fi transfer offers it for download)
+        if (cg.report != null) Toast.makeText(this, I18n.f(cg.styleReset ? S.CRASH_STYLE_RESET : S.CRASH_SAVED, cg.report.getName()), Toast.LENGTH_LONG).show();
         prefs.registerOnSharedPreferenceChangeListener(copyWatch);
         TopView.prefs = prefs;
         Sources.prefs = prefs;
@@ -1181,6 +1188,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             onSettings();
         });
         sys.add(t(S.GUIDE_AGAIN), false, () -> showGuide(G_LANG)).hint(t(S.H_GUIDE));
+        // only once there is something to read
+        int crashes = crashReports().size();
+        if (crashes > 0) sys.add(t(S.CRASH_LOGS_TITLE) + "  ·  " + crashes, false, () -> showCrashMenu(sys)).hint(t(S.H_CRASH_LOGS));
         String newer = newerVersion();
         sys.add(t(S.ABOUT) + "  ·  Duo Launcher " + versionName() + (newer != null ? "  ·  " + I18n.f(S.UPDATE_AVAILABLE, newer) : ""),
                 newer != null, this::showUpdateMenu);
@@ -2220,12 +2230,60 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         return m;
     }
 
+    /**
+     * Reports of the launcher closing by itself (crash-…) or of a drawing it worked around (problem-…), newest first:
+     * from DuoLauncher/exports, and from the app's own folder when the card could not be written.
+     */
+    private List<File> crashReports() { return crashReports(false); }
+
+    /** {@code all}: also copies of the same report in both places, so clearing leaves none behind. */
+    private List<File> crashReports(boolean all) {
+        List<File> out = new ArrayList<>();
+        java.util.Set<String> names = new HashSet<>();
+        File exports = null;
+        try { exports = new File(Backups.folder(volumeRoots()).getParentFile(), "exports"); } catch (RuntimeException ignored) { }
+        for (File dir : new File[]{exports, getFilesDir()}) {
+            File[] fs = dir == null ? null : dir.listFiles((d, n) -> (n.startsWith("crash-") || n.startsWith("problem-")) && n.endsWith(".txt") && !n.equals("crash-last.txt"));
+            if (fs != null) for (File f : fs) if (names.add(f.getName()) || all) out.add(f);
+        }
+        out.sort((a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        return out;
+    }
+
+    /** Settings → System → Crash reports: each one to read on the upper screen, and a row that clears them all. */
+    private void showCrashMenu(ShelfView.Menu parent) {
+        List<File> reports = crashReports();
+        ShelfView.Menu m = new ShelfView.Menu(t(S.CRASH_LOGS_TITLE), t(S.H_CRASH_LOGS));
+        m.parent = parent;
+        java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT);
+        for (File f : reports) {
+            m.add(df.format(new java.util.Date(f.lastModified())) + "  ·  " + f.getName(), false, () -> {
+                String text;
+                try {
+                    byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
+                    text = new String(b, 0, Math.min(b.length, 12000), java.nio.charset.StandardCharsets.UTF_8);
+                } catch (Exception e) {
+                    text = f.getName();
+                }
+                top.showText(text);
+            }).hint(f.getAbsolutePath());
+        }
+        m.add(t(S.CRASH_LOGS_CLEAR), false, () -> {
+            for (File f : crashReports(true)) f.delete();
+            Toast.makeText(this, t(S.CRASH_LOGS_CLEARED), Toast.LENGTH_SHORT).show();
+            onSettings();
+        });
+        shelf.showMenu(m);
+    }
+
     /** What the Wi-Fi page offers for download: exported configs and themes, then save backups, each newest first. */
     private List<File> wifiDownloads() {
         List<File> out = new ArrayList<>();
         File backups = Backups.folder(volumeRoots());
         out.addAll(Backups.list(new File(backups.getParentFile(), "exports")));
         out.addAll(Backups.list(backups));
+        // crash reports, so a player can send one without a computer
+        out.addAll(crashReports());
         return out;
     }
 
@@ -4277,6 +4335,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     /** "" (folders), "pages" (channel pages), "cross" (cross menu) or "handheld" (handheld home). */
     private void setHomeStyle(String style) {
+        CrashGuard.styleChanged(prefs);
         if (style.isEmpty()) prefs.edit().remove("homeStyle").apply();
         else prefs.edit().putString("homeStyle", style).apply();
         ShelfView.pages = style.equals("pages") || style.equals("handheld");

@@ -1698,6 +1698,22 @@ final class ShelfView extends View {
     // ---- drawing ----
 
     @Override protected void onDraw(Canvas c) {
+        try {
+            drawAll(c);
+        } catch (RuntimeException e) {
+            // the handheld style failed to draw here (seen once on an AYN Thor): keep going as Duo Launcher 2 for
+            // this run instead of closing, and keep the error so it can be sent
+            if (!handheld) throw e;
+            CrashGuard.caught(e);
+            handheld = false;
+            p.setShader(null);
+            p.clearShadowLayer();
+            p.setStyle(Paint.Style.FILL);
+            invalidate();
+        }
+    }
+
+    private void drawAll(Canvas c) {
         float u = u(), w = getWidth(), h = getHeight();
         p.setShader(new LinearGradient(0, 0, 0, h, Palette.shelfTop(), Palette.shelfBottom(), Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
