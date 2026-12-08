@@ -117,6 +117,7 @@ final class I18n {
         GAME_LAYOUT, GAME_LAYOUT_SIDE, GAME_LAYOUT_POSTER, GAME_LAYOUT_CENTER, H_GAME_LAYOUT,
         GUESS_GAMES, H_GUESS_GAMES,
         STYLE_HANDHELD, H_STYLE_HANDHELD,
+        SCAN_PROGRESS, SCAN_SORTING,
     }
 
     static final String[] CODES = {"zh-CN", "zh-TW", "en", "ja", "ko", "fr", "es", "de", "it", "pt", "ru"};
@@ -285,6 +286,8 @@ final class I18n {
             "很多游戏（尤其国内版）没在安装包里写自己是游戏，会被当成应用。打开后按游戏引擎和开发商认出来放进安卓游戏。认错的可以长按单独移走。",
             "掌机主页风",
             "白色干净的样子，像掌机自己的主页：上屏正中只放选中的封面或主机，后面有慢慢飘动的 S 形波浪；下屏是一页页方块",
+            "正在读取 %1$s · 已找到 %2$d 个游戏",
+            "已找到 %d 个游戏，正在整理…",
         },
     }; return a[0]; }
     private static String[] l1() { String[][] a = {
@@ -448,6 +451,8 @@ final class I18n {
             "很多遊戲（尤其國內版）沒在安裝包裡寫自己是遊戲，會被當成應用。打開後按遊戲引擎和開發商認出來放進 Android 遊戲。認錯的可以長按單獨移走。",
             "掌機主頁風",
             "白色乾淨的樣子，像掌機自己的主頁：上屏正中只放選中的封面或主機，後面有慢慢飄動的 S 形波浪；下屏是一頁頁方塊",
+            "正在讀取 %1$s · 已找到 %2$d 款遊戲",
+            "已找到 %d 款遊戲，正在整理…",
         },
     }; return a[0]; }
     private static String[] l2() { String[][] a = {
@@ -611,6 +616,8 @@ final class I18n {
             "Many games, Chinese releases especially, don't mark themselves as games and end up with the apps. This spots them by their game engine and studio and puts them in Android games. Long-press any it gets wrong to move it.",
             "Handheld home",
             "Clean and white, like a handheld's own home: the chosen cover or console alone in the middle of the upper screen, slow S-shaped waves behind it; pages of square tiles below",
+            "Reading %1$s · %2$d games found",
+            "%d games found, putting them in order…",
         },
     }; return a[0]; }
     private static String[] l3() { String[][] a = {
@@ -774,6 +781,8 @@ final class I18n {
             "多くのゲーム（特に中国版）はゲームだと名乗っておらず、アプリ扱いになります。オンにするとゲームエンジンと開発元で見分けて Android ゲームに入れます。間違えたものは長押しで移動できます。",
             "携帯機ホーム風",
             "携帯機本体のホームのような白くすっきりした見た目：上画面の中央に選んだパッケージかハードだけ、後ろでS字の波がゆっくり流れ、下画面は四角いタイルのページ",
+            "%1$s を読み込み中 · %2$d 本見つかりました",
+            "%d 本見つかりました。整理しています…",
         },
     }; return a[0]; }
     private static String[] l4() { String[][] a = {
@@ -937,6 +946,8 @@ final class I18n {
             "많은 게임(특히 중국판)이 스스로 게임이라고 표시하지 않아 앱으로 분류됩니다. 켜면 게임 엔진과 개발사로 알아보고 Android 게임에 넣습니다. 잘못 분류된 것은 길게 눌러 옮기세요.",
             "휴대기 홈 스타일",
             "휴대기 자체 홈처럼 하얗고 깔끔한 모습: 위 화면 가운데에 고른 표지나 기기만, 뒤로 S자 물결이 천천히 흐르고, 아래 화면은 네모 타일 페이지",
+            "%1$s 읽는 중 · 게임 %2$d개 찾음",
+            "게임 %d개를 찾았습니다. 정리하는 중…",
         },
     }; return a[0]; }
     private static String[] l5() { String[][] a = {
@@ -1100,6 +1111,8 @@ final class I18n {
             "Beaucoup de jeux, surtout les versions chinoises, ne se déclarent pas comme jeux et finissent avec les applis. Ceci les repère à leur moteur de jeu et à leur studio et les range dans Jeux Android. Un appui long déplace ceux qui sont mal classés.",
             "Accueil console portable",
             "Blanc et épuré, comme l'accueil d'une console portable : la jaquette ou la console choisie seule au centre de l'écran du haut, de lentes vagues en S derrière ; des pages de tuiles carrées en bas",
+            "Lecture de %1$s · %2$d jeux trouvés",
+            "%d jeux trouvés, mise en ordre…",
         },
     }; return a[0]; }
     private static String[] l6() { String[][] a = {
@@ -1263,6 +1276,8 @@ final class I18n {
             "Muchos juegos, sobre todo las versiones chinas, no se marcan como juegos y acaban con las apps. Esto los detecta por su motor y su estudio y los pone en Juegos Android. Mantén pulsado uno mal clasificado para moverlo.",
             "Inicio de portátil",
             "Limpio y blanco, como el inicio de una portátil: la portada o consola elegida sola en el centro de la pantalla superior, lentas ondas en S detrás; páginas de mosaicos cuadrados abajo",
+            "Leyendo %1$s · %2$d juegos encontrados",
+            "%d juegos encontrados, ordenándolos…",
         },
     }; return a[0]; }
     private static String[] l7() { String[][] a = {
@@ -1426,6 +1441,8 @@ final class I18n {
             "Viele Spiele, besonders chinesische Ausgaben, kennzeichnen sich nicht als Spiel und landen bei den Apps. Das hier erkennt sie an Spiel-Engine und Studio und legt sie zu den Android-Spielen. Falsch einsortierte lange drücken und verschieben.",
             "Handheld-Startseite",
             "Hell und aufgeräumt wie die Startseite eines Handhelds: oben nur das gewählte Cover oder die Konsole in der Mitte, dahinter langsame S-förmige Wellen; unten Seiten mit quadratischen Kacheln",
+            "Lese %1$s · %2$d Spiele gefunden",
+            "%d Spiele gefunden, werden sortiert …",
         },
     }; return a[0]; }
     private static String[] l8() { String[][] a = {
@@ -1589,6 +1606,8 @@ final class I18n {
             "Molti giochi, soprattutto le versioni cinesi, non si dichiarano giochi e finiscono tra le app. Questo li riconosce dal motore di gioco e dallo studio e li mette in Giochi Android. Tieni premuto su quelli sbagliati per spostarli.",
             "Home da portatile",
             "Bianco e pulito, come la home di una portatile: la copertina o la console scelta da sola al centro dello schermo superiore, lente onde a S dietro; pagine di riquadri quadrati sotto",
+            "Lettura di %1$s · %2$d giochi trovati",
+            "%d giochi trovati, li metto in ordine…",
         },
     }; return a[0]; }
     private static String[] l9() { String[][] a = {
@@ -1752,6 +1771,8 @@ final class I18n {
             "Muitos jogos, sobretudo as versões chinesas, não se marcam como jogos e acabam junto dos apps. Isto os reconhece pelo motor e pelo estúdio e os põe em Jogos Android. Mantenha pressionado um errado para movê-lo.",
             "Início de portátil",
             "Limpo e branco, como o início de um portátil: a capa ou o console escolhido sozinho no centro da tela de cima, ondas lentas em S atrás; páginas de blocos quadrados embaixo",
+            "Lendo %1$s · %2$d jogos encontrados",
+            "%d jogos encontrados, organizando…",
         },
     }; return a[0]; }
     private static String[] l10() { String[][] a = {
@@ -1915,6 +1936,8 @@ final class I18n {
             "Многие игры, особенно китайские версии, не помечают себя как игры и попадают к приложениям. Это распознаёт их по игровому движку и студии и кладёт в игры Android. Неверно распознанные можно перенести долгим нажатием.",
             "Главный экран портативки",
             "Светлый и чистый, как главный экран портативной консоли: в центре верхнего экрана только выбранная обложка или консоль, позади медленные S-образные волны; внизу страницы квадратных плиток",
+            "Читаю %1$s · найдено игр: %2$d",
+            "Найдено игр: %d, раскладываю по местам…",
         },
     }; return a[0]; }
 

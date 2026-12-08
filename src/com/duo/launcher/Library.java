@@ -576,14 +576,14 @@ final class Library {
                     } else if (ev == XmlPullParser.END_TAG) {
                         if (x.getName().equals("game") && cur != null) {
                             String path = cur.get("path");
-                            Game g = path == null ? null : byFile.get(path.replaceFirst("^\\./", ""));
+                            Game g = path == null ? null : byFile.get(dotSlash(path));
                             if (g != null) {
                                 if (cur.containsKey("name")) g.title = cur.get("name");
                                 if (cur.containsKey("desc")) g.description = cur.get("desc");
                                 File base = gl.getParentFile();
                                 String img = cur.containsKey("image") ? cur.get("image") : cur.get("thumbnail");
-                                if (img != null) g.assets.put(ES + "box_front", new File(base, img.replaceFirst("^\\./", "")).getAbsolutePath());
-                                if (cur.containsKey("marquee")) g.assets.put(ES + "logo", new File(base, cur.get("marquee").replaceFirst("^\\./", "")).getAbsolutePath());
+                                if (img != null) g.assets.put(ES + "box_front", new File(base, dotSlash(img)).getAbsolutePath());
+                                if (cur.containsKey("marquee")) g.assets.put(ES + "logo", new File(base, dotSlash(cur.get("marquee"))).getAbsolutePath());
                             }
                             cur = null;
                         }
@@ -603,6 +603,10 @@ final class Library {
      */
     static Library load(Context ctx, List<String> folders, boolean autoFind, Set<String> shownApps) {
         Library lib = new Library();
+        // asked once: Android answers it over IPC, and on a slow handheld asking per game took a third of the scan
+        primaryPath = Environment.getExternalStorageDirectory().getAbsolutePath();
+        scanFolder = null;
+        scanGames = 0;
         findFrontendFolders(ctx);
         Map<String, Platform> raw = new LinkedHashMap<>();
         Set<String> seen = new HashSet<>();
@@ -637,6 +641,7 @@ final class Library {
         }
         for (String f : folders) roots.add(new File(f));
         for (File r : roots) lib.scan(r, systemForFolder(r.getName()), raw, seen, 0);
+        scanFolder = "";   // found everything: sorting it out now
         // two Pegasus folders that call themselves the same collection ("PS1" and a "PS1 hack" folder that says
         // "collection: PS1"): the one whose folder has another name is shown under its folder name
         Map<String, Integer> named = new HashMap<>();
@@ -1144,10 +1149,16 @@ final class Library {
     /** Set while a game runs: a scan under way waits, so it does not compete with the emulator for the card. */
     static volatile boolean paused;
 
+    /** How far the scan has got, for the loading screen: the folder being read ("" once sorting) and the games found so far. */
+    static volatile String scanFolder;
+    static volatile int scanGames;
+    private static volatile String primaryPath;
+
     private void scan(File dir, String hint, Map<String, Platform> raw, Set<String> seen, int depth) {
         while (paused) {
             try { Thread.sleep(500); } catch (InterruptedException e) { return; }
         }
+        scanFolder = dir.getName();
         String canon;
         try { canon = dir.getCanonicalPath(); } catch (IOException e) { canon = dir.getAbsolutePath(); }
         if (!seen.add(canon)) return;
@@ -1251,11 +1262,16 @@ final class Library {
         g.path = new File(dir, g.file);
     }
 
+    /** "./x.png" as gamelist.xml writes it, without the "./" (no regular expression: this runs for every picture). */
+    private static String dotSlash(String s) { return s.startsWith("./") ? s.substring(2) : s; }
+
     /** Ties a game to the folder it lives in (for relative paths and content URIs). */
     private static void place(Game g, File dir) {
         g.dir = dir;
         if (g.file != null) g.path = new File(dir, g.file);
-        String abs = dir.getAbsolutePath(), prim = Environment.getExternalStorageDirectory().getAbsolutePath();
+        scanGames++;
+        String prim = primaryPath != null ? primaryPath : Environment.getExternalStorageDirectory().getAbsolutePath();
+        String abs = dir.getAbsolutePath();
         if (abs.startsWith(prim + "/") || abs.equals(prim)) {
             g.volumeId = "primary";
             g.relDir = abs.length() > prim.length() ? abs.substring(prim.length() + 1) : "";

@@ -142,6 +142,20 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     /** {@link Library#appsStamp} at the last scan. */
     private volatile String appsStamp;
 
+    /**
+     * The first scan, with nothing cached to show meanwhile: which folder is being read and how many games are found,
+     * so a big card on a slow handheld does not look stuck.
+     */
+    private final Runnable scanTick = new Runnable() {
+        @Override public void run() {
+            if (lib != null || !loading || top == null) return;
+            String at = Library.scanFolder;
+            int n = Library.scanGames;
+            if (at != null) top.updateMessage(t(S.LOADING) + "\n" + (at.isEmpty() ? I18n.f(S.SCAN_SORTING, n) : I18n.f(S.SCAN_PROGRESS, at, n)));
+            main.postDelayed(this, 400);
+        }
+    };
+
     @Override protected void onResume() {
         super.onResume();
         Library.paused = false;
@@ -504,7 +518,10 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         loading = true;
         boolean first = lib == null, manual = lib != null && !quietScan;
         quietScan = false;
-        if (first) top.showMessage(t(S.LOADING));
+        if (first) {
+            top.showMessage(t(S.LOADING));
+            main.postDelayed(scanTick, 600);
+        }
         File cacheFile = new File(getFilesDir(), "library.cache");
         loadChosenSystems();
         NameClean.on = new HashSet<>(prefs.getStringSet("nameClean", new HashSet<>()));

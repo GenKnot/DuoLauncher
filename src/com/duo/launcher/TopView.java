@@ -1161,6 +1161,11 @@ final class TopView extends ViewGroup {
         message(m, MSG_LOGO);
     }
 
+    /** Changes the words under the logo while that message is up (the scan's progress); otherwise nothing. */
+    void updateMessage(String m) {
+        if (message.getVisibility() == VISIBLE && msgLayout == MSG_LOGO && !m.contentEquals(message.getText())) message.setText(m);
+    }
+
     /** A longer text (a step of the welcome guide) filling the screen, lines aligned on the left. */
     void showText(String m) {
         hero.clear();
