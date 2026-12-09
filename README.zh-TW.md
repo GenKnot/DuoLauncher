@@ -64,7 +64,7 @@ Duo Launcher 一開始只是一個玩家幫自己的掌機做的啟動器，到�
 - **在瀏覽器裡打開 Duo Library**：用電腦或手機瀏覽整個遊戲庫，有三種風格（Duo、商店、博物館）；名稱、類型、狀態、評分、備忘錄和圖片都能直接在網頁上修改，儲存在掌機上。
 - **兩個螢幕，一個啟動器**：在下螢幕挑遊戲；上螢幕看 Logo、封面、影片預覽、遊玩時間和簡介。
 - **四種介面風格**：Duo Launcher 1（彩色資料夾）、Duo Launcher 2（大方塊翻頁，上螢幕像展示台一樣擺著主機，背景波浪流動）、PSP 風格（主機橫排，遊戲掛在下面）和掌機主頁風（白色卡片，上螢幕正中一張封面，S 形波浪緩緩飄動）。只改一個設定，同一個遊戲庫就整個換了樣子。
-- **所有模擬器集中一處**：3DS、NDS、GBA、GB/GBC、NES、SNES、N64、GameCube、Wii、Mega Drive、PS1、PS2、PSP、PS Vita 和 Switch，另外還有 30 多台老主機和平台（從 Master System 到 Dreamcast，還有 PC Engine、Neo Geo、WonderSwan、Atari、DOS、PICO-8、J2ME、EasyRPG、Wii U、Symbian、MSX、OpenBOR ……），街機還能再細分成光槍、射擊、快打旋風、越南大戰和格鬥天王，模擬器可以依主機設定，也可以每款遊戲個別指定。多光碟的遊戲只會顯示成一款。
+- **所有模擬器集中一處**：3DS、NDS、GBA、GB/GBC、NES、SNES、N64、GameCube、Wii、Mega Drive、PS1、PS2、PSP、PS Vita 和 Switch，另外還有 30 多台老主機和平台（從 Master System 到 Dreamcast，還有 PC Engine、Neo Geo、WonderSwan、Atari、DOS、PICO-8、J2ME、EasyRPG、PS3、Xbox、Xbox 360、Wii U、Symbian、MSX、OpenBOR ……），街機還能再細分成光槍、射擊、快打旋風、越南大戰和格鬥天王，模擬器可以依主機設定，也可以每款遊戲個別指定。多光碟的遊戲只會顯示成一款。
 - **自動分好類**：每款遊戲都會歸到 14 種類型之一，也會歸進它所屬的系列（伊蘇、惡魔城、超級機器人大戰……）。主頁可以依主機、類型或系列排列；智慧資料夾會自動更新「最近新增」「在玩」「想玩」「通關了」和「評分最高」。
 - **不只是 Duo**：AYN Thor、Anbernic RG DS、RG DDS 這些 Android 雙螢幕掌機也能用。下螢幕會依寬度等比縮放，螢幕比較方或比較窄都放得下；上螢幕比 16:9 更高時（例如 RG DS 的 4:3），圖片和文字會放大並置中，不會全擠在上半部。上下螢幕顯示反了，用「上下螢幕對調」一下就能轉正；只用一個螢幕的遊戲，想開在哪個螢幕都可以。
 - **缺什麼補什麼**：從 libretro 封面庫下載真正的遊戲封面、補上官方英文名稱，還能用 AI 依啟動器本身的風格畫封面、Logo 和背景。單一遊戲缺的東西一鍵補齊；每個線上資料庫都能個別關掉，連 GitHub 很慢或連不上的地方，可以改走 jsDelivr 鏡像。
@@ -406,7 +406,7 @@ Duo Launcher 一開始只是一個玩家幫自己的掌機做的啟動器，到�
 - **自己找遊戲。** 會在內部儲存空間和記憶卡上找 `Roms` 資料夾；更多資料夾可以在「設定 → 主頁與遊戲庫 → 遊戲資料夾」裡新增。上一次掃描的結果會快取起來，所以主頁一秒就能開好，下一次掃描則在背景默默完成。第一次掃描（或匯入設定之後的那次）沒有快取可以先顯示，讀取畫面會寫出正在讀哪個資料夾、已經找到多少款遊戲，卡再大、機器再慢，也不會看起來像當機。
 - **支援的主機**：3DS、NDS、GBA（還有 GBA 震動版和改版資料夾）、GBC、GB、NES、SNES、N64、GameCube、Wii、Mega Drive、PlayStation 1/2/3、PSP、PS Vita 和 Switch，PS4、PS5、Xbox 360 和 Xbox Series 也有主機圖。Pegasus G 整合包裡的其他主機也都認得：Virtual Boy、Master System、Game Gear、32X、Mega-CD、Saturn、Dreamcast、NAOMI、PC Engine 及其 CD 版、PC-FX、Neo Geo CD、Neo Geo Pocket Color、WonderSwan 和 WonderSwan Color、Pokémon Mini、Atari Lynx、Atari 2600、Game & Watch、3DO、DOS 和街機。
 - **多光碟遊戲合成一款。** 同一個資料夾裡的 `Disc A/B`、`Disc 1/2`、`CD1/CD2`、`(Disc 2 of 3)`，或是 Pegasus 的 `files:` 清單，都會合併成一筆。RetroArch 和 DuckStation 會拿到一個包含所有光碟的 `.m3u` 播放清單，在遊戲裡就能換片。
-- **Android 遊戲和應用程式**：已安裝的 Android 遊戲會自動歸到它們自己的資料夾；其他應用程式（影音、瀏覽器……）可以加進「應用程式」資料夾。很多遊戲（尤其中國大陸版）沒在安裝包裡標明自己是遊戲，以前會跑到應用程式裡。「自動認出 Android 遊戲」（「設定 → 主頁與遊戲庫」，預設開啟）會依遊戲引擎（Unity、Unreal、Cocos、Godot、SDL 等）或開發商認出它們，放進 Android 遊戲。認錯的話，Y →「移到應用程式」或「移到安卓遊戲」就能移過去，而且會記住。
+- **Android 遊戲和應用程式**：已安裝的 Android 遊戲會自動歸到它們自己的資料夾；其他應用程式（影音、瀏覽器……）可以加進「應用程式」資料夾。很多遊戲（尤其中國大陸版）沒在安裝包裡標明自己是遊戲，以前會跑到應用程式裡。「自動認出 Android 遊戲」（「設定 → 主頁與遊戲庫」，預設開啟）會依遊戲引擎（Unity、Unreal、Cocos、Godot、SDL 等）或開發商認出它們，放進 Android 遊戲。認錯的話，Y →「移到應用程式」或「移到安卓遊戲」就能移過去，而且會記住。模擬器和其他前端（天馬G、ES-DE、Daijishou 等）不會自己出現在這兩個資料夾裡，因為它們的遊戲這裡已經有了；不過「設定 → 主頁與遊戲庫 → 選擇要顯示的應用程式」裡也列出了它們，想從啟動器裡開啟的話勾選就好。
 - **捷徑**：沒有遊戲檔案的遊戲（Winlator 裡的 Steam、Windows 遊戲，DroidDeck、Moonlight 串流的電腦遊戲，一個網頁）可以做成捷徑，統一放在「捷徑」資料夾。「新增」格子（「新增捷徑」）、資料夾裡的「新增捷徑」格子，或「設定 → 主頁與遊戲庫 → 從應用程式新增捷徑」都會列出能建立捷徑的應用程式。把 Duo Launcher 設為預設桌面後，在這些應用程式裡點「加到主畫面」也會出現在這裡。Y →「移除這個捷徑」可以刪掉。*為什麼：* 這些遊戲以前只能先開它們的應用程式再找；現在和其他遊戲放在一起。
 - **把遊戲放到主頁**：Y →「放到主頁」會在主頁加一個格子，和主機並排，點一下直接開這款遊戲（依主機顯示時）。按住 A 可以移動位置；遊戲本身仍留在原來的主機裡。
 - **相容你原有的資料。** 它能讀取 Pegasus 的 `metadata.pegasus.txt`、ES-DE / EmulationStation 的 `gamelist.xml` 和 `downloaded_media`、RetroArch 的縮圖，以及遊戲旁邊的 `media/`、`covers/` 和 `images/` 資料夾。這些檔案一個都不會被改動；啟動器自己加的內容放在它自己的 `DuoLauncher` 資料夾裡（見[自訂遊戲資訊](#自訂遊戲資訊)）。
@@ -497,8 +497,10 @@ Duo Launcher 一開始只是一個玩家幫自己的掌機做的啟動器，到�
 
   SeedlessDS、WatermelonDS（西瓜NDS）和單獨安裝的 melonDS 會直接收到遊戲檔案。它們只願意開啟自己遊戲庫裡的資料夾中的遊戲，所以要先在模擬器裡把 NDS 資料夾加一次，不然會跳出提示，不會進遊戲。
 
+  另外還認得很多獨立模擬器，裝上就會出現在同一個選單裡：PS3 用 aPS3e，Xbox 360 用 aX360e 和 XenDroid，初代 Xbox 用 X1 BOX 和 hakuX，Wii U 用 Cemu，塞班用 EKA2L1，J2ME 用 J2ME Loader，街機、CPS 和 Model 2/3 用 MAME4droid，Flash 用 Ruffle，OpenBOR，PS2 用 NetherSX2 和 Play!，PS1 用 ePSXe 和 FPse，Game Boy 一家用 My Boy!、Pizza Boy、Linkboy 和 SkyEmu，NDS 用 NooDS 和 melonDS Nightly，等等。每個怎麼啟動，參考的是 ES-DE 整理的安卓模擬器清單。*為什麼：*大多數人早就有用慣的模擬器，想用它不該還得去「其他應用程式…」裡猜啟動方式。
+
 - **分支版和改過套件名稱的模擬器也認得出來**：像 Azahar RF 這樣的分支，或是中文化、修改過的 DraStic，套件名稱雖然和原版不同，但啟動遊戲的那個畫面還是原版的。啟動器會認出這一點，把它們列進模擬器選單，例如「Azahar RF · Azahar 的分支」，並用和原版一樣的方式啟動。遊戲指定的模擬器沒有安裝、但裝了它的分支時，會直接用分支開啟，不會再跳出「請安裝」的提示。認得出來的有 Azahar、Citra MMJ、DraStic、Dolphin、Eden / yuzu、PPSSPP、DuckStation 和 RetroArch 的各種版本。
-- **清單裡沒有的，就用「其他應用程式…」**：模擬器選單的最後一行會列出掌機上安裝的所有應用程式；先選一個，再選啟動方式：跟 Azahar、DraStic、Dolphin、PPSSPP 等其中一個一樣，或是通用的「把遊戲檔案交給它開啟」。自己編譯的版本，以及沒有預設模擬器的平台（像是 Wii U、Symbian、Flash、OpenBOR），都可以這樣設定。為什麼這樣設計：模擬器的分支越來越多，啟動器不可能每出一個就更新一次，所以交給你自己選。
+- **清單裡沒有的，就用「其他應用程式…」**：模擬器選單的最後一行會列出掌機上安裝的所有應用程式；先選一個，再選啟動方式：跟 Azahar、DraStic、Dolphin、PPSSPP 等其中一個一樣，或是通用的「把遊戲檔案交給它開啟」。自己編譯的版本，以及沒有預設模擬器的平台，都可以這樣設定。為什麼這樣設計：模擬器的分支越來越多，啟動器不可能每出一個就更新一次，所以交給你自己選。
 
 - **Citra MMJ（效能模式）**：就是同一個 Citra MMJ，只是重新封裝成安兔兔跑分軟體的套件名稱，很多 Android 系統會讓這個套件名稱以全速執行。只有當這個套件裡裝的確實是 Citra 時，才會出現這個選項。
 - **遊玩時間與統計**：像 Switch 一樣記錄每款遊戲玩了多久、上次什麼時候玩；給了使用情況存取權限後，只會計算遊戲真正顯示在螢幕上的時間。「遊玩統計」格子裡有總遊玩時間、本週每天的時數、各主機的時數和玩得最多的遊戲。單一遊戲可以看「Y → 遊戲資料 → 遊玩紀錄」：最近 30 天每天玩了多久、總共玩了幾次、最長一次玩了多久、上次是什麼時候玩的；在這裡也能清除這款遊戲的紀錄（會先問一句，「取消」排在前面）。
