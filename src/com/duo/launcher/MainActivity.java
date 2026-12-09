@@ -4102,6 +4102,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             shelf.closeMenu();
         });
         field.setOnEditorActionListener((v, a, e) -> {
+            if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true;   // a hardware Enter calls this on down and up
             if (shown.size() == 1) list.performItemClick(null, 0, 0);
             return true;
         });
@@ -4165,9 +4166,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 if (parent.parent != null && parent.parent.reopen != null) parent.parent.reopen.run(); else shelf.closeMenu();
             });
         int known = 0;
+        // an emulator with a free and a paid build (or two ways to start it) is one row here
+        Set<String> listed = new HashSet<>();
+        for (String[] o : Library.knownOptions(p.system)) if (Library.installed(pm, o[2])) listed.add(o[0].replaceAll(" \\(.*\\)$", ""));
         for (String[] o : Library.knownOptions(p.system)) {
-            if (Library.installed(pm, o[2])) continue;
-            m.add(o[0] + "  ·  " + t(S.EMU_TO_INSTALL), false, null);
+            String name = o[0].replaceAll(" \\(.*\\)$", "");
+            if (Library.installed(pm, o[2]) || !listed.add(name)) continue;
+            m.add(name + "  ·  " + t(S.EMU_TO_INSTALL), false, null);
             known++;
         }
         if (known == 0 && m.labels.isEmpty()) m.add(t(S.EMU_NONE_KNOWN), false, null);
@@ -5055,6 +5060,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         });
         d.setOnDismissListener(x -> rememberSearch(field.getText().toString().trim()));
         field.setOnEditorActionListener((v, action, ev) -> {
+            if (ev != null && ev.getAction() != KeyEvent.ACTION_DOWN) return true;   // a hardware Enter calls this on down and up
             d.dismiss();
             return true;
         });
@@ -5251,6 +5257,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
         });
         field.setOnEditorActionListener((v, a, e) -> {
+            // a hardware Enter (keyboard, pad, adb) calls this on key down and again on key up: answer once, or a
+            // chat question went out twice
+            if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true;
             d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             return true;
         });

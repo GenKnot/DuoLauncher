@@ -236,7 +236,11 @@ final class Library {
             {"PSP", "psp", "cso"},
             {"PSV", "psv psvita vita", "vpk psvita"},
             {"PS3", "ps3 playstation3", ""},
+            {"PS4", "ps4 playstation4", ""},
+            {"PS5", "ps5 playstation5", ""},
             {"SWITCH", "switch ns nintendoswitch", "nsp xci nsz xcz"},
+            {"XBOX", "xbox microsoftxbox xboxoriginal", "xiso"},
+            {"XBOX360", "xbox360 x360 microsoftxbox360", "xex"},
             // the rest of the Pegasus G pack, with the folder names Pegasus, ES-DE and RetroArch use
             {"VB", "vb virtualboy nintendovirtualboy", "vb vboy"},
             {"SMS", "sms mastersystem segamastersystem ms", "sms"},
@@ -281,7 +285,7 @@ final class Library {
             {"OPENBOR", "openbor bor", "pak"},
     };
     /** Extensions of one system that still need its folder: a tool .jar or a stray .swf elsewhere is no game. */
-    private static final Set<String> FOLDER_ONLY = new HashSet<>(Arrays.asList("jar", "jad", "swf", "easyrpg", "rom", "dsk", "cas", "pak"));
+    private static final Set<String> FOLDER_ONLY = new HashSet<>(Arrays.asList("jar", "jad", "swf", "easyrpg", "rom", "dsk", "cas", "pak", "xex"));
     /** Extensions accepted only when the folder name tells the system. */
     private static final Set<String> GENERIC = new HashSet<>(Arrays.asList("zip", "7z", "chd", "cue", "iso", "m3u"));
     private static final Set<String> SKIP_DIRS = new HashSet<>(Arrays.asList(
@@ -367,6 +371,7 @@ final class Library {
             case "MODEL3": return "Model 3";
             case "SYMBIAN": case "BBK": return platformTitle(name);
             case "OPENBOR": return "OpenBOR";
+            case "XBOX360": return "XBOX 360";
             default: return name;
         }
     }
@@ -985,7 +990,7 @@ final class Library {
 
     /** An emulator: one the launcher knows, or a build of one found by its game screen (a fork, a translated build). */
     static boolean hiddenApp(String pkg, PackageManager pm) {
-        if (HIDDEN_APPS.contains(pkg)) return true;
+        if (HIDDEN_APPS.contains(pkg) || MORE_PKGS.contains(pkg)) return true;
         java.util.Map<Integer, List<String[]>> f = forks(pm);
         if (f != null) for (List<String[]> list : f.values()) for (String[] fork : list) if (fork[0].equals(pkg)) return true;
         return false;
@@ -1085,7 +1090,8 @@ final class Library {
         Set<String> seen = new HashSet<>();
         for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
             ApplicationInfo ai = ri.activityInfo.applicationInfo;
-            if (isGame(ai) || hiddenApp(ai.packageName, pm) || ai.packageName.equals(ctx.getPackageName())) continue;
+            // emulators and other frontends (Pegasus/TianMa G, ES-DE …) never show up by themselves, but can be picked here
+            if ((isGame(ai) && !hiddenApp(ai.packageName, pm)) || ai.packageName.equals(ctx.getPackageName())) continue;
             if (seen.add(ai.packageName)) out.add(new String[]{ri.loadLabel(pm).toString(), ai.packageName});
         }
         Collator col = Collator.getInstance(Locale.forLanguageTag(I18n.code()));
@@ -1102,8 +1108,11 @@ final class Library {
         for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
             ApplicationInfo ai = ri.activityInfo.applicationInfo;
             String pkg = ai.packageName;
-            if (hiddenApp(pkg, pm) || pkg.equals(ctx.getPackageName()) || !seen.add(pkg)) continue;
-            Platform target = isGame(ai) ? games : shownApps.contains(pkg) || asApp.contains(pkg) ? apps : null;
+            if (pkg.equals(ctx.getPackageName()) || !seen.add(pkg)) continue;
+            boolean picked = shownApps.contains(pkg) || asApp.contains(pkg);
+            // an emulator or another frontend is left out unless the player picked it for Apps
+            if (hiddenApp(pkg, pm) && !picked) continue;
+            Platform target = picked && hiddenApp(pkg, pm) ? apps : isGame(ai) ? games : picked ? apps : null;
             if (target == null) continue;
             Game g = new Game();
             g.pkg = pkg;
@@ -1230,6 +1239,8 @@ final class Library {
             Game g = new Game();
             g.file = n;
             g.title = n.substring(0, n.length() - extension(n).length() - (extension(n).isEmpty() ? 0 : 1));
+            // an unpacked Xbox 360 game starts from default.xex in a folder named after the game
+            if (g.title.equalsIgnoreCase("default") && "xex".equals(extension(n)) && systemForFolder(dir.getName()) == null) g.title = dir.getName();
             g.platform = p;
             g.scanned = true;
             place(g, dir);
@@ -1915,6 +1926,108 @@ final class Library {
         return o.isEmpty() ? "" : o.get(0)[1];
     }
 
+    /**
+     * More standalone emulators, offered for a system when installed: {system, label, launch command, package}. The
+     * packages, activities and intents come from ES-DE's Android find rules and systems (MIT licence), turned into
+     * launch lines; an emulator that ships as a free and a paid build has a row for each. Like the ones above, they
+     * stay out of Apps unless the player picks them there.
+     */
+    private static final String[][] MORE = {
+            {"XBOX", "X1 BOX", "am start --user 0 -n com.izzy2lost.x1box/.LauncherActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "com.izzy2lost.x1box"},
+            {"XBOX", "hakuX", "am start --user 0 -n com.rfandango.haku_x/.LauncherActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "com.rfandango.haku_x"},
+            {"XBOX", "Xenra", "am start --user 0 -n Ali.Xanite.green/Ali.Xanite.LauncherActivity -d \"{file.uri}\"", "Ali.Xanite.green"},
+            {"XBOX", "Xenra", "am start --user 0 -n Ali.Xanite/Ali.Xanite.LauncherActivity -d \"{file.uri}\"", "Ali.Xanite"},
+            {"XBOX360", "aX360e", "am start --user 0 -n aenu.ax360e/aenu.ax360e.EmulatorActivity -a aenu.intent.action.AX360E -e game_uri \"{file.uri}\"", "aenu.ax360e"},
+            {"XBOX360", "aX360e", "am start --user 0 -n aenu.ax360e.free/aenu.ax360e.EmulatorActivity -a aenu.intent.action.AX360E -e game_uri \"{file.uri}\"", "aenu.ax360e.free"},
+            {"XBOX360", "XenDroid", "am start --user 0 -n xendroid.compose/.EmulatorHostActivity -d \"{file.uri}\"", "xendroid.compose"},
+            {"XBOX360", "Xenra", "am start --user 0 -n Ali.Xanite.green/Ali.Xanite.LauncherActivity -d \"{file.uri}\"", "Ali.Xanite.green"},
+            {"XBOX360", "Xenra", "am start --user 0 -n Ali.Xanite/Ali.Xanite.LauncherActivity -d \"{file.uri}\"", "Ali.Xanite"},
+            // the current MAME4droid looks for a set's other files (BIOS, parents) beside the game
+            {"ARCADE", "MAME4droid 2024", "am start --user 0 -n com.seleuco.mame4d2024/com.seleuco.mame4droid.MAME4droid -a android.intent.action.VIEW -e cli_params \"-rompath '{file.dir}'\" -d \"{file.provider}\"", "com.seleuco.mame4d2024"},
+            {"CPS1", "MAME4droid 2024", "am start --user 0 -n com.seleuco.mame4d2024/com.seleuco.mame4droid.MAME4droid -a android.intent.action.VIEW -e cli_params \"-rompath '{file.dir}'\" -d \"{file.provider}\"", "com.seleuco.mame4d2024"},
+            {"CPS2", "MAME4droid 2024", "am start --user 0 -n com.seleuco.mame4d2024/com.seleuco.mame4droid.MAME4droid -a android.intent.action.VIEW -e cli_params \"-rompath '{file.dir}'\" -d \"{file.provider}\"", "com.seleuco.mame4d2024"},
+            {"CPS3", "MAME4droid 2024", "am start --user 0 -n com.seleuco.mame4d2024/com.seleuco.mame4droid.MAME4droid -a android.intent.action.VIEW -e cli_params \"-rompath '{file.dir}'\" -d \"{file.provider}\"", "com.seleuco.mame4d2024"},
+            {"MODEL2", "MAME4droid 2024", "am start --user 0 -n com.seleuco.mame4d2024/com.seleuco.mame4droid.MAME4droid -a android.intent.action.VIEW -e cli_params \"-rompath '{file.dir}'\" -d \"{file.provider}\"", "com.seleuco.mame4d2024"},
+            {"MODEL3", "MAME4droid 2024", "am start --user 0 -n com.seleuco.mame4d2024/com.seleuco.mame4droid.MAME4droid -a android.intent.action.VIEW -e cli_params \"-rompath '{file.dir}'\" -d \"{file.provider}\"", "com.seleuco.mame4d2024"},
+            {"3DO", "Real3DOPlayer", "am start --user 0 -n ru.vastness.altmer.real3doplayer/.EmulatorActivity -d \"{file.uri}\"", "ru.vastness.altmer.real3doplayer"},
+            {"ARCADE", "MAME4droid", "am start --user 0 -n com.seleuco.mame4droid/.MAME4droid -a android.intent.action.VIEW -d \"{file.provider}\"", "com.seleuco.mame4droid"},
+            {"ARCADE", "SUPER3", "am start --user 0 -n com.izzy2lost.super3/com.izzy2lost.super3.MainActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "com.izzy2lost.super3"},
+            {"CPS1", "MAME4droid", "am start --user 0 -n com.seleuco.mame4droid/.MAME4droid -a android.intent.action.VIEW -d \"{file.provider}\"", "com.seleuco.mame4droid"},
+            {"CPS2", "MAME4droid", "am start --user 0 -n com.seleuco.mame4droid/.MAME4droid -a android.intent.action.VIEW -d \"{file.provider}\"", "com.seleuco.mame4droid"},
+            {"CPS3", "MAME4droid", "am start --user 0 -n com.seleuco.mame4droid/.MAME4droid -a android.intent.action.VIEW -d \"{file.provider}\"", "com.seleuco.mame4droid"},
+            {"FLASH", "Ruffle", "am start --user 0 -n rs.ruffle/.PlayerActivity -a android.intent.action.VIEW -d \"{file.provider}\"", "rs.ruffle"},
+            {"FLASH", "SWF Player", "am start --user 0 -n com.issess.flashplayerpro/com.issess.flashplayer.player.FlashPlayerActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.provider}\"", "com.issess.flashplayerpro"},
+            {"FLASH", "SWF Player", "am start --user 0 -n com.issess.flashplayer/.player.FlashPlayerActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.provider}\"", "com.issess.flashplayer"},
+            {"GW", "MAME4droid 2024", "am start --user 0 -n com.seleuco.mame4d2024/com.seleuco.mame4droid.MAME4droid -a android.intent.action.VIEW -d \"{file.provider}\"", "com.seleuco.mame4d2024"},
+            {"GG", "Pizza Boy SC", "am start --user 0 -n it.dbtecno.pizzaboyscpro/.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboyscpro"},
+            {"GG", "Pizza Boy SC", "am start --user 0 -n it.dbtecno.pizzaboyscbasic/.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboyscbasic"},
+            {"GG", "MasterGear", "am start --user 0 -n com.fms.mg/com.fms.emulib.TVActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.uri}\"", "com.fms.mg"},
+            {"GB", "SkyEmu", "am start --user 0 -n com.sky.SkyEmu/.EnhancedNativeActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.provider}\"", "com.sky.SkyEmu"},
+            {"GB", "My OldBoy!", "am start --user 0 -n com.fastemulator.gbc/.EmulatorActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "com.fastemulator.gbc"},
+            {"GB", "Linkboy", "am start --user 0 -n com.pixelrespawn.linkboy/.EmulatorActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "com.pixelrespawn.linkboy"},
+            {"GB", "Pizza Boy GBC", "am start --user 0 -n it.dbtecno.pizzaboypro/it.dbtecno.pizzaboypro.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboypro"},
+            {"GB", "Pizza Boy GBC", "am start --user 0 -n it.dbtecno.pizzaboy/it.dbtecno.pizzaboy.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboy"},
+            {"GBA", "NooDS", "am start --user 0 -n com.hydra.noods/.FileBrowser --activity-clear-task --activity-clear-top -e LaunchPath \"{file.path}\"", "com.hydra.noods"},
+            {"GBA", "SkyEmu", "am start --user 0 -n com.sky.SkyEmu/.EnhancedNativeActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.provider}\"", "com.sky.SkyEmu"},
+            {"GBA", "My Boy!", "am start --user 0 -n com.fastemulator.gba/.EmulatorActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "com.fastemulator.gba"},
+            {"GBA", "Linkboy", "am start --user 0 -n com.pixelrespawn.linkboy/.EmulatorActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "com.pixelrespawn.linkboy"},
+            {"GBA", "Pizza Boy GBA", "am start --user 0 -n it.dbtecno.pizzaboygbapro/it.dbtecno.pizzaboygbapro.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboygbapro"},
+            {"GBA", "Pizza Boy GBA", "am start --user 0 -n it.dbtecno.pizzaboygba/it.dbtecno.pizzaboygba.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboygba"},
+            {"GBC", "SkyEmu", "am start --user 0 -n com.sky.SkyEmu/.EnhancedNativeActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.provider}\"", "com.sky.SkyEmu"},
+            {"GBC", "My OldBoy!", "am start --user 0 -n com.fastemulator.gbc/.EmulatorActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "com.fastemulator.gbc"},
+            {"GBC", "Linkboy", "am start --user 0 -n com.pixelrespawn.linkboy/.EmulatorActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "com.pixelrespawn.linkboy"},
+            {"GBC", "Pizza Boy GBC", "am start --user 0 -n it.dbtecno.pizzaboypro/it.dbtecno.pizzaboypro.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboypro"},
+            {"GBC", "Pizza Boy GBC", "am start --user 0 -n it.dbtecno.pizzaboy/it.dbtecno.pizzaboy.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboy"},
+            {"NGC", "Dolphin MMJR", "am start --user 0 -n org.mm.jr/org.dolphinemu.dolphinemu.ui.main.MainActivity -a android.intent.action.VIEW -e AutoStartFile \"{file.uri}\"", "org.mm.jr"},
+            {"MD", "Pizza Boy SC", "am start --user 0 -n it.dbtecno.pizzaboyscpro/.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboyscpro"},
+            {"MD", "Pizza Boy SC", "am start --user 0 -n it.dbtecno.pizzaboyscbasic/.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboyscbasic"},
+            {"J2ME", "J2ME Loader", "am start --user 0 -n ru.playsoftware.j2meloader/.MainActivity --activity-clear-task --activity-clear-top -d \"{file.provider}\"", "ru.playsoftware.j2meloader"},
+            {"J2ME", "JL-Mod", "am start --user 0 -n ru.woesss.j2meloader/ru.playsoftware.j2meloader.MainActivity --activity-clear-task --activity-clear-top -d \"{file.provider}\"", "ru.woesss.j2meloader"},
+            {"SMS", "Pizza Boy SC", "am start --user 0 -n it.dbtecno.pizzaboyscpro/.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboyscpro"},
+            {"SMS", "Pizza Boy SC", "am start --user 0 -n it.dbtecno.pizzaboyscbasic/.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboyscbasic"},
+            {"SMS", "MasterGear", "am start --user 0 -n com.fms.mg/com.fms.emulib.TVActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.uri}\"", "com.fms.mg"},
+            {"SEGACD", "Pizza Boy SC", "am start --user 0 -n it.dbtecno.pizzaboyscpro/.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboyscpro"},
+            {"SEGACD", "Pizza Boy SC", "am start --user 0 -n it.dbtecno.pizzaboyscbasic/.MainActivity --activity-clear-task --activity-clear-top -e rom_uri \"{file.uri}\"", "it.dbtecno.pizzaboyscbasic"},
+            {"MODEL3", "SUPER3", "am start --user 0 -n com.izzy2lost.super3/com.izzy2lost.super3.MainActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "com.izzy2lost.super3"},
+            {"MSX", "fMSX", "am start --user 0 -n com.fms.fmsx.deluxe/com.fms.emulib.TVActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.uri}\"", "com.fms.fmsx.deluxe"},
+            {"MSX", "fMSX", "am start --user 0 -n com.fms.fmsx/com.fms.emulib.TVActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.uri}\"", "com.fms.fmsx"},
+            {"3DS", "Panda3DS", "am start --user 0 -n com.panda3ds.pandroid/.app.MainActivity -d \"{file.provider}\"", "com.panda3ds.pandroid"},
+            {"N64", "Mupen64Plus AE", "am start --user 0 -n org.mupen64plusae.v3.alpha/paulscode.android.mupen64plusae.SplashActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "org.mupen64plusae.v3.alpha"},
+            {"NDS", "melonDS Nightly", "am start --user 0 -n me.magnum.melonds.nightly/me.magnum.melonds.ui.emulator.EmulatorActivity -a me.magnum.melonds.nightly.LAUNCH_ROM -e uri \"{file.uri}\"", "me.magnum.melonds.nightly"},
+            {"NDS", "NooDS", "am start --user 0 -n com.hydra.noods/.FileBrowser --activity-clear-task --activity-clear-top -e LaunchPath \"{file.path}\"", "com.hydra.noods"},
+            {"NDS", "SkyEmu", "am start --user 0 -n com.sky.SkyEmu/.EnhancedNativeActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.provider}\"", "com.sky.SkyEmu"},
+            {"NES", "iNES", "am start --user 0 -n com.fms.ines.free/com.fms.emulib.TVActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.uri}\"", "com.fms.ines.free"},
+            {"NES", "Nesoid", "am start --user 0 -n com.androidemu.nes/.EmulatorActivity -a android.intent.action.VIEW -d \"{file.path}\"", "com.androidemu.nes"},
+            {"SYMBIAN", "EKA2L1", "am start --user 0 -n com.github.eka2l1/.emu.EmulatorActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.provider}\"", "com.github.eka2l1"},
+            {"OPENBOR", "OpenBOR", "am start --user 0 -n org.openbor.engine/.GameActivity -a android.intent.action.MAIN", "org.openbor.engine"},
+            {"PICO8", "PICO-8", "am start --user 0 -n io.wip.pico8/com.godot.game.GodotAppLauncher -d \"{file.uri}\"", "io.wip.pico8"},
+            {"PICO8", "Pixl8", "am start --user 0 -n be.codedreams.pixl8/.MainActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "be.codedreams.pixl8"},
+            {"PICO8", "Infinity", "am start --user 0 -n me.dt2dev.infinity/.SchemeActivity -a android.intent.action.VIEW -d \"{file.provider}\"", "me.dt2dev.infinity"},
+            {"PS2", "NetherSX2-Turnip", "am start --user 0 -n xyz.aethersx2.tturnip/xyz.aethersx2.android.EmulationActivity --activity-clear-task --activity-clear-top -a android.intent.action.MAIN -e bootPath \"{file.uri}\"", "xyz.aethersx2.tturnip"},
+            {"PS2", "NetherSX2-Turnip Classic", "am start --user 0 -n xyz.aethersx2.cturnip/xyz.aethersx2.android.EmulationActivity --activity-clear-task --activity-clear-top -a android.intent.action.MAIN -e bootPath \"{file.uri}\"", "xyz.aethersx2.cturnip"},
+            {"PS2", "EmuCoreX", "am start --user 0 -n com.sbro.emucorex/.MainActivity --activity-clear-task -a android.intent.action.VIEW -d \"{file.uri}\"", "com.sbro.emucorex"},
+            {"PS2", "Play!", "am start --user 0 -n com.virtualapplications.play/.MainActivity -a android.intent.action.VIEW -d \"{file.uri}\"", "com.virtualapplications.play"},
+            {"PS3", "aPS3e (ISO)", "am start --user 0 -n aenu.aps3e.premium/aenu.aps3e.EmulatorActivity -a aenu.intent.action.APS3E -e iso_uri \"{file.uri}\"", "aenu.aps3e.premium"},
+            {"PS3", "aPS3e (ISO)", "am start --user 0 -n aenu.aps3e/aenu.aps3e.EmulatorActivity -a aenu.intent.action.APS3E -e iso_uri \"{file.uri}\"", "aenu.aps3e"},
+            {"PS3", "aPS3e (folder)", "am start --user 0 -n aenu.aps3e.premium/aenu.aps3e.EmulatorActivity -a aenu.intent.action.APS3E -e game_dir \"{file.path}\"", "aenu.aps3e.premium"},
+            {"PS3", "aPS3e (folder)", "am start --user 0 -n aenu.aps3e/aenu.aps3e.EmulatorActivity -a aenu.intent.action.APS3E -e game_dir \"{file.path}\"", "aenu.aps3e"},
+            {"PS3", "ARMSX3", "am start --user 0 -n com.armsx3/com.armsx2.Main -e path \"{file.path}\"", "com.armsx3"},
+            {"PS3", "EmuCoreC", "am start --user 0 -n com.sbro.emucorec/.core.ps3.Emulator -e gamePath \"{file.path}\"", "com.sbro.emucorec"},
+            {"PS1", "ARMSX1", "am start --user 0 -n com.nanodata.armsx/com.armsx2.Main -d \"{file.uri}\"", "com.nanodata.armsx"},
+            {"PS1", "ePSXe", "am start --user 0 -n com.epsxe.ePSXe/.ePSXe -a android.intent.action.MAIN -e com.epsxe.ePSXe.isoName \"{file.path}\"", "com.epsxe.ePSXe"},
+            {"PS1", "FPseNG", "am start --user 0 -n com.emulator.fpse64/.Main -a android.intent.action.VIEW -d \"{file.provider}\"", "com.emulator.fpse64"},
+            {"PS1", "FPse", "am start --user 0 -n com.emulator.fpse/.Main -a android.intent.action.VIEW -d \"{file.provider}\"", "com.emulator.fpse"},
+            {"SWITCH", "Eden Nightly", "am start --user 0 -n dev.eden.eden_emulator.nightly/org.yuzu.yuzu_emu.activities.EmulationActivity -a android.nfc.action.TECH_DISCOVERED -d \"{file.provider}\"", "dev.eden.eden_emulator.nightly"},
+            {"SWITCH", "Eden Nightly", "am start --user 0 -n dev.legacy.eden_emulator.nightly/org.yuzu.yuzu_emu.activities.EmulationActivity -a android.nfc.action.TECH_DISCOVERED -d \"{file.provider}\"", "dev.legacy.eden_emulator.nightly"},
+            {"SWITCH", "Kenji-NX", "am start --user 0 -n org.kenjinx.android/.MainActivity -a org.kenjinx.android.LAUNCH_GAME -e bootPath \"{file.uri}\"", "org.kenjinx.android"},
+            {"VB", "Virtual Virtual Boy", "am start --user 0 -n com.simongellis.vvb/.MainActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.provider}\"", "com.simongellis.vvb"},
+            {"WII", "Dolphin MMJR", "am start --user 0 -n org.mm.jr/org.dolphinemu.dolphinemu.ui.main.MainActivity -a android.intent.action.VIEW -e AutoStartFile \"{file.uri}\"", "org.mm.jr"},
+            {"WIIU", "Cemu", "am start --user 0 -n info.cemu.cemu/info.cemu.cemu.emulation.EmulationActivity -d \"{file.uri}\"", "info.cemu.cemu"},
+            {"WIIU", "Cemu", "am start --user 0 -n info.cemu.Cemu/info.cemu.Cemu.emulation.EmulationActivity -d \"{file.uri}\"", "info.cemu.Cemu"},
+    };
+    private static final Set<String> MORE_PKGS = new HashSet<>();
+    static { for (String[] m : MORE) MORE_PKGS.add(m[3]); }
+
     /** Every emulator we know how to start for a system, preferred first: {label, launch command, package}. */
     private static List<String[]> allOptions(String system) {
         List<String[]> o = new ArrayList<>();
@@ -2026,6 +2139,7 @@ final class Library {
             default:
                 break;
         }
+        for (String[] m : MORE) if (m[0].equals(system)) o.add(new String[]{m[1], m[2], m[3]});
         return o;
     }
 
@@ -2180,6 +2294,9 @@ final class Library {
             Matcher core = CORE.matcher(cmd);
             return own + (cmd.contains("RetroActivityFuture") && core.find() ? " · " + core.group(1) : "");
         }
+        // before the names below: "dev.eden.eden_emulator.nightly" holds Eden's package too
+        for (String[] m : MORE) if (cmd.equals(m[2])) return m[1];   // the exact line: aPS3e has one for ISOs, one for folders
+        for (String[] m : MORE) if (cmd.contains("-n " + m[3] + "/")) return m[1];
         if (cmd.contains(PKG_AZAHAR_PLUS)) return "AzaharPlus";
         if (cmd.contains(PKG_AZAHAR)) return "Azahar";
         if (cmd.contains(PKG_CITRA_PERF)) return "Citra MMJ (" + I18n.t(I18n.S.PERF_MODE) + ")";   // before Citra: same activity name
