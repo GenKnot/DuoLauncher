@@ -948,7 +948,7 @@ final class Library {
 
     /** Emulator user folders on internal storage, and how to start a title installed there. */
     private static final String[][] CTR_HOMES = {
-            {"azahar", "io.github.azaharplus.android"}, {"citra-emu", "org.citra.emu"}};
+            {"azahar", "io.github.azaharplus.android"}, {"azahar-rf", "io.github.rfandango.azahar"}, {"citra-emu", "org.citra.emu"}};
 
     /**
      * Adds installed games (title/00040000/<id>/content/*.app) to the 3DS page. Titles that are also on the
@@ -981,7 +981,8 @@ final class Library {
                         File main = apps[0];
                         for (File a : apps) if (a.length() > main.length()) main = a;
                         Object[] info = Icons.ctrInfo(main);
-                        if (info == null || info[1] == null || !have.add((Long) info[0])) continue;
+                        // a title whose name could not be read is still listed (by its title ID) rather than left out
+                        if (info == null || !have.add((Long) info[0])) continue;
                         if (p == null) {
                             p = new Platform();
                             p.name = p.system = "3DS";
@@ -991,7 +992,7 @@ final class Library {
                         }
                         Game g = new Game();
                         g.file = main.getName();
-                        g.title = (String) info[1];
+                        g.title = info[1] != null ? (String) info[1] : String.format(Locale.ROOT, "%016X", (Long) info[0]);
                         g.platform = p;
                         g.scanned = true;
                         g.titleId = String.format(Locale.ROOT, "%016X", (Long) info[0]);

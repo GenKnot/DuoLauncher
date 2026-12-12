@@ -328,9 +328,15 @@ final class PadKeyboard extends View {
                 host.onCue(Sfx.MOVE);
                 break;
             }
-            case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_DPAD_CENTER:
                 press(focused());
                 break;
+            // a keyboard's Enter finishes the search, as 完成 does; it pressed the highlighted key ("pokemon" + Enter
+            // became "pokemonq")
+            case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: host.onCue(Sfx.OPEN); host.onClose(); return true;
+            case KeyEvent.KEYCODE_SPACE: press(new Key(SPACE, "", null)); break;
+            case KeyEvent.KEYCODE_MINUS: press(new Key(CHAR, "", "-")); break;
+            case KeyEvent.KEYCODE_PERIOD: press(new Key(CHAR, "", ".")); break;
             case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_DEL:
                 if (text.isEmpty()) { host.onCue(Sfx.BACK); host.onClose(); return true; }
                 press(new Key(BACKSPACE, "", null));

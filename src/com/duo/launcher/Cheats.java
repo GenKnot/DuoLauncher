@@ -85,7 +85,7 @@ final class Cheats {
         if (cachedDirs != null && System.currentTimeMillis() - cachedAt < 60_000) return cachedDirs;
         java.util.Map<String, File> homes = new java.util.LinkedHashMap<>();
         File ext = Environment.getExternalStorageDirectory();
-        for (String home : new String[]{"azahar", "citra-emu", "lime3ds-emu", "Lime3DS", "citra"}) {
+        for (String home : new String[]{"azahar", "azahar-rf", "citra-emu", "lime3ds-emu", "Lime3DS", "citra"}) {
             File h = new File(ext, home);
             if (h.isDirectory()) put(homes, h);
         }

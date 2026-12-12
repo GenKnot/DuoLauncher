@@ -266,7 +266,7 @@ final class ShelfView extends View {
         Library.Platform current;
         final List<Object> items = new ArrayList<>();
         final Map<String, Integer> lastSel = new HashMap<>();
-        int sel, zoom = 1;
+        int sel, zoom = 2;
         int sortMode = SORT_DEFAULT;
         String langFilter;           // one of LANG_TAGS, or null for all
         /** Games the user starred, shown as their own folder on the home page. */
@@ -306,6 +306,8 @@ final class ShelfView extends View {
         boolean footerOff;
         /** What START does inside a game list: 0 start the game, 1 the game's menu (like Y), 2 Settings (like on home). */
         int startKey;
+        /** L/R in a console's game list turn a page (L2/R2 then change console) instead of changing console. */
+        boolean lrPage;
         /** A small note in a corner while games are being read again (or the card is awaited); null when idle. */
         String busy;
         /** Hints left out of the key bar, as FOOT_* bits. */
@@ -327,7 +329,16 @@ final class ShelfView extends View {
     }
 
     /** Columns per zoom step; the last step (0 columns) is the list view. */
-    private static final int[] ZOOM = {4, 5, 6, 8, 0};
+    static final int[] ZOOM = {3, 4, 5, 6, 7, 8, 0};
+    /** Index of 5 per row, the size before the player picks one. */
+    static final int ZOOM_DEFAULT = 2;
+    /**
+     * Settings → Game grid: rows per screen in a console's games (0: as many as fit, square cells; else the cells are
+     * stretched or squashed to fit exactly that many, the pictures staying square in their middle), and the game's name
+     * under each picture. Every style with a grid of games uses these; the PSP style is a list and has no grid.
+     */
+    static int gridRows;
+    static boolean gameNames;
     private static final int BLUE = 0xFF2F8BFF;
     private static final int MENU_ROWS = 8;
 
@@ -954,9 +965,14 @@ final class ShelfView extends View {
     private void zoom() {
         if (st.current == null || cross) return;
         st.zoom = (st.zoom + 1) % ZOOM.length;
+        // kept, so the launcher opens with the size last picked
+        getContext().getSharedPreferences("duo", android.content.Context.MODE_PRIVATE).edit().putInt("gridZoom", st.zoom).apply();
         jumpTo();
         invalidate();
     }
+
+    /** "5 per row", or the list view. */
+    static String zoomName(int z) { return ZOOM[z] == 0 ? t(S.LIST_VIEW) : I18n.f(S.PER_ROW, ZOOM[z]); }
 
     private static final S[] SORT_LABELS = {S.SORT_DEFAULT, S.SORT_NAME, S.SORT_RECENT, S.SORT_PLAYTIME};
 
@@ -975,8 +991,21 @@ final class ShelfView extends View {
         if (st.current != null && st.sortMode == 1) { jumpLetter(dir); return; }
         if (st.items.isEmpty()) return;
         if (paged()) { turnPage(dir); return; }
-        if (st.current != null) setSel(clampSel(st.sel + dir * perPage()));
+        if (st.current != null) setSel(clampSel(st.sel + dir * listPage()));
     }
+
+    /** The player chose L/R to turn pages in a console's game list (the home page keeps L/R for consoles). */
+    private boolean pageKeys() { return st.lrPage && st.current != null; }
+
+    /** One page of a game list, by the page dots in the paged styles or by a screenful of rows. */
+    private void turnListPage(int dir) {
+        if (st.items.isEmpty()) return;
+        if (paged()) turnPage(dir);
+        else setSel(clampSel(st.sel + dir * listPage()));
+    }
+
+    /** Games in one screenful of a scrolled list: in the PSP style's column, as many as its spacing fits. */
+    private int listPage() { return cross ? Math.max(1, (int) (viewH() / crossStep())) : perPage(); }
 
     private void jumpLetter(int dir) {
         if (st.current == null || st.items.isEmpty()) return;
@@ -1614,11 +1643,11 @@ final class ShelfView extends View {
                 return true;
             case KeyEvent.KEYCODE_BUTTON_X: zoom(); return true;
             case KeyEvent.KEYCODE_BUTTON_Y: openEmulatorMenu(); return true;
-            case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_PAGE_UP: cycle(-1); return true;
-            case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_PAGE_DOWN: cycle(1); return true;
+            case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_PAGE_UP: if (pageKeys()) turnListPage(-1); else cycle(-1); return true;
+            case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_PAGE_DOWN: if (pageKeys()) turnListPage(1); else cycle(1); return true;
             case KeyEvent.KEYCODE_BUTTON_SELECT: sort(); return true;
-            case KeyEvent.KEYCODE_BUTTON_L2: shoulderJump(-1); return true;
-            case KeyEvent.KEYCODE_BUTTON_R2: shoulderJump(1); return true;
+            case KeyEvent.KEYCODE_BUTTON_L2: if (pageKeys()) cycle(-1); else shoulderJump(-1); return true;
+            case KeyEvent.KEYCODE_BUTTON_R2: if (pageKeys()) cycle(1); else shoulderJump(1); return true;
             case KeyEvent.KEYCODE_BUTTON_THUMBR: case KeyEvent.KEYCODE_SEARCH: listener.onSearch(); return true;
             default: return false;
         }
@@ -1641,14 +1670,34 @@ final class ShelfView extends View {
     private boolean shows(int bit) { return (st.footerHide & bit) == 0; }
     private float pad() { return (paged() ? 58 : 30) * u(); }
     private float cellW() { return (getWidth() - 2 * pad()) / cols(); }
-    private float cellH() { return st.current == null ? cellW() * (ios() ? 0.95f : pages ? 1f : 0.8f) : listView() ? 116 * u() * Palette.textScale : cellW(); }
+    private float cellH() {
+        if (st.current == null) return cellW() * (ios() ? 0.95f : pages ? 1f : 0.8f);
+        if (listView()) return 116 * u() * Palette.textScale;
+        if (gridRows > 0 && gameGrid()) return rowsArea() / gridRows;
+        return cellW() + nameH();
+    }
+    /** A console's games as a grid (not the list view, not the PSP style's cross). */
+    private boolean gameGrid() { return st.current != null && !cross && !listView(); }
+    /** The line under each game picture for its name, when names are on. */
+    private float nameH() { return gameGrid() && gameNames ? 36 * u() * Palette.textScale : 0; }
+    /** Height a fixed number of rows share: above the page dots, or the scrolled area less its margins. */
+    private float rowsArea() { return paged() ? viewH() - dotsH() : viewH() - 58 * u(); }
+    /**
+     * A game's square picture in its cell (x, y the cell's corner): as wide as the cell when the cells are square, else
+     * centred in the space above the name line.
+     */
+    private void gameSquare(float x, float y, float gap, RectF out) {
+        float cw = cellW(), ch = cellH() - nameH(), side = Math.max(1, Math.min(cw, ch)), g = side * gap;
+        float x0 = x + (cw - side) / 2, y0 = y + (ch - side) / 2;
+        out.set(x0 + g, y0 + g, x0 + side - g, y0 + side - g);
+    }
     private float viewH() { return getHeight() - headerH() - footerH(); }
     private float contentH() { int rows = (st.items.size() + cols() - 1) / cols(); return rows * cellH() + 40 * u(); }
     private float maxScroll() { if (cross) return Math.max(0, (st.items.size() - 1) * crossStep()); return paged() ? (pageCount() - 1) * getWidth() : Math.max(0, contentH() - viewH()); }
 
     // pages: rows that fit above the page dots, the grid centred in what is left
     private float dotsH() { return 56 * u() + dockH(); }
-    private int pageRowsN() { return Math.max(1, (int) ((viewH() - dotsH()) / cellH())); }
+    private int pageRowsN() { return gameGrid() && gridRows > 0 ? gridRows : Math.max(1, (int) ((viewH() - dotsH()) / cellH())); }
     private int perPage() { return cols() * pageRowsN(); }
     private int pageCount() { return Math.max(1, (gridN() + perPage() - 1) / perPage()); }
     private int pageOf(int i) { return Math.min(i, Math.max(0, gridN() - 1)) / perPage(); }
@@ -1676,6 +1725,7 @@ final class ShelfView extends View {
     private void slotRect(int i, RectF out) {
         int per = perPage(), k = i % per, col = k % cols(), row = k / cols();
         float x = (i / per) * getWidth() - st.scroll + pad() + col * cellW(), y = gridTop() + row * cellH();
+        if (gameGrid()) { gameSquare(x, y, 0.06f, out); return; }
         float g = cellW() * 0.06f;
         out.set(x + g, y + g, x + cellW() - g, y + cellH() - g);
     }
@@ -1817,6 +1867,7 @@ final class ShelfView extends View {
         if (paged()) { slotRect(i, out); return; }
         int c = i % cols(), row = i / cols();
         float x = pad() + c * cellW(), y = headerH() + 18 * u() + row * cellH() - st.scroll;
+        if (gameGrid()) { gameSquare(x, y, 0.07f, out); return; }
         float g = listView() ? 8 * u() : cellW() * (st.current == null ? 0.04f : 0.07f);
         out.set(x + g, y + g, x + cellW() - g, y + cellH() - g);
     }
@@ -2644,6 +2695,8 @@ final class ShelfView extends View {
         else if (o == ADD_CUT) drawAddCut(c, rad);
         else if (listView()) drawRow(c, (Library.Game) o);
         else drawGame(c, (Library.Game) o, rad);
+        if (gameNames && gameGrid() && o instanceof Library.Game)
+            gameName(c, ((Library.Game) o).title, r.centerX(), outer != null ? outer.bottom : r.bottom, selected);
         if (cellR != null) {
             bare = false;
             icon = false;
@@ -2756,6 +2809,7 @@ final class ShelfView extends View {
         Object o = selected();
         boolean tool = docked() && st.sel >= gridN(), home = st.current == null;
         if (ios() && !tool) return;   // the icons carry their names under them
+        if (gameNames && gameGrid() && !tool) return;   // so do the games, with names on
         if (!(o instanceof Library.Game) && !tool && !home || o == null || Math.abs(st.scroll - st.scrollTarget) > 2) return;
         String name = tool || !(o instanceof Library.Game) ? rowLabel(o) : ((Library.Game) o).title;
         if (home && o instanceof Library.Platform && o != st.tools) name += "  ·  " + ((Library.Platform) o).games.size();
@@ -2791,6 +2845,15 @@ final class ShelfView extends View {
         p.setColor(color);
         p.setShadowLayer(10 * u(), 0, 4 * u(), Palette.shadow());
         c.drawRoundRect(rr, rad, rad, p);
+        p.clearShadowLayer();
+    }
+
+    /** A game's name under its picture (Settings → Game grid → names), shadowed so it reads over any backdrop. */
+    private void gameName(Canvas c, String name, float cx, float bottom, boolean selected) {
+        float u = u(), ts = Math.min(21 * u * Palette.textScale, cellW() * 0.125f);
+        p.setShadowLayer(5 * u, 0, 1 * u, Palette.dark ? 0x99000000 : 0x88FFFFFF);
+        int ink = handheld ? HandheldLook.ink() : paged() ? WiiLook.ink() : Palette.text();
+        text(c, ellipsize(name, cellW() * 0.94f, ts), cx, bottom + nameH() * 0.62f, ts, ink, selected, Paint.Align.CENTER);
         p.clearShadowLayer();
     }
 
@@ -3337,10 +3400,9 @@ final class ShelfView extends View {
             hitSort.set(x0, top, x, getHeight());
         }
         if (st.current != null && !cross) {
-            String[] z = {t(S.ZOOM_L), t(S.ZOOM_M), t(S.ZOOM_S), t(S.ZOOM_XS), t(S.LIST_VIEW)};
             float x0 = x;
             if (shows(FOOT_X)) {
-                x = hintItem(c, x, cy, "X", t(S.SIZE) + " · " + z[st.zoom]);
+                x = hintItem(c, x, cy, "X", t(S.SIZE) + " · " + zoomName(st.zoom));
                 hitZoom.set(x0, top, x, getHeight());
             }
             if (st.current != st.recent && shows(FOOT_SEL)) {

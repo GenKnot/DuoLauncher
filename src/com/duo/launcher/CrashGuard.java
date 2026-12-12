@@ -86,7 +86,10 @@ final class CrashGuard {
             long styleAt = prefs.getLong("cgStyleAt", 0);
             // an older crash, from before the last start, says nothing about the style now
             long sinceStart = x.getTimestamp() - lastStart, sinceStyle = x.getTimestamp() - styleAt;
-            early = sinceStart >= 0 && sinceStart < EARLY_MS || sinceStyle >= 0 && sinceStyle < EARLY_MS;
+            // a memory kill soon after a start is Android making room (a big game on the other screen), not the
+            // style failing: it is reported but never puts the player's style back
+            boolean soon = sinceStart >= 0 && sinceStart < EARLY_MS || sinceStyle >= 0 && sinceStyle < EARLY_MS;
+            if (soon && !lowMem) early = true;
             StringBuilder sb = new StringBuilder();
             String ver = "?";
             try { ver = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName; } catch (Exception ignored) { }
@@ -95,8 +98,14 @@ final class CrashGuard {
                     .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
                     .append("When: ").append(new Date(x.getTimestamp())).append('\n')
                     .append("Reason: ").append(r == ApplicationExitInfo.REASON_CRASH ? "crash" : r == ApplicationExitInfo.REASON_ANR ? "not responding" : lowMem ? "closed by Android: low memory" : "native crash")
-                    .append(" · ").append(x.getDescription()).append('\n')
-                    .append("Home style: ").append(style.isEmpty() ? "default" : style).append(early ? " (early)" : "").append("\n\n");
+                    .append(x.getDescription() == null ? "" : " · " + x.getDescription()).append('\n')
+                    .append("Home style: ").append(style.isEmpty() ? "default" : style).append(soon ? " (early)" : "").append('\n');
+            // how much the launcher itself held when it ended, and how much the device has: tells a launcher that grew
+            // too big from a device simply out of room
+            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+            ctx.getSystemService(ActivityManager.class).getMemoryInfo(mi);
+            sb.append("Launcher memory: ").append(x.getPss() / 1024).append(" MB (PSS), ").append(x.getRss() / 1024).append(" MB (RSS)")
+                    .append(" · device RAM ").append(mi.totalMem >> 20).append(" MB\n\n");
             File jt = new File(ctx.getFilesDir(), JAVA_TRACE);
             if (jt.isFile() && Math.abs(jt.lastModified() - x.getTimestamp()) < 120_000) {
                 sb.append(new String(java.nio.file.Files.readAllBytes(jt.toPath()), StandardCharsets.UTF_8)).append('\n');

@@ -146,8 +146,12 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }
         shelfState.homeMode = prefs.getInt("homeMode", prefs.getBoolean("homeByGenre", false) ? 1 : 0);
         shelfState.tilePad = prefs.getInt("tilePad", 0);
+        shelfState.zoom = Math.max(0, Math.min(ShelfView.ZOOM.length - 1, prefs.getInt("gridZoom", ShelfView.ZOOM_DEFAULT)));
+        ShelfView.gridRows = Math.max(0, Math.min(8, prefs.getInt("gridRows", 0)));
+        ShelfView.gameNames = prefs.getBoolean("gameNames", false);
         loadFooter();
         shelfState.startKey = prefs.getInt("startKey", 0);
+        shelfState.lrPage = prefs.getBoolean("lrPage", false);
         shelfState.footerHide = prefs.getInt("footerHide", 0);
         ChipsView.keyHintsOff = prefs.getBoolean("topKeyHintsOff", false);
         TopView.batStyle = prefs.getInt("batStyle", TopView.BAT_CLASSIC);
@@ -317,6 +321,18 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             if (!newGames.isEmpty() && shelfState.menu == null) askNewGenres();
             if (!prefs.contains("lang") && shelfState.menu == null) showGuide(G_LANG);
         }
+    }
+
+    /**
+     * Android is running short of memory (a big game on the other screen): the pictures held in memory go, so Android
+     * does not close the launcher to make room. They come back from the card or the disk cache when next drawn.
+     */
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // hidden is not short of memory: the pictures stay, so coming back does not decode every backdrop again
+        if (level < TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_UI_HIDDEN) return;
+        if (icons != null) icons.trim();
+        Theme.trim();
     }
 
     @Override protected void onPause() {
@@ -642,19 +658,29 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         new Thread(() -> {
             Library prev = before;
             if (first) {
-                Library cached = Library.readCache(cacheFile);
-                if (cached != null) main.post(() -> { if (lib == null) { libSeq = -1; applyLibrary(cached, false); } });
-                if (prev == null) prev = cached;
+                Library cached = null;
+                // a cache too big for memory must not end this thread either (see the catch below)
+                try { cached = Library.readCache(cacheFile); } catch (Throwable e) { CrashGuard.caught(e); }
+                Library cachedLib = cached;
+                if (cachedLib != null) main.post(() -> { if (lib == null) { libSeq = -1; applyLibrary(cachedLib, false); } });
+                if (prev == null) prev = cachedLib;
             }
             long t0 = SystemClock.uptimeMillis();
             Library l;
             try {
                 appsStamp = Library.appsStamp(this);
                 l = Library.load(this, folders, autoFind, apps);
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
+                // any failure, out of memory included: before, only RuntimeException was caught, so an Error ended this
+                // thread with "loading" still set and the first-start screen stayed on "looking for games" with every
+                // key ignored. Now the error is kept as a report and the launcher opens (with what was cached, or
+                // empty) so Settings and the game folders can still be reached
+                CrashGuard.caught(e);
                 main.post(() -> {
                     loading = false;
-                    Toast.makeText(this, I18n.f(S.LAUNCH_FAILED, String.valueOf(e.getMessage())), Toast.LENGTH_LONG).show();
+                    main.removeCallbacks(scanTick);
+                    if (lib == null) applyLibrary(new Library(), false);
+                    Toast.makeText(this, I18n.f(S.LAUNCH_FAILED, e.getClass().getSimpleName() + ": " + e.getMessage()), Toast.LENGTH_LONG).show();
                 });
                 return;
             }
@@ -1500,6 +1526,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         look.add(t(S.THEME) + "  ·  " + themeName, false, () -> showThemeMenu(look));
         int fontRow = look.labels.size();
         look.add(t(S.FONT_SIZE) + "  ·  " + t(TEXT_SIZE_NAMES[prefs.getInt("textScale", 1)]), false, () -> showTextSizeMenu(fontRow));
+        int gridRow = look.labels.size();
+        look.add(gridLabel(), false, () -> showGridMenu(gridRow)).hint(t(S.H_GRID));
         int padRow = look.labels.size();
         look.add(tilePadLabel(), false, () -> {
             shelfState.tilePad = (shelfState.tilePad + 1) % 4;
@@ -2228,6 +2256,62 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     }
 
     /** Text size for both screens; the change shows at once so the sizes can be compared. */
+    /** Settings → Game grid, as its row says it: "5 per row · rows: auto · names". */
+    private String gridLabel() {
+        String rows = ShelfView.gridRows == 0 ? t(S.ROWS_AUTO) : I18n.f(S.ROWS_N, ShelfView.gridRows);
+        String s = t(S.GRID) + "  ·  " + ShelfView.zoomName(shelfState.zoom);
+        if (ShelfView.ZOOM[shelfState.zoom] != 0) s += " · " + rows;
+        return ShelfView.gameNames ? s + " · " + t(S.GRID_NAMES_SHORT) : s;
+    }
+
+    /** Per row (3-8 or the list), rows per screen, names under the pictures; X in a console still changes the size. */
+    private void showGridMenu(int settingsRow) {
+        ShelfView.Menu m = new ShelfView.Menu(t(S.GRID), null);
+        m.parent = shelfState.menu;
+        m.add(t(S.GRID_COLS) + "  ·  " + ShelfView.zoomName(shelfState.zoom), false, () -> {
+            ShelfView.Menu cm = new ShelfView.Menu(t(S.GRID_COLS), null);
+            cm.parent = shelfState.menu;
+            for (int i = 0; i < ShelfView.ZOOM.length; i++) {
+                int z = i;
+                cm.add(ShelfView.zoomName(i), i == shelfState.zoom, () -> {
+                    shelfState.zoom = z;
+                    prefs.edit().putInt("gridZoom", z).apply();
+                    shelf.relayout();
+                    reopenSettingsAt(settingsRow);
+                    showGridMenu(settingsRow);
+                }).hint(t(S.H_GRID));
+            }
+            cm.sel = shelfState.zoom;
+            shelf.showMenu(cm);
+        }).hint(t(S.H_GRID));
+        m.add(t(S.GRID_ROWS) + "  ·  " + (ShelfView.gridRows == 0 ? t(S.ROWS_AUTO) : I18n.f(S.ROWS_N, ShelfView.gridRows)), false, () -> {
+            ShelfView.Menu rm = new ShelfView.Menu(t(S.GRID_ROWS), null);
+            rm.parent = shelfState.menu;
+            int[] opts = {0, 3, 4, 5, 6, 7};
+            for (int i = 0; i < opts.length; i++) {
+                int v = opts[i];
+                rm.add(v == 0 ? t(S.ROWS_AUTO) : I18n.f(S.ROWS_N, v), v == ShelfView.gridRows, () -> {
+                    ShelfView.gridRows = v;
+                    prefs.edit().putInt("gridRows", v).apply();
+                    shelf.relayout();
+                    reopenSettingsAt(settingsRow);
+                    showGridMenu(settingsRow);
+                }).hint(t(S.H_GRID_ROWS));
+                if (v == ShelfView.gridRows) rm.sel = i;
+            }
+            shelf.showMenu(rm);
+        }).hint(t(S.H_GRID_ROWS));
+        m.toggle(t(S.GRID_NAMES), ShelfView.gameNames, () -> {
+            ShelfView.gameNames = !ShelfView.gameNames;
+            prefs.edit().putBoolean("gameNames", ShelfView.gameNames).apply();
+            shelf.relayout();
+            reopenSettingsAt(settingsRow);
+            showGridMenu(settingsRow);
+            shelfState.menu.sel = 2;
+        }).hint(t(S.H_GRID_NAMES));
+        shelf.showMenu(m);
+    }
+
     private void showTextSizeMenu(int settingsRow) {
         ShelfView.Menu m = new ShelfView.Menu(t(S.FONT_SIZE), null);
         int cur = prefs.getInt("textScale", 1);
@@ -4726,6 +4810,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             if (shown.size() == 1) list.performItemClick(null, 0, 0);
             return true;
         });
+        padKeys(d);
         d.show();
     }
 
@@ -4898,6 +4983,21 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }
             shelf.showMenu(pick);
         }).hint(t(S.H_START_KEY));
+        // L/R inside a console: change console (as before) or turn a page, with L2/R2 then changing console
+        m.add(t(S.LR_IN_LIST) + "  ·  " + t(shelfState.lrPage ? S.LR_PAGE : S.LR_SWITCH), false, () -> {
+            ShelfView.Menu pick = new ShelfView.Menu(t(S.LR_IN_LIST), t(S.H_LR_IN_LIST));
+            pick.parent = m;
+            for (int i = 0; i < 2; i++) {
+                boolean page = i == 1;
+                pick.add(t(page ? S.LR_PAGE : S.LR_SWITCH), page == shelfState.lrPage, () -> {
+                    shelfState.lrPage = page;
+                    prefs.edit().putBoolean("lrPage", page).apply();
+                    reopenSettingsAt(settingsRow);
+                    showButtonsMenu(settingsRow);
+                });
+            }
+            shelf.showMenu(pick);
+        }).hint(t(S.H_LR_IN_LIST));
         shelf.showMenu(m);
     }
 
@@ -5777,6 +5877,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 .setPositiveButton(t(S.DONE), null);
         if (searchScope != null) b.setNeutralButton(t(S.ALL_PLATFORMS), null);
         AlertDialog d = b.create();
+        padKeys(d);
         d.setOnShowListener(x -> {
             field.requestFocus();
             d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
@@ -5994,6 +6095,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         });
         d.setOnDismissListener(x -> { if (askDialog == d) askDialog = null; });
         askDialog = d;
+        padKeys(d);
         d.show();
     }
 
@@ -6014,6 +6116,25 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }
         }
         return true;
+    }
+
+    /**
+     * Gamepad keys inside a text prompt. The prompt is a window of its own, so the keys pressed while it is open reach
+     * it and never this activity: B left it standing on the upper screen. B (or Esc) closes it, A confirms it.
+     */
+    private void padKeys(AlertDialog d) {
+        d.setOnKeyListener((di, code, e) -> {
+            int k = remap(code);
+            boolean back = k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_ESCAPE, ok = k == KeyEvent.KEYCODE_BUTTON_A;
+            if (!back && !ok) return false;
+            // A confirms only from the text field; on a list row or a button it is that row's or button's own press
+            if (ok && d.getCurrentFocus() != null && !(d.getCurrentFocus() instanceof EditText)) return false;
+            if (e.getAction() != KeyEvent.ACTION_DOWN || e.getRepeatCount() > 0) return true;
+            if (back) { di.cancel(); return true; }
+            android.widget.Button b = d.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (b != null && b.getVisibility() == android.view.View.VISIBLE) b.performClick(); else di.dismiss();
+            return true;
+        });
     }
 
     private String createFolder(String name) {
@@ -6523,6 +6644,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             if (ShelfView.isGenre(p)) top.showPlatform(p, playTimeOf(p.games), "genre");
             else top.showPlatform(p, Library.emulatorLabel(runnableCmd(platformCmd(p), p.system)),
                     p == shelfState.recent ? "recent" : p == shelfState.favorites ? "favorites" : p == shelfState.results ? "search" : null);
+        } else if (item == null && shelfState.current == shelfState.results) {
+            // a search that found nothing: the search page, not the game that was on the upper screen before
+            top.showTool(ShelfView.SEARCH);
         }
         maybeTip(item);
     }
@@ -7129,7 +7253,12 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (!keys.remove(g.key())) keys.add(0, g.key());
         prefs.edit().putString("favorites", String.join("\n", keys)).apply();
         applyFavorites();
-        if (shelf != null) shelf.refresh();
+        // only the home page (the favourites folder) and the favourites page itself change; rebuilding any other page
+        // put the cursor back to where the page was opened, so the player was thrown off the game they were on
+        if (shelf != null) {
+            if (shelfState.current == null || shelfState.current == shelfState.favorites) shelf.refresh();
+            else shelf.fireFocus();
+        }
     }
 
     @Override public long sortValue(Library.Game g, int mode) {
@@ -7594,6 +7723,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 done.accept(lines);
             });
         });
+        padKeys(d);
         d.show();
     }
 

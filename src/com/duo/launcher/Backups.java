@@ -33,7 +33,7 @@ final class Backups {
             "M64PlusFZ/GameData",
     };
     /** 3DS user folders: only title/<type>/<id>/data (the saves), never the installed game content. */
-    private static final String[] CTR_HOMES = {"azahar", "citra-emu"};
+    private static final String[] CTR_HOMES = {"azahar", "azahar-rf", "citra-emu"};
 
     private static File internal() { return Environment.getExternalStorageDirectory(); }
 

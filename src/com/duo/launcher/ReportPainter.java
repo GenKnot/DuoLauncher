@@ -28,6 +28,8 @@ final class ReportPainter {
     private final Function<Library.Game, Bitmap> cover;
     private float u;
     private int title, sub, accent, card, soft;
+    /** The home style to dress in: 0 paper (Duo Launcher 1, and the saved picture), 1 glass, 2 handheld, 3 PSP. */
+    int look;
 
     ReportPainter(Function<Library.Game, Bitmap> cover) { this.cover = cover; }
 
@@ -48,6 +50,10 @@ final class ReportPainter {
         accent = Palette.accent();
         card = Palette.dark ? 0xEE1E2530 : 0xF5FFFFFF;
         soft = Palette.dark ? 0xFF2A3240 : 0xFFEDF1F6;
+        if (look == 1) { title = WiiLook.ink(); sub = WiiLook.ink2(); accent = WiiLook.accent(); }
+        if (look == 2) { title = HandheldLook.ink(); sub = HandheldLook.ink2(); }
+        if (look == 3) { title = 0xFFFFFFFF; sub = 0xC8FFFFFF; }
+        if (look != 0) soft = look == 3 || Palette.dark ? 0x26FFFFFF : 0x14000000;
         boolean empty = rep.total == 0 && rep.sessions == 0;
         if (empty && page > 0) { emptyPage(c, rep); return; }
         switch (page) {
@@ -369,6 +375,18 @@ final class ReportPainter {
     }
 
     private void card(Canvas c, RectF r) {
+        if (look == 1) { WiiLook.pane(c, p, r, 36 * u, u); return; }
+        if (look == 2) { HandheldLook.card(c, p, r, 32 * u, u); return; }
+        if (look == 3) {
+            p.setColor(Palette.dark ? 0x26FFFFFF : 0x2EFFFFFF);
+            c.drawRoundRect(r, 32 * u, 32 * u, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2 * u);
+            p.setColor(0x4DFFFFFF);
+            c.drawRoundRect(r, 32 * u, 32 * u, p);
+            p.setStyle(Paint.Style.FILL);
+            return;
+        }
         p.setColor(card);
         p.setShadowLayer(24 * u, 0, 6 * u, Palette.dark ? 0x66000000 : 0x22304060);
         c.drawRoundRect(r, 36 * u, 36 * u, p);

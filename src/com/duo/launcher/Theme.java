@@ -369,6 +369,9 @@ final class Theme {
     }
 
     /** A bundled picture by path inside assets (e.g. "logo.png", "consoles/search.png"), cached. */
+    /** Lets go of the pictures held in memory (Android is short of memory); they are read again when next drawn. */
+    static void trim() { cache.clear(); }
+
     static Bitmap asset(String path) {
         String key = "asset/" + path;
         Bitmap b = cache.get(key);

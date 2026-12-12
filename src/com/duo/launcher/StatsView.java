@@ -104,6 +104,8 @@ final class StatsView extends View {
             p.setStyle(Paint.Style.FILL);
             return;
         }
+        if (look == GLASS) { WiiLook.pane(c, p, r, 36 * u, u); return; }
+        if (look == HANDHELD) { HandheldLook.card(c, p, r, 30 * u, u); return; }
         p.setColor(color);
         p.setShadowLayer(24 * u, 0, 6 * u, Palette.dark ? 0x66000000 : 0x22304060);
         c.drawRoundRect(r, 32 * u, 32 * u, p);
@@ -173,7 +175,10 @@ final class StatsView extends View {
         W = w / u;
         col = (W - 200 - 60) / 2;
         float oy = Math.max(0, (h - 1080 * u) / 2);
-        if (cross != 0 && (s == null || s.report == null)) { drawCross(c, w, h, u, oy); return; }
+        if (cross != 0) { drawCross(c, w, h, u, oy); return; }
+        look = ShelfView.handheld ? HANDHELD : ShelfView.pages ? GLASS : PAPER;
+        painter.look = look;
+        if (look != PAPER) { drawStyled(c, w, h, u, oy); return; }
         int paper = Palette.backdropPaper(), ink = Palette.backdropInk();
         c.drawColor(paper);
         // the same kind of line-art backdrop as the other pages, in the theme's paper and ink colours
@@ -201,6 +206,30 @@ final class StatsView extends View {
         c.restore();
     }
 
+    private static final int PAPER = 0, GLASS = 1, HANDHELD = 2;
+    /** Which home style the page dresses in: Duo Launcher 1's paper, the glass of 2 and 3, or the handheld's. */
+    private int look;
+
+    /** Duo Launcher 2 and 3, and the handheld style: the same moving backdrop as their other upper pages, cards in their glass. */
+    private void drawStyled(Canvas c, float w, float h, float u, float oy) {
+        float t = ShelfView.lite ? 0 : android.os.SystemClock.uptimeMillis() / 1000f;
+        if (look == HANDHELD) HandheldLook.backdrop(c, p, ribbon, w, h, t, 0, u, true);
+        else WiiLook.backdrop(c, p, ribbon, w, h, t, 0, u, 22);
+        p.setShader(null);
+        p.setStyle(Paint.Style.FILL);
+        p.setAlpha(255);
+        if (s != null && s.report != null) painter.draw(c, w, s.report, s.page);
+        else if (s != null) {
+            int title = look == HANDHELD ? HandheldLook.ink() : WiiLook.ink(), sub = look == HANDHELD ? HandheldLook.ink2() : WiiLook.ink2();
+            int accent = look == HANDHELD ? Palette.accent() : WiiLook.accent();
+            c.save();
+            c.translate(0, oy);
+            drawPages(c, u, title, sub, accent, 0);
+            c.restore();
+        }
+        if (!ShelfView.lite) postInvalidateDelayed(33);
+    }
+
     private int crossFrom;
     private final Path ribbon = new Path();
 
@@ -211,7 +240,9 @@ final class StatsView extends View {
         p.setColor(0xFF000000);   // the shader takes the paint's alpha: keep it opaque
         CrossLook.background(c, p, w, h, crossFrom);
         CrossLook.ribbon(c, p, ribbon, w, h, u * 1.4f, h * 0.68f, h * 0.11f);
-        if (s != null) { c.save(); c.translate(0, oy); drawPages(c, u, 0xFFFFFFFF, 0xC8FFFFFF, 0xFFFFFFFF, 0); c.restore(); }
+        painter.look = 3;
+        if (s != null && s.report != null) painter.draw(c, w, s.report, s.page);
+        else if (s != null) { c.save(); c.translate(0, oy); drawPages(c, u, 0xFFFFFFFF, 0xC8FFFFFF, 0xFFFFFFFF, 0); c.restore(); }
         if (!ShelfView.lite) postInvalidateDelayed(crossFrom != target ? 16 : 50);
     }
 
