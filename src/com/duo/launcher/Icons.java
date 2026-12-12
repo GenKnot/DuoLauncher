@@ -58,6 +58,9 @@ final class Icons {
         missing.removeIf(k -> k.startsWith("tile:"));
     }
 
+    /** Forgets which pictures were not found, so they are looked for again (the memory card has just come up). */
+    void forgetMissing() { missing.clear(); }
+
     /** Drops the pictures held in memory (a game is starting); they come back from the disk cache when needed. */
     void trim() { mem.evictAll(); }
 
@@ -198,15 +201,19 @@ final class Icons {
         if (cf.isFile()) {
             raw = BitmapFactory.decodeFile(cf.getPath());
         } else if (!none.exists()) {
+            boolean read = false;
             try {
                 String e = g.ext();
                 if (e.equals("nds")) raw = nds(g.path);
                 else if (e.equals("3ds") || e.equals("cci") || e.equals("cxi") || e.equals("app")) raw = ctr(g.path);
+                read = true;
             } catch (Throwable ignored) { }
             try {
                 if (raw != null) {
                     try (FileOutputStream o = new FileOutputStream(cf)) { raw.compress(Bitmap.CompressFormat.PNG, 100, o); }
-                } else {
+                } else if (read && g.path.isFile()) {
+                    // "this game has no icon" is kept for good only when the game could really be read: a card still
+                    // coming up at boot must not leave its games without icons from then on
                     none.createNewFile();
                 }
             } catch (IOException ignored) { }

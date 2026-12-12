@@ -30,7 +30,7 @@ final class WiiLook {
 
     /**
      * The glass style's "clear" look, after Apple's Liquid Glass: panes are nearly clear, the picture behind them seen
-     * through and slightly magnified like a lens, lit by specular highlights along the rim; the tools sit bare in one
+     * through exactly where it is (its lines run on through the glass), lit by specular highlights along the rim; the tools sit bare in one
      * clear dock. Off: the softer frosted look.
      */
     static boolean clear;

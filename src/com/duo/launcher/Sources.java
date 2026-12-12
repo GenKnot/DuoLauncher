@@ -115,12 +115,14 @@ final class Sources {
         g.netFailed = true;   // stays so when every way is skipped as unreachable
         for (String url : ways(raw)) {
             HttpURLConnection con = null;
+            boolean answered = false;
             try {
                 con = (HttpURLConnection) new URL(url).openConnection();
                 con.setConnectTimeout(15000);
                 con.setReadTimeout(readTimeoutMs);
                 con.setRequestProperty("User-Agent", "DuoLauncher");
                 int rc = con.getResponseCode();
+                answered = true;
                 if (rc == 200) {
                     ByteArrayOutputStream b = new ByteArrayOutputStream();
                     try (InputStream in = con.getInputStream()) { Backups.copy(in, b); }
@@ -134,7 +136,7 @@ final class Sources {
                 g.netFailed = true;
             } catch (IOException e) {
                 android.util.Log.w("Sources", url + ": " + e);
-                dead(url);
+                if (!answered) dead(url);   // a slow download that timed out halfway: the host is there, just slow
                 g.netFailed = true;
             } finally {
                 if (con != null) con.disconnect();
@@ -159,12 +161,14 @@ final class Sources {
     static int saved(String raw, File out, int readTimeoutMs) {
         for (String url : ways(raw)) {
             HttpURLConnection con = null;
+            boolean answered = false;
             try {
                 con = (HttpURLConnection) new URL(url).openConnection();
                 con.setConnectTimeout(15000);
                 con.setReadTimeout(readTimeoutMs);
                 con.setRequestProperty("User-Agent", "DuoLauncher");
                 int rc = con.getResponseCode();
+                answered = true;
                 if (Cheats.missing(rc)) { good(url); return MISSING; }
                 if (rc != 200) continue;
                 File parent = out.getParentFile();
@@ -175,7 +179,7 @@ final class Sources {
                 if (tmp.renameTo(out) || (out.delete() && tmp.renameTo(out))) { good(url); return SAVED; }
             } catch (IOException e) {
                 android.util.Log.w("Sources", url + ": " + e);
-                dead(url);
+                if (!answered) dead(url);   // a slow download that timed out halfway: the host is there, just slow
             } finally {
                 if (con != null) con.disconnect();
             }

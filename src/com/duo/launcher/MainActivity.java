@@ -120,6 +120,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         mounted.addDataScheme("file");
         cardMounted = new android.content.BroadcastReceiver() {
             @Override public void onReceive(android.content.Context c, Intent i) {
+                mountSeq++;   // the list on screen is from before this card: the next scan replaces it, pictures and all
                 main.postDelayed(() -> { if (!isFinishing() && !isDestroyed()) { cardRetries = 0; quietScan = true; load(); } }, 1500);
             }
         };
@@ -637,11 +638,12 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         Library.asApp = new HashSet<>(prefs.getStringSet("asApp", new HashSet<>()));
         Library.guessGames = prefs.getBoolean("guessGames", true);
         Library before = lib;
+        int seqAtStart = mountSeq;
         new Thread(() -> {
             Library prev = before;
             if (first) {
                 Library cached = Library.readCache(cacheFile);
-                if (cached != null) main.post(() -> { if (lib == null) applyLibrary(cached, false); });
+                if (cached != null) main.post(() -> { if (lib == null) { libSeq = -1; applyLibrary(cached, false); } });
                 if (prev == null) prev = cached;
             }
             long t0 = SystemClock.uptimeMillis();
@@ -673,7 +675,20 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             Library.writeCache(cacheFile, l);
             main.post(() -> {
                 loading = false;
-                if (lib == null || !lib.signature.equals(l.signature)) applyLibrary(l, lib != null);
+                // the list on screen came from the saved copy or from before a card mounted: its pictures may have been
+                // looked for while the card was not readable yet and remembered as missing (before, those covers stayed
+                // away until a restart), so they are looked for again even when the same games were found
+                boolean stale = libSeq != seqAtStart;
+                libSeq = seqAtStart;
+                if (lib == null || !lib.signature.equals(l.signature)) {
+                    if (stale && icons != null) icons.forgetMissing();
+                    applyLibrary(l, lib != null);
+                } else if (stale) {
+                    // the same games: the list, the page and any open menu stay as they are, only the pictures come back
+                    for (Library.Platform p : lib.platforms) for (Library.Game g : p.games) g.forgetMissingArt();
+                    if (icons != null) icons.forgetMissing();
+                    if (shelf != null) { shelf.invalidate(); if (shelfState.menu == null) onFocus(shelf.selected()); }
+                }
                 // the guide's "what was found" page waits for the scan
                 if (guideStep == G_FOUND && shelfState.menu != null && t(S.GUIDE_FOUND).equals(shelfState.menu.title)) showGuide(G_FOUND);
                 int n = 0;
@@ -4846,6 +4861,11 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         }
         return false;
     }
+    /**
+     * Cards mounted since start-up, and how many had when the scan on screen began (-1: the saved list is on screen).
+     * When they differ, the next finished scan replaces the list even if it found the same games.
+     */
+    private int mountSeq, libSeq = -1;
     /** The next scan was not asked for: no "found N games" message. */
     private boolean quietScan;
     private static final long RESCAN_MS = 10 * 60_000;

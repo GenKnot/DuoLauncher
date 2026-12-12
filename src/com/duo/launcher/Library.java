@@ -198,6 +198,9 @@ final class Library {
 
         /** Forgets the pictures found so far (the source order changed). */
         synchronized void forgetArt() { resolved.clear(); }
+
+        /** Forgets only "there is none", keeping pictures found (the memory card has just come up). */
+        void forgetMissingArt() { resolved.values().removeIf(f -> f == NO_FILE); }
     }
 
     // ---- where pictures come from: the order between the frontends a pack or the card has art for ----
