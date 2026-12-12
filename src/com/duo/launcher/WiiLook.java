@@ -263,14 +263,30 @@ final class WiiLook {
             lensOf = b;
         }
         boolean moving = flow && t > 0;
+        flowT = t;
+        flowMoving = moving;
+        p.setFilterBitmap(true);
+        p.setAlpha(255);   // the paint keeps the colour last drawn with: a see-through one would make the picture faint
+        drawFlowing(c, p, b, w, h, b.getWidth(), b.getHeight(), t, moving, mesh);
+        p.setShader(null);
+        return true;
+    }
+
+    /** When the backdrop was last drawn, and whether it was flowing: the clear panes draw the same moment of it. */
+    private static float flowT;
+    private static boolean flowMoving;
+
+    /**
+     * The backdrop picture {@code b} over a w x h view as it stands at time t. {@code iw, ih}: the size of the full
+     * picture, so that a smaller copy (the panes' lens) lands exactly where the full one does.
+     */
+    private static void drawFlowing(Canvas c, Paint p, Bitmap b, float w, float h, int iw, int ih, float t, boolean moving, float[] mesh) {
         // flowing: enlarged a little so that drifting never shows an edge, breathing in and out, wandering slowly
         zoom = moving ? 1.16f + 0.02f * (float) Math.sin(t * 0.10) : 1f;
         panX = moving ? 0.04f * (float) Math.sin(t * 0.14) : 0;
         panY = moving ? 0.03f * (float) Math.sin(t * 0.17 + 1.3) : 0;
-        float s = Math.max(w / b.getWidth(), h / b.getHeight()) * zoom;
-        float bw = b.getWidth() * s, bh = b.getHeight() * s, l = (w - bw) / 2 + panX * w, tp = (h - bh) / 2 + panY * h;
-        p.setFilterBitmap(true);
-        p.setAlpha(255);   // the paint keeps the colour last drawn with: a see-through one would make the picture faint
+        float s = Math.max(w / iw, h / ih) * zoom;
+        float bw = iw * s, bh = ih * s, l = (w - bw) / 2 + panX * w, tp = (h - bh) / 2 + panY * h;
         if (moving) {
             // and rippling: a coarse mesh over the picture, each point swaying on slow crossing waves
             int i = 0;
@@ -286,13 +302,13 @@ final class WiiLook {
         } else {
             c.drawBitmap(b, null, new RectF(l, tp, l + bw, tp + bh), p);
         }
-        p.setShader(null);
-        return true;
     }
 
     private static Bitmap lens, lensOf;
     private static final int MESH_X = 14, MESH_Y = 10;
     private static final float[] mesh = new float[(MESH_X + 1) * (MESH_Y + 1) * 2];
+    /** The panes' own copy of the mesh (they are drawn while the backdrop's is still in use by the other screen). */
+    private static final float[] paneMesh = new float[(MESH_X + 1) * (MESH_Y + 1) * 2];
 
     /**
      * A clear pane (Apple-like): the backdrop picture under it drawn again, magnified about its middle so the edges bend
@@ -311,24 +327,24 @@ final class WiiLook {
         p.setShadowLayer((lifted ? 22 : 14) * u, 0, (lifted ? 8 : 5) * u, dk ? 0x66000000 : (lifted ? 0x33302A70 : 0x22302A70));
         c.drawRoundRect(r, rad, rad, p);
         p.clearShadowLayer();
-        if (lens != null && c.getWidth() > 0) {
-            // what is behind, magnified about the middle so the edges bend it like a lens, and a little more vivid
-            android.graphics.Matrix m = new android.graphics.Matrix(), inv = new android.graphics.Matrix();
-            float vw = c.getWidth(), vh = c.getHeight(), k = Math.max(vw / lens.getWidth(), vh / lens.getHeight()) * zoom;
-            m.setScale(k, k);
-            m.postTranslate((vw - lens.getWidth() * k) / 2 + panX * vw, (vh - lens.getHeight() * k) / 2 + panY * vh);
+        if (lens != null && lensOf != null && c.getWidth() > 0) {
+            // what is behind, drawn again at exactly the same place and the same moment of its flow,
+            // so its lines run straight on through the glass; a little more vivid, as through clear glass
             @SuppressWarnings("deprecation") android.graphics.Matrix now = c.getMatrix();
-            if (now.invert(inv)) m.postConcat(inv);
-            m.postScale(1.18f, 1.18f, r.centerX(), r.centerY());
-            android.graphics.BitmapShader sh = new android.graphics.BitmapShader(lens, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            sh.setLocalMatrix(m);
-            p.setShader(sh);
-            p.setFilterBitmap(true);
-            p.setColorFilter(vivid());
-            p.setAlpha(255);
-            c.drawRoundRect(r, rad, rad, p);
-            p.setColorFilter(null);
-            p.setShader(null);
+            android.graphics.Matrix inv = new android.graphics.Matrix();
+            if (now.invert(inv)) {
+                c.save();
+                android.graphics.Path clip = new android.graphics.Path();
+                clip.addRoundRect(r, rad, rad, android.graphics.Path.Direction.CW);
+                c.clipPath(clip);
+                c.concat(inv);
+                p.setFilterBitmap(true);
+                p.setColorFilter(vivid());
+                p.setAlpha(255);
+                drawFlowing(c, p, lensOf, c.getWidth(), c.getHeight(), lensOf.getWidth(), lensOf.getHeight(), flowT, flowMoving, paneMesh);
+                p.setColorFilter(null);
+                c.restore();
+            }
         }
         // a breath of tint, more on the chosen one
         p.setColor(dk ? (lifted ? 0x26FFFFFF : 0x140C1230) : (lifted ? 0x52FFFFFF : 0x2EFFFFFF));

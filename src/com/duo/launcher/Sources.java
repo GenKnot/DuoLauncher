@@ -57,12 +57,42 @@ final class Sources {
         return p.length < 4 ? null : "https://cdn.jsdelivr.net/gh/" + p[0] + "/" + p[1] + "@" + p[2] + "/" + p[3];
     }
 
+    /**
+     * jsDelivr's other official addresses, tried after its main one: in mainland China cdn.jsdelivr.net is often
+     * unreachable while one of these still answers (GitHub's own address is blocked there most of the time).
+     */
+    private static final String[] MIRROR_HOSTS = {"fastly.jsdelivr.net", "gcore.jsdelivr.net", "testingcf.jsdelivr.net"};
+
+    /** Hosts that just failed to answer, until when they are skipped: a blocked network then fails in seconds, not minutes. */
+    private static final java.util.Map<String, Long> deadUntil = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The host that answered last: asked first next time. */
+    private static volatile String lastGood;
+
+    private static String host(String url) {
+        int a = url.indexOf("://") + 3, b = url.indexOf('/', a);
+        return b < 0 ? url.substring(a) : url.substring(a, b);
+    }
+
+    private static void dead(String url) { deadUntil.put(host(url), System.currentTimeMillis() + 5 * 60_000L); }
+
+    private static void good(String url) { String h = host(url); deadUntil.remove(h); lastGood = h; }
+
     private static List<String> ways(String raw) {
-        List<String> out = new ArrayList<>();
+        List<String> all = new ArrayList<>();
         String cdn = mirror(raw);
         String r = route();
-        if (!r.equals("cdn") || cdn == null) out.add(raw);
-        if (!r.equals("github") && cdn != null) out.add(cdn);
+        if (!r.equals("cdn") || cdn == null) all.add(raw);
+        if (!r.equals("github") && cdn != null) {
+            all.add(cdn);
+            for (String h : MIRROR_HOSTS) all.add(cdn.replace("://cdn.jsdelivr.net/", "://" + h + "/"));
+        }
+        long now = System.currentTimeMillis();
+        List<String> out = new ArrayList<>();
+        for (String u : all) {
+            Long until = deadUntil.get(host(u));
+            if (until != null && until > now) continue;
+            if (host(u).equals(lastGood)) out.add(0, u); else out.add(u);
+        }
         return out;
     }
 
@@ -82,6 +112,7 @@ final class Sources {
      */
     static Got get(String raw, int readTimeoutMs) {
         Got g = new Got();
+        g.netFailed = true;   // stays so when every way is skipped as unreachable
         for (String url : ways(raw)) {
             HttpURLConnection con = null;
             try {
@@ -95,13 +126,15 @@ final class Sources {
                     try (InputStream in = con.getInputStream()) { Backups.copy(in, b); }
                     g.body = b.toByteArray();
                     g.missing = g.netFailed = false;
+                    good(url);
                     return g;
                 }
-                if (Cheats.missing(rc)) { g.missing = true; g.netFailed = false; return g; }
+                if (Cheats.missing(rc)) { g.missing = true; g.netFailed = false; good(url); return g; }
                 android.util.Log.w("Sources", url + ": HTTP " + rc);
                 g.netFailed = true;
             } catch (IOException e) {
                 android.util.Log.w("Sources", url + ": " + e);
+                dead(url);
                 g.netFailed = true;
             } finally {
                 if (con != null) con.disconnect();
@@ -118,7 +151,12 @@ final class Sources {
     }
 
     /** Saves the file (through a .part file, so a broken download never replaces a good one). */
-    static boolean save(String raw, File out, int readTimeoutMs) {
+    static boolean save(String raw, File out, int readTimeoutMs) { return saved(raw, out, readTimeoutMs) == SAVED; }
+
+    static final int SAVED = 1, MISSING = 0, NET_FAILED = -1;
+
+    /** The same, saying why not: the collection has no such file (MISSING), or no way to it answered (NET_FAILED). */
+    static int saved(String raw, File out, int readTimeoutMs) {
         for (String url : ways(raw)) {
             HttpURLConnection con = null;
             try {
@@ -127,21 +165,22 @@ final class Sources {
                 con.setReadTimeout(readTimeoutMs);
                 con.setRequestProperty("User-Agent", "DuoLauncher");
                 int rc = con.getResponseCode();
-                if (Cheats.missing(rc)) return false;
+                if (Cheats.missing(rc)) { good(url); return MISSING; }
                 if (rc != 200) continue;
                 File parent = out.getParentFile();
                 if (parent != null) parent.mkdirs();
                 File tmp = new File(out.getPath() + ".part");
                 try (InputStream in = con.getInputStream(); OutputStream o = new FileOutputStream(tmp)) { Backups.copy(in, o); }
                 if (tmp.length() == 0) { tmp.delete(); continue; }
-                if (tmp.renameTo(out) || (out.delete() && tmp.renameTo(out))) return true;
+                if (tmp.renameTo(out) || (out.delete() && tmp.renameTo(out))) { good(url); return SAVED; }
             } catch (IOException e) {
                 android.util.Log.w("Sources", url + ": " + e);
+                dead(url);
             } finally {
                 if (con != null) con.disconnect();
             }
         }
-        return false;
+        return NET_FAILED;
     }
 
     // ---- several collections for one game: the same cheat is only added once ----

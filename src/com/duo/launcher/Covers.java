@@ -134,12 +134,18 @@ final class Covers {
      * Returns whether the box art came; the other two are extras that many games lack.
      */
     private static boolean fetchArt(String repoId, String name, File dir) throws IOException {
-        if (!download(art(repoId, "Named_Boxarts", name), new File(dir, "cover.png"))) return false;
+        return artFrom(repoId, name, dir) == Sources.SAVED;
+    }
+
+    /** fetchArt, saying why the box art did not come: Sources.MISSING (not in the set) or NET_FAILED. */
+    private static int artFrom(String repoId, String name, File dir) throws IOException {
+        int got = Sources.saved(art(repoId, "Named_Boxarts", name), new File(dir, "cover.png"), 30000);
+        if (got != Sources.SAVED) return got;
         if (Sources.on(Sources.TITLES) && !new File(dir, "background.png").isFile())
             download(art(repoId, "Named_Titles", name), new File(dir, "background.png"));
         if (Sources.on(Sources.LOGOS) && !new File(dir, "logo.png").isFile())
             download(art(repoId, "Named_Logos", name), new File(dir, "logo.png"));
-        return true;
+        return Sources.SAVED;
     }
 
     /** The DuoLauncher folder for this game's pictures (where the player chose; by default next to the game). */
@@ -192,13 +198,15 @@ final class Covers {
                 String[] hit = code == null ? null : byCode(tables.get(sys), code);
                 if (hit != null) {
                     String repo = sys.equals("NDS") ? "Nintendo_-_Nintendo_DS" : "Nintendo_-_Game_Boy_Advance";
+                    int got = Sources.NET_FAILED;
                     try {
-                        if (fetchArt(repo, hit[0], dir)) {
-                            rep.got.add(g);
-                            continue;
-                        }
+                        got = artFrom(repo, hit[0], dir);
                     } catch (IOException ignored) {
                     }
+                    if (got == Sources.SAVED) { rep.got.add(g); continue; }
+                    // the cartridge was recognised but its picture could not be downloaded: that is the network, and a
+                    // search by a (often Chinese) file name would only call it "not found online"
+                    if (got == Sources.NET_FAILED) { rep.failed.add(g); continue; }
                 }
             }
             // 2. by name
