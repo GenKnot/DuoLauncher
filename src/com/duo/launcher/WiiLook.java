@@ -22,10 +22,38 @@ final class WiiLook {
     /** The chosen tile's glow and the active page dot. */
     static final int CYAN = 0xFF29C9EE;
 
+    /**
+     * Home style "glass" (Duo Launcher 3): the same pages, drawn as frosted glass over a soft iridescent picture -
+     * see-through tiles and buttons with a bright rim, a violet glow round what is chosen.
+     */
+    static boolean liquid;
+
+    /**
+     * The glass style's "clear" look, after Apple's Liquid Glass: panes are nearly clear, the picture behind them seen
+     * through and slightly magnified like a lens, lit by specular highlights along the rim; the tools sit bare in one
+     * clear dock. Off: the softer frosted look.
+     */
+    static boolean clear;
+
+    static boolean clearGlass() { return liquid && clear; }
+
+    /** The glass style's picture flows slowly, like liquid under the glass. Off: it holds still. */
+    static boolean flow = true;
+    /** Glass style: the upper screen shows widgets (clock, continue, recent, this week, battery) on Continue. */
+    static boolean widgets = true;
+    /** Where the flowing picture is now: how much it is enlarged and moved (parts of the screen), for the lens to match. */
+    private static float zoom = 1f, panX, panY;
+
+    /** The glow, the active page dot and small marks: cyan, or soft violet in the glass style. */
+    /** The current place in a breadcrumb. */
+    static int link() { return liquid ? (Palette.dark ? 0xFFC3B8FF : 0xFF6B57D9) : 0xFF1D9BC4; }
+
+    static int accent() { return liquid ? (Palette.dark ? 0xFFB3A6FF : 0xFF8B78F2) : CYAN; }
+
     static int ink() { return Palette.dark ? 0xFFF1F4F8 : 0xFF222B36; }
     static int ink2() { return Palette.dark ? 0xFFA9B3C1 : 0xFF5B6673; }
     /** Pills, cards and tile frames. */
-    static int surface() { return Palette.dark ? 0xFF2B3140 : 0xFFFFFFFF; }
+    static int surface() { return liquid ? (Palette.dark ? 0xB0323A58 : 0xC4FFFFFF) : Palette.dark ? 0xFF2B3140 : 0xFFFFFFFF; }
     static int surfaceSoft() { return Palette.dark ? 0xE62B3140 : 0xE6FFFFFF; }
     static int shadow() { return Palette.dark ? 0x77000000 : 0x26304A66; }
     static int pageTop() { return Palette.dark ? 0xFF232836 : 0xFFF3F5F8; }
@@ -40,6 +68,7 @@ final class WiiLook {
         Rect src = new Rect(0, 0, b.getWidth(), b.getHeight());
         float s = Math.min(into.width(), into.height());
         RectF dst = new RectF(into.centerX() - s / 2, into.centerY() - s / 2, into.centerX() + s / 2, into.centerY() + s / 2);
+        p.setAlpha(255);
         p.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
         c.drawBitmap(b, src, dst, p);
         p.setColorFilter(null);
@@ -47,6 +76,7 @@ final class WiiLook {
 
     /** A raised white (dark: slate) rounded shape with a soft shadow. */
     static void raised(Canvas c, Paint p, RectF r, float rad, int color, float u) {
+        if (liquid) { pane(c, p, r, rad, u); return; }
         p.setColor(color);
         p.setShadowLayer(12 * u, 0, 4 * u, shadow());
         c.drawRoundRect(r, rad, rad, p);
@@ -56,6 +86,13 @@ final class WiiLook {
     /** A round button: light, slightly domed, with a line icon in the middle. */
     static void roundButton(Canvas c, Paint p, RectF r, String icon, float u) {
         float rad = r.width() / 2;
+        if (liquid) {
+            pane(c, p, r, rad, u);
+            RectF in = new RectF(r);
+            in.inset(rad * 0.46f, rad * 0.46f);
+            drawIcon(c, p, icon, in, Palette.dark ? 0xFFFFFFFF : 0xFF3A3F66);
+            return;
+        }
         p.setShadowLayer(10 * u, 0, 3 * u, shadow());
         p.setShader(new LinearGradient(0, r.top, 0, r.bottom, Palette.dark ? 0xFF3A4152 : 0xFFFFFFFF,
                 Palette.dark ? 0xFF2A303D : 0xFFE6EBF1, Shader.TileMode.CLAMP));
@@ -75,10 +112,11 @@ final class WiiLook {
     /** The cyan ring and glow round a chosen shape. */
     static void glow(Canvas c, Paint p, RectF r, float rad, float u, float pulse) {
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(7 * u);
-        p.setColor(CYAN);
+        int col = clearGlass() ? 0xFFFFFFFF : liquid ? (Palette.dark ? 0xFFD9D2FF : 0xFF9C88FF) : CYAN;
+        p.setStrokeWidth((clear && liquid ? 3.5f : liquid ? 5 : 7) * u);
+        p.setColor(col);
         p.setAlpha((int) (255 * pulse));
-        p.setShadowLayer(16 * u, 0, 0, CYAN);
+        p.setShadowLayer((liquid ? 20 : 16) * u, 0, 0, clearGlass() ? 0xCCFFFFFF : liquid ? accent() : CYAN);
         RectF g = new RectF(r);
         g.inset(-4 * u, -4 * u);
         c.drawRoundRect(g, rad + 4 * u, rad + 4 * u, p);
@@ -90,6 +128,16 @@ final class WiiLook {
     /** The fill inside a platform tile: a pastel of its colour fading lighter (light mode), or the colour itself (dark). */
     static void tileFill(Canvas c, Paint p, RectF r, float rad, int color) {
         int top, bottom;
+        if (clearGlass()) return;   // one clear slab: the frame's glass is the whole tile
+        if (liquid) {
+            // frosted: mostly the picture behind showing through, a breath of the platform's colour
+            if (Palette.dark) { top = 0x66000000 | (mix(color, 0xFF3A4470, 0.75f) & 0xFFFFFF); bottom = 0x4D000000 | (mix(color, 0xFF1E2440, 0.8f) & 0xFFFFFF); }
+            else { top = 0x8C000000 | (mix(color, 0xFFFFFFFF, 0.86f) & 0xFFFFFF); bottom = 0x59000000 | (mix(color, 0xFFF4F0FF, 0.8f) & 0xFFFFFF); }
+            p.setShader(new LinearGradient(0, r.top, 0, r.bottom, top, bottom, Shader.TileMode.CLAMP));
+            c.drawRoundRect(r, rad, rad, p);
+            p.setShader(null);
+            return;
+        }
         if (Palette.dark) { top = mix(color, 0xFFFFFFFF, 0.12f); bottom = mix(color, 0xFF141821, 0.35f); }
         else { top = mix(color, 0xFFFFFFFF, 0.3f); bottom = mix(color, 0xFFFFFFFF, 0.78f); }
         p.setShader(new LinearGradient(0, r.top, 0, r.bottom, top, bottom, Shader.TileMode.CLAMP));
@@ -113,7 +161,12 @@ final class WiiLook {
      * chosen platform's colour (0: none); {@code t} the time in seconds (0 holds it still).
      */
     static void backdrop(Canvas c, Paint p, Path path, float w, float h, float t, int tint, float u, int specks) {
+        if (w < 2 || h < 2) return;   // a gradient's radius must be above zero (Android 13 draws views of no size)
         boolean dk = Palette.dark;
+        if (liquid && glassBackdrop(c, p, path, w, h, t, u)) {
+            specks(c, p, w, h, t, u, specks / 2, 0xFFFFFFFF);
+            return;
+        }
         int col = tint == 0 ? CYAN : tint;
         p.setShader(new LinearGradient(0, 0, w, h, dk ? mix(0xFF262C3C, col, 0.08f) : 0xFFF8FCFE,
                 dk ? 0xFF181C27 : mix(col, 0xFFFFFFFF, 0.84f), Shader.TileMode.CLAMP));
@@ -176,7 +229,11 @@ final class WiiLook {
             p.setShader(null);
             crestLine(c, p, crest, line, a, u);
         }
-        // specks of light rising slowly and twinkling; each has its own fixed lane and pace
+        specks(c, p, w, h, t, u, specks, dk ? mix(col, 0xFFFFFFFF, 0.7f) : 0xFFFFFFFF);
+    }
+
+    /** Specks of light rising slowly and twinkling; each has its own fixed lane and pace. */
+    private static void specks(Canvas c, Paint p, float w, float h, float t, float u, int specks, int sc) {
         for (int i = 0; i < specks; i++) {
             float fx = frac(i * 0.6180339f + 0.13f), speed = 0.012f + 0.02f * frac(i * 0.7548777f);
             float fy = 1f - frac(t * speed + frac(i * 0.5698403f));
@@ -184,7 +241,6 @@ final class WiiLook {
             float tw = 0.5f + 0.5f * (float) Math.sin(t * (1.2 + 0.3 * (i % 4)) + i * 1.7);
             float fade = Math.min(1f, Math.min(fy, 1f - fy) * 6f);
             float r = (2.2f + 2.2f * frac(i * 0.37f)) * u;
-            int sc = dk ? mix(col, 0xFFFFFFFF, 0.7f) : 0xFFFFFFFF;
             p.setColor(sc);
             p.setAlpha((int) (60 * tw * fade));
             c.drawCircle(x, y, r * 3.2f, p);
@@ -192,6 +248,149 @@ final class WiiLook {
             c.drawCircle(x, y, r, p);
         }
         p.setAlpha(255);
+    }
+
+    /**
+     * The glass style's backdrop: its picture (light or dark) filling the screen, flowing slowly when that is on (a band
+     * of light sweeping across read as a patch of fog passing, so there is none). False when the picture is missing.
+     */
+    private static boolean glassBackdrop(Canvas c, Paint p, Path path, float w, float h, float t, float u) {
+        Bitmap b = Theme.asset(Palette.dark ? "glass/back-dark.jpg" : "glass/back.jpg");
+        if (b == null) return false;
+        if (lensOf != b) {
+            // a small copy of the picture: drawn magnified inside the clear panes, soft as seen through thick glass
+            lens = Bitmap.createScaledBitmap(b, b.getWidth() / 5, b.getHeight() / 5, true);
+            lensOf = b;
+        }
+        boolean moving = flow && t > 0;
+        // flowing: enlarged a little so that drifting never shows an edge, breathing in and out, wandering slowly
+        zoom = moving ? 1.16f + 0.02f * (float) Math.sin(t * 0.10) : 1f;
+        panX = moving ? 0.04f * (float) Math.sin(t * 0.14) : 0;
+        panY = moving ? 0.03f * (float) Math.sin(t * 0.17 + 1.3) : 0;
+        float s = Math.max(w / b.getWidth(), h / b.getHeight()) * zoom;
+        float bw = b.getWidth() * s, bh = b.getHeight() * s, l = (w - bw) / 2 + panX * w, tp = (h - bh) / 2 + panY * h;
+        p.setFilterBitmap(true);
+        p.setAlpha(255);   // the paint keeps the colour last drawn with: a see-through one would make the picture faint
+        if (moving) {
+            // and rippling: a coarse mesh over the picture, each point swaying on slow crossing waves
+            int i = 0;
+            float amp = 0.024f * w;
+            for (int y = 0; y <= MESH_Y; y++) {
+                for (int x = 0; x <= MESH_X; x++) {
+                    float fx = x / (float) MESH_X, fy = y / (float) MESH_Y;
+                    mesh[i++] = l + fx * bw + amp * (float) Math.sin(fy * 7.5f + t * 0.85f + fx * 2f);
+                    mesh[i++] = tp + fy * bh + amp * (float) Math.sin(fx * 6.2f - t * 0.65f + fy * 1.5f);
+                }
+            }
+            c.drawBitmapMesh(b, MESH_X, MESH_Y, mesh, 0, null, 0, p);
+        } else {
+            c.drawBitmap(b, null, new RectF(l, tp, l + bw, tp + bh), p);
+        }
+        p.setShader(null);
+        return true;
+    }
+
+    private static Bitmap lens, lensOf;
+    private static final int MESH_X = 14, MESH_Y = 10;
+    private static final float[] mesh = new float[(MESH_X + 1) * (MESH_Y + 1) * 2];
+
+    /**
+     * A clear pane (Apple-like): the backdrop picture under it drawn again, magnified about its middle so the edges bend
+     * what is behind like a lens, a breath of tint, a thin dark line just inside the edge for thickness, and specular
+     * light along the rim - brightest at the upper left, a second glint at the lower right.
+     */
+    static void clearPane(Canvas c, Paint p, RectF r, float rad, float u) {
+        clearPane(c, p, r, rad, u, false);
+    }
+
+    /** {@code lifted}: the chosen one, a little brighter, its rim catching more light. */
+    static void clearPane(Canvas c, Paint p, RectF r, float rad, float u, boolean lifted) {
+        boolean dk = Palette.dark;
+        // a soft shadow under the glass (its alpha comes from the shadow colour, not from the faint fill)
+        p.setColor(dk ? 0x140C1230 : 0x1AFFFFFF);
+        p.setShadowLayer((lifted ? 22 : 14) * u, 0, (lifted ? 8 : 5) * u, dk ? 0x66000000 : (lifted ? 0x33302A70 : 0x22302A70));
+        c.drawRoundRect(r, rad, rad, p);
+        p.clearShadowLayer();
+        if (lens != null && c.getWidth() > 0) {
+            // what is behind, magnified about the middle so the edges bend it like a lens, and a little more vivid
+            android.graphics.Matrix m = new android.graphics.Matrix(), inv = new android.graphics.Matrix();
+            float vw = c.getWidth(), vh = c.getHeight(), k = Math.max(vw / lens.getWidth(), vh / lens.getHeight()) * zoom;
+            m.setScale(k, k);
+            m.postTranslate((vw - lens.getWidth() * k) / 2 + panX * vw, (vh - lens.getHeight() * k) / 2 + panY * vh);
+            @SuppressWarnings("deprecation") android.graphics.Matrix now = c.getMatrix();
+            if (now.invert(inv)) m.postConcat(inv);
+            m.postScale(1.18f, 1.18f, r.centerX(), r.centerY());
+            android.graphics.BitmapShader sh = new android.graphics.BitmapShader(lens, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            sh.setLocalMatrix(m);
+            p.setShader(sh);
+            p.setFilterBitmap(true);
+            p.setColorFilter(vivid());
+            p.setAlpha(255);
+            c.drawRoundRect(r, rad, rad, p);
+            p.setColorFilter(null);
+            p.setShader(null);
+        }
+        // a breath of tint, more on the chosen one
+        p.setColor(dk ? (lifted ? 0x26FFFFFF : 0x140C1230) : (lifted ? 0x52FFFFFF : 0x2EFFFFFF));
+        c.drawRoundRect(r, rad, rad, p);
+        // the edge band: light gathered just inside the rim, fading inwards
+        p.setStyle(Paint.Style.STROKE);
+        RectF e = new RectF(r);
+        float band = Math.min(10 * u, Math.min(r.width(), r.height()) * 0.12f);
+        e.inset(band / 2, band / 2);
+        p.setStrokeWidth(band);
+        p.setColor(dk ? 0x12FFFFFF : 0x33FFFFFF);
+        c.drawRoundRect(e, Math.max(0, rad - band / 2), Math.max(0, rad - band / 2), p);
+        // specular light along the rim: brightest at the upper left, a second glint at the lower right
+        e.set(r);
+        e.inset(0.9f * u, 0.9f * u);
+        p.setStrokeWidth((lifted ? 2.6f : 1.8f) * u);
+        int hi = 0xFFFFFF, lo = dk ? 0x30 : 0x60;
+        p.setShader(new android.graphics.SweepGradient(r.centerX(), r.centerY(),
+                new int[]{(lo << 24) | hi, (0xE0 << 24) | hi, (lo / 2 << 24) | hi, (0xFF << 24) | hi, (lo / 2 << 24) | hi, (lo << 24) | hi},
+                new float[]{0f, 0.125f, 0.375f, 0.625f, 0.875f, 1f}));
+        c.drawRoundRect(e, rad, rad, p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.FILL);
+        p.setAlpha(255);
+    }
+
+    private static android.graphics.ColorMatrixColorFilter vivid;
+
+    /** Seen through the glass: a little more saturated and a touch brighter, as Apple's glass makes what is behind. */
+    private static android.graphics.ColorMatrixColorFilter vivid() {
+        if (vivid == null) {
+            android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+            cm.setSaturation(1.7f);
+            android.graphics.ColorMatrix lift = new android.graphics.ColorMatrix(new float[]{
+                    1.04f, 0, 0, 0, 6, 0, 1.04f, 0, 0, 6, 0, 0, 1.04f, 0, 6, 0, 0, 0, 1, 0});
+            cm.postConcat(lift);
+            vivid = new android.graphics.ColorMatrixColorFilter(cm);
+        }
+        return vivid;
+    }
+
+    /** A frosted pane of the glass style: see-through, a soft shadow, a bright rim lit from above and a top sheen. */
+    static void pane(Canvas c, Paint p, RectF r, float rad, float u) {
+        // small pills (labels, the path) keep a frosted fill: over a tile, clear glass would show the wallpaper, not the tile
+        if (clear && Math.min(r.width(), r.height()) > 56 * u) { clearPane(c, p, r, rad, u); return; }
+        boolean dk = Palette.dark;
+        p.setShadowLayer(14 * u, 0, 5 * u, dk ? 0x55000000 : 0x1F3B2F7A);
+        p.setColor(dk ? 0x5C2A3256 : 0x80FFFFFF);
+        c.drawRoundRect(r, rad, rad, p);
+        p.clearShadowLayer();
+        // the sheen on the upper part, as light catches the glass
+        p.setShader(new LinearGradient(0, r.top, 0, r.top + r.height() * 0.55f, dk ? 0x26FFFFFF : 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        c.drawRoundRect(r, rad, rad, p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.8f * u);
+        p.setShader(new LinearGradient(0, r.top, 0, r.bottom, dk ? 0x80FFFFFF : 0xFFFFFFFF, dk ? 0x1AFFFFFF : 0x66FFFFFF, Shader.TileMode.CLAMP));
+        RectF e = new RectF(r);
+        e.inset(0.9f * u, 0.9f * u);
+        c.drawRoundRect(e, rad, rad, p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.FILL);
     }
 
     private static float frac(float v) { return v - (float) Math.floor(v); }
@@ -231,7 +430,7 @@ final class WiiLook {
     /** A white speech bubble with its tail pointing down at (tipX, tipY) - or up, when {@code up}. */
     static void bubble(Canvas c, Paint p, Path path, RectF r, float tipX, boolean up, float u) {
         float h = r.height();
-        p.setColor(surface());
+        p.setColor(liquid ? (Palette.dark ? 0xF0303852 : 0xF5FFFFFF) : surface());
         p.setShadowLayer(10 * u, 0, 3 * u, shadow());
         c.drawRoundRect(r, h / 2, h / 2, p);
         path.reset();

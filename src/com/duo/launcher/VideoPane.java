@@ -79,14 +79,25 @@ final class VideoPane extends TextureView implements TextureView.SurfaceTextureL
             mp.setOnPreparedListener(m -> {
                 if (player != m) return;
                 m.start();
-                animate().alpha(1f).setDuration(450).start();
-                if (onShow != null) onShow.run();
+                // a player that never reports its first frame is shown anyway a moment later
+                postDelayed(() -> { if (player == m && getAlpha() == 0f) reveal(); }, 1500);
+            });
+            // shown once its first frame is drawn: until then the view still holds the last frame of the video
+            // played before (another game's), which would show under this game's name
+            mp.setOnInfoListener((m, what, extra) -> {
+                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && player == m && getAlpha() == 0f) reveal();
+                return false;
             });
             mp.setOnErrorListener((m, what, extra) -> { stop(); return true; });
             mp.prepareAsync();
         } catch (Exception e) {
             stop();
         }
+    }
+
+    private void reveal() {
+        animate().alpha(1f).setDuration(450).start();
+        if (onShow != null) onShow.run();
     }
 
     /** Left, top, right, bottom of the letterboxed video inside this view. */

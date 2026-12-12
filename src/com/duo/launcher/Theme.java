@@ -161,6 +161,7 @@ final class Theme {
         }
         cache.clear();
         absent.clear();
+        customs.clear();
     }
 
     /**
@@ -358,7 +359,14 @@ final class Theme {
         return new File(dir, platform.replaceAll("[^A-Za-z0-9._-]", "_") + "/" + kind + ".png");
     }
 
-    static boolean isCustom(String platform, String kind) { return file(platform, kind).isFile(); }
+    /** Asked on every frame by the shelf: answered from memory, the card read once (cleared with the picture cache). */
+    private static final java.util.Map<String, Boolean> customs = new java.util.concurrent.ConcurrentHashMap<>();
+    static boolean isCustom(String platform, String kind) {
+        String key = platform + "/" + kind;
+        Boolean b = customs.get(key);
+        if (b == null) { b = file(platform, kind).isFile(); customs.put(key, b); }
+        return b;
+    }
 
     /** A bundled picture by path inside assets (e.g. "logo.png", "consoles/search.png"), cached. */
     static Bitmap asset(String path) {
@@ -470,9 +478,41 @@ final class Theme {
                     b = BitmapFactory.decodeStream(in);
                 } catch (IOException ignored) {
                 }
-                if (b != null) { tintable.add(b); break; }
+                // the start page's glass backdrop is drawn in its own colours, not grey line art
+                if (b != null) { if (!t.equals("launcher")) tintable.add(b); break; }
             }
         }
+        if (b != null) cache.put(key, b); else absent.put(key, true);
+        return b;
+    }
+
+    /** Owner name of the player's own launcher logo (the one on the upper screen at start and in Settings). */
+    static final String LOGO = "launcher-logo";
+
+    /** The player's own logo, else the bundled one for the current light or dark look. */
+    static Bitmap logo() {
+        String key = LOGO + "/" + CONSOLE;
+        Bitmap b = cache.get(key);
+        if (b == null && !absent.containsKey(key)) {
+            File f = file(LOGO, CONSOLE);
+            if (f.isFile()) b = BitmapFactory.decodeFile(f.getPath());
+            if (b != null) cache.put(key, b); else absent.put(key, true);
+        }
+        // the bundled logo in two inks: dark lettering on the light look, white lettering on the dark one
+        return b != null ? b : asset(Palette.dark ? "logo-dark.png" : "logo.png");
+    }
+
+    /** Owner name of the player's own lower-screen pictures. */
+    static final String LOWER = "lower-screen";
+
+    /** The player's own picture behind the lower screen (the dark one in dark mode, else the light one), or null. */
+    static Bitmap lower(boolean dark) {
+        String kind = dark && isCustom(LOWER, BACKGROUND_DARK) ? BACKGROUND_DARK : BACKGROUND;
+        String key = LOWER + "/" + kind;
+        Bitmap b = cache.get(key);
+        if (b != null || absent.containsKey(key)) return b;
+        File f = file(LOWER, kind);
+        if (f.isFile()) b = BitmapFactory.decodeFile(f.getPath());
         if (b != null) cache.put(key, b); else absent.put(key, true);
         return b;
     }
@@ -525,6 +565,7 @@ final class Theme {
 
     private static void forget(String platform, String kind) {
         // a new light picture can also be what dark mode shows, so drop both
+        customs.clear();
         for (String k : new String[]{kind, BACKGROUND, BACKGROUND_DARK}) {
             cache.remove(platform + "/" + k);
             absent.remove(platform + "/" + k);

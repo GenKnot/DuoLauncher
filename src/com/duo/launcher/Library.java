@@ -92,7 +92,9 @@ final class Library {
         File ownMedia;               // DuoLauncher/<platform>/media/<name>/, looked at before anything else
         Platform platform;
         final Map<String, String> assets = new HashMap<>();
-        private final Map<String, File> resolved = new HashMap<>();
+        /** Pictures already looked up, NO_FILE for "there is none"; read without the lock, so the screen never waits on it. */
+        private final Map<String, File> resolved = new java.util.concurrent.ConcurrentHashMap<>();
+        private static final File NO_FILE = new File("");
 
         /** Stable id for settings and recents; scanned games include their folder since names may repeat. */
         /** For an entry in the Shortcuts folder: the shortcut's id (its file is "package/id"). */
@@ -119,20 +121,40 @@ final class Library {
          * sources in the order chosen for this game or in Settings (Pegasus pack, ES-DE, RetroArch, and a picture
          * named like the game beside it or in covers|images|boxart/).
          */
-        synchronized File asset(String kind) {
-            if (resolved.containsKey(kind)) return resolved.get(kind);
-            File f = ownMedia == null ? null : findImage(ownMedia, aliases(kind));
-            if (f == null && dir != null) {
-                f = explicit(OWN, kind);
-                // Y › picture source picked one source for this very game; otherwise Settings › picture sources
-                String picked = artChoice.get(key());
-                if (f == null && picked != null && !picked.equals(OWN)) f = fromSource(picked, kind);
-                for (String src : artOrder(this)) {
-                    if (f != null) break;
-                    f = fromSource(src, kind);
+        /** True when these kinds of picture were already looked up, so asking for them reads no folder. */
+        boolean known(String... kinds) {
+            for (String k : kinds) if (!resolved.containsKey(k)) return false;
+            return true;
+        }
+
+        File asset(String kind) {
+            File c = resolved.get(kind);
+            if (c != null) return c == NO_FILE ? null : c;
+            return lookUp(kind);
+        }
+
+        private synchronized File lookUp(String kind) {
+            File c = resolved.get(kind);
+            if (c != null) return c == NO_FILE ? null : c;
+            File f = null;
+            try {
+                f = ownMedia == null ? null : findImage(ownMedia, aliases(kind));
+                if (f == null && dir != null) {
+                    f = explicit(OWN, kind);
+                    // Y › picture source picked one source for this very game; otherwise Settings › picture sources
+                    String picked = artChoice.get(key());
+                    if (f == null && picked != null && !picked.equals(OWN)) f = fromSource(picked, kind);
+                    for (String src : artOrder(this)) {
+                        if (f != null) break;
+                        f = fromSource(src, kind);
+                    }
                 }
+            } catch (RuntimeException e) {
+                // a card read that failed (card pulled, folder not allowed): taken as "none" so the screen does not
+                // ask again on every redraw; a rescan or a new picture looks again
+                f = null;
             }
-            resolved.put(kind, f);
+            resolved.put(kind, f == null ? NO_FILE : f);
             return f;
         }
 
@@ -300,7 +322,23 @@ final class Library {
         return i < 0 ? "" : f.substring(i + 1).toLowerCase(Locale.ROOT);
     }
 
+    /** Folders the player said are of a platform (normalised folder name → system id), from the "folderSys" setting. */
+    static Map<String, String> userFolders = new HashMap<>();
+
+    static String folderKey(String folderName) { return norm(folderName); }
+
+    /** Every platform id with its shown name, sorted by name: for "this folder is …". */
+    static List<String[]> systemChoices() {
+        List<String[]> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String[] s : SYSTEMS) if (seen.add(s[0]) && !s[0].equals("CUSTOM")) out.add(new String[]{s[0], platformTitle(s[0])});
+        out.sort((a, b) -> a[1].compareToIgnoreCase(b[1]));
+        return out;
+    }
+
     private static String systemForFolder(String folderName) {
+        String own = userFolders.get(norm(folderName));
+        if (own != null) return own;
         String sys = systemForAlias(norm(folderName));
         if (sys != null) return sys;
         // MinUI / NextUI: "Game Boy Advance (GBA)", only the tag counts
@@ -686,6 +724,7 @@ final class Library {
         addAndroid(ctx, lib, shownApps, col);
         for (Platform p : lib.platforms) mergeDiscs(p);
         applyOwnMetadata(ctx, lib);
+        Arcade.apply(ctx, lib);
         GameDb.apply(ctx, lib);
         if (!NameClean.on.isEmpty()) {
             NameClean.apply(lib);

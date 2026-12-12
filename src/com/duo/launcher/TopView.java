@@ -70,7 +70,45 @@ final class TopView extends ViewGroup {
     private boolean crossGame;
     /** The game shown in the cross menu has a real backdrop (not just its box or icon). */
     private boolean crossArt;
-    private final RenderEffect blur = RenderEffect.createBlurEffect(70, 70, Shader.TileMode.CLAMP);
+    /** The game has a picture or a video for the PSP game page's frame (else only its logo or box is shown). */
+    private boolean crossPic;
+    /** The soft blur behind the upper screen; Android 12 (API 31) and later only, a plain picture before that. */
+    private final Object blur = android.os.Build.VERSION.SDK_INT >= 31 ? RenderEffect.createBlurEffect(70, 70, Shader.TileMode.CLAMP) : null;
+
+    private void blurBg(boolean on) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) bg.setRenderEffect(on ? (RenderEffect) blur : null);
+    }
+    /**
+     * PSP style, from Settings: a game's video or picture fills the right of the upper screen and fades into the PSP
+     * background and ribbon, its logo standing in for its name on the left (off: it fills the upper screen as before).
+     */
+    static boolean crossWindow = true;
+    /** Where the game's picture is, in pixels (set when laid out). */
+    private final RectF winR = new RectF();
+    private CrossFade crossFade;
+    /** The PSP style's game page with the logo shown in place of the name. */
+    private boolean crossLogo() { return windowed() && hero.mode() == HeroView.LOGO; }
+    private boolean windowed() { return crossGame && crossWindow; }
+    private void windowRect(int w, int h, float u) {
+        // the middle of the screen from the top down to the text; its sides and lower edge fade into the background
+        // (see crossFade), and a logo stands on that faded lower edge
+        winR.set(w * 0.12f, 0, w * 0.88f, Math.max(h * 0.4f, crossTextTop(h, u)));
+    }
+
+    /** Where the game's text (its name or the line about it) starts: at the bottom, or with only a logo, in the middle with it. */
+    private int crossTextTop(int h, float u) {
+        int gap = (int) (14 * u);
+        int tot = (title.getVisibility() == VISIBLE ? title.getMeasuredHeight() + gap : 0) + info.getMeasuredHeight()
+                + (desc.getVisibility() == VISIBLE ? gap + desc.getMeasuredHeight() : 0);
+        int yy = h - (int) (64 * u) - tot;
+        if (windowed() && crossLogo() && !crossPic) {
+            // nothing to show but the logo: the logo with its text under it, together in the middle
+            int lh = hero.getMeasuredHeight();
+            yy = Math.min(yy, lh + Math.max((int) (70 * u), (h - lh - tot) / 2));
+        }
+        return yy;
+    }
+
     /** Set from Settings: play a game's video snap after it stays selected for a moment. */
     static boolean videoEnabled = true;
     /** Duo Lite: no blurred artwork behind a game and no entrance animation. */
@@ -86,7 +124,8 @@ final class TopView extends ViewGroup {
 
     static boolean wantsVideo(Library.Game g) {
         String m = displayMode(g);
-        return g.asset("video") != null && (m.equals("video") || (m.equals("auto") && videoEnabled));
+        // not looked up yet: no video for now (the look-up runs in the background and shows the game again)
+        return g.known("video") && g.asset("video") != null && (m.equals("video") || (m.equals("auto") && videoEnabled));
     }
 
     /** Forget what is shown, so the next show call redraws it (after a display change). */
@@ -129,6 +168,8 @@ final class TopView extends ViewGroup {
         };
         crossBg = new CrossBg(c);
         crossBg.setVisibility(GONE);
+        crossFade = new CrossFade(c);
+        crossFade.setVisibility(GONE);
         shade = new View(c) {
             final Paint p = new Paint();
             @Override protected void onDraw(Canvas cv) {
@@ -143,7 +184,7 @@ final class TopView extends ViewGroup {
         dots = new BackdropView(c);
         bg = new ImageView(c);
         bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        bg.setRenderEffect(blur);
+        blurBg(true);
         scrim = new View(c) {
             final Paint p = new Paint();
             @Override protected void onDraw(Canvas cv) {
@@ -177,9 +218,18 @@ final class TopView extends ViewGroup {
         saver = new SaverView(c);
         stats = new StatsView(c, icons);
         video = new VideoPane(c);
-        video.setCallbacks(() -> hero.animate().alpha(0f).setDuration(450).start(),
+        // the box or logo fades out while the video plays over it; a logo standing in for the name stays
+        video.setCallbacks(() -> { if (!crossLogo()) hero.animate().alpha(0f).setDuration(450).start(); },
                 () -> hero.animate().alpha(1f).setDuration(250).start());
-        for (View v : new View[]{plaza, crossBg, dots, bg, scrim, hero, video, plazaFront, shade, title, chips, info, desc, hints, stats, status, message, saver}) addView(v);
+        hero.onMode = () -> {
+            if (!windowed()) return;
+            title.setVisibility(hero.mode() == HeroView.LOGO ? GONE : VISIBLE);
+            hero.setVisibility(crossArt && hero.mode() != HeroView.LOGO ? GONE : VISIBLE);
+            // a logo standing in for the name stays; anything else keeps the fade a playing video gave it
+            if (crossLogo()) { hero.animate().cancel(); hero.setAlpha(1f); }
+            requestLayout();
+        };
+        for (View v : new View[]{plaza, crossBg, dots, bg, scrim, video, crossFade, hero, plazaFront, shade, title, chips, info, desc, hints, stats, status, message, saver}) addView(v);
 
         tilt = ObjectAnimator.ofFloat(hero, "rotationY", -10f, 10f);
         tilt.setDuration(4200);
@@ -252,13 +302,26 @@ final class TopView extends ViewGroup {
         int ex = MeasureSpec.EXACTLY, at = MeasureSpec.AT_MOST;
         for (View v : new View[]{plaza, crossBg, shade, dots, bg, scrim, saver, stats}) v.measure(MeasureSpec.makeMeasureSpec(w, ex), MeasureSpec.makeMeasureSpec(h, ex));
         hero.measure(MeasureSpec.makeMeasureSpec((int) (1120 * u), ex), MeasureSpec.makeMeasureSpec((int) (560 * u), ex));
-        if (crossGame) video.measure(MeasureSpec.makeMeasureSpec(w, ex), MeasureSpec.makeMeasureSpec(h, ex));
-        else video.measure(MeasureSpec.makeMeasureSpec((int) (1120 * u), ex), MeasureSpec.makeMeasureSpec((int) (560 * u), ex));
+        if (!windowed()) {
+            if (crossGame) video.measure(MeasureSpec.makeMeasureSpec(w, ex), MeasureSpec.makeMeasureSpec(h, ex));
+            else video.measure(MeasureSpec.makeMeasureSpec((int) (1120 * u), ex), MeasureSpec.makeMeasureSpec((int) (560 * u), ex));
+        }
         int textW = (int) (crossGame ? w - 220 * u : w - 300 * u);
         title.measure(MeasureSpec.makeMeasureSpec(textW, ex), MeasureSpec.makeMeasureSpec(h, at));
         desc.measure(MeasureSpec.makeMeasureSpec(crossGame ? textW : (int) (1240 * u), ex), MeasureSpec.makeMeasureSpec(h, at));
         info.setTextSize(TypedValue.COMPLEX_UNIT_PX, 30 * ts);
         info.measure(MeasureSpec.makeMeasureSpec(textW, ex), MeasureSpec.makeMeasureSpec(h, at));
+        if (windowed()) {
+            // the logo first (its height places the rest), then the picture above the text
+            if (crossLogo()) {
+                int lw = (int) (crossPic ? 760 * u : 1000 * u), lh = (int) (crossPic ? 300 * u : 440 * u);
+                hero.measure(MeasureSpec.makeMeasureSpec(lw, ex), MeasureSpec.makeMeasureSpec(lh, ex));
+            }
+            windowRect(w, h, u);
+            for (View v : new View[]{video, bg}) v.measure(MeasureSpec.makeMeasureSpec(Math.max(1, (int) winR.width()), ex), MeasureSpec.makeMeasureSpec(Math.max(1, (int) winR.height()), ex));
+            crossFade.measure(MeasureSpec.makeMeasureSpec(w, ex), MeasureSpec.makeMeasureSpec(h, ex));
+            if (!crossLogo()) hero.measure(MeasureSpec.makeMeasureSpec(Math.max(1, (int) (winR.width() * 0.7f)), ex), MeasureSpec.makeMeasureSpec(Math.max(1, (int) (winR.height() * 0.78f)), ex));
+        }
         int mw = (int) (msgLayout == MSG_QR ? Math.min(960 * u, w * 0.5f) : msgLayout == MSG_TEXT ? Math.min(1400 * u, w - 80 * u) : w - 300 * u);
         if (msgLayout != MSG_LOGO) message.setTextSize(TypedValue.COMPLEX_UNIT_PX, 34 * ts);
         message.measure(MeasureSpec.makeMeasureSpec(mw, ex), MeasureSpec.makeMeasureSpec(msgLayout == MSG_TEXT ? h - (int) (220 * u) : h, at));
@@ -318,18 +381,25 @@ final class TopView extends ViewGroup {
         }
         if (crossBg.getVisibility() != VISIBLE) return;
         if (crossGame) {
-            // the game's picture or video fills the screen; its name and a line about it in the lower left
-            place(video, 0, 0);
+            // the game's picture or video fills the screen (or sits in its frame); its name and a line about it in the lower left
+            crossFade.layout(0, 0, w, h);
+            if (windowed()) {
+                windowRect(w, h, u);
+                for (View v : new View[]{video, bg}) place(v, (int) winR.left, (int) winR.top);
+                if (!crossLogo()) place(hero, (int) (winR.centerX() - hero.getMeasuredWidth() / 2f), (int) (winR.centerY() - hero.getMeasuredHeight() / 2f));
+            } else place(video, 0, 0);
             int x = (int) (110 * u), gap = (int) (14 * u);
-            int bottom = h - (int) (64 * u), tot = title.getMeasuredHeight() + gap + info.getMeasuredHeight()
+            int bottom = h - (int) (64 * u), tot = (title.getVisibility() == VISIBLE ? title.getMeasuredHeight() + gap : 0) + info.getMeasuredHeight()
                     + (desc.getVisibility() == VISIBLE ? gap + desc.getMeasuredHeight() : 0);
-            int yy = bottom - tot;
+            int yy = windowed() ? crossTextTop(h, u) : bottom - tot;
+            // the logo stands in for the name, centred just above the text
+            if (crossLogo()) place(hero, (w - hero.getMeasuredWidth()) / 2, yy - hero.getMeasuredHeight() + (int) (10 * u));
             place(title, x, yy);
-            yy += title.getMeasuredHeight() + gap;
+            if (title.getVisibility() == VISIBLE) yy += title.getMeasuredHeight() + gap;
             place(info, x, yy);
             yy += info.getMeasuredHeight() + gap;
             place(desc, x, yy);
-            if (hero.getVisibility() == VISIBLE) {
+            if (hero.getVisibility() == VISIBLE && !windowed()) {
                 // no backdrop of its own: the box or icon in the space above the text
                 int top = (int) (40 * u), room = bottom - tot - top - (int) (24 * u);
                 place(hero, (w - hero.getMeasuredWidth()) / 2, top + Math.max(0, (room - hero.getMeasuredHeight()) / 2));
@@ -344,7 +414,7 @@ final class TopView extends ViewGroup {
     private final class CrossBg extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.Path path = new android.graphics.Path();
-        private int from;
+        int from;
 
         CrossBg(Context c) { super(c); }
 
@@ -354,7 +424,60 @@ final class TopView extends ViewGroup {
             from = lite ? target : CrossLook.toward(from, target, 0.12f);
             CrossLook.background(c, p, w, h, from);
             CrossLook.ribbon(c, p, path, w, h, u * 1.4f, h * 0.68f, h * 0.11f);
+            crossFade.invalidate();
             if (!lite) postInvalidateDelayed(from != target ? 16 : 50);
+        }
+    }
+
+    /**
+     * Over the game's picture in the PSP style: the same background and ribbon again, shown only where the picture
+     * should fade (its left, lower and upper edges), so the ribbon runs behind the picture.
+     */
+    private final class CrossFade extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint out = new Paint(), in = new Paint();
+        private final android.graphics.Path path = new android.graphics.Path();
+        private final RectF gradFor = new RectF();
+        private Shader gLeft, gRight, gBottom, gTop;
+
+        CrossFade(Context c) {
+            super(c);
+            out.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT));
+            in.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), u = w / 1920f;
+            if (!windowed() || winR.isEmpty() || w < 2 || h < 2) return;
+            c.saveLayer(0, 0, w, h, null);
+            CrossLook.background(c, p, w, h, crossBg.from);
+            // the ribbon is part of the background, so it passes behind the picture and fades out with the rest
+            CrossLook.ribbon(c, p, path, w, h, u * 1.4f, h * 0.68f, h * 0.11f);
+            // cut out the middle of the picture: clear inside it, ramping in from its left, lower and upper edges
+            if (!winR.equals(gradFor)) {
+                // the masks depend only on where the picture is: made once per layout, not on every frame
+                float fx = winR.width() * 0.42f, fy = winR.height() * 0.38f;
+                fx = winR.width() * 0.26f;
+                gLeft = new LinearGradient(winR.left, 0, winR.left + fx, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP);
+                gRight = new LinearGradient(winR.right - fx, 0, winR.right, 0, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP);
+                gBottom = new LinearGradient(0, winR.bottom - fy, 0, winR.bottom, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP);
+                gTop = new LinearGradient(0, winR.top, 0, winR.top + winR.height() * 0.16f, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP);
+                gradFor.set(winR);
+            }
+            c.saveLayer(winR, out);
+            p.setShader(gLeft);
+            c.drawRect(winR, p);
+            in.setShader(gBottom);
+            c.drawRect(winR, in);
+            in.setShader(gRight);
+            c.drawRect(winR, in);
+            // and a little from the top, so the clock in the corner stays on the background
+            in.setShader(gTop);
+            c.drawRect(winR, in);
+            in.setShader(null);
+            p.setShader(null);
+            c.restore();
+            c.restore();
         }
     }
 
@@ -366,6 +489,8 @@ final class TopView extends ViewGroup {
         if (!ShelfView.cross) return;
         crossGame = game;
         crossFollow = follow;
+        title.setVisibility(VISIBLE);
+        crossFade.setVisibility(GONE);
         crossBg.setVisibility(VISIBLE);
         crossBg.invalidate();
         dots.setVisibility(GONE);
@@ -382,14 +507,26 @@ final class TopView extends ViewGroup {
         status.dark = true;
         status.invalidate();
         setBackgroundColor(0xFF000000);
-        int g = game ? Gravity.START : Gravity.CENTER;
+        int g = game && !crossWindow ? Gravity.START : Gravity.CENTER;
         title.setGravity(g);
         desc.setGravity(g);
         info.setGravity(g);
-        if (game) {
+        if (game && crossWindow) {
+            // the PSP background stays; a real backdrop or the video in the frame at the upper right, else the box there
+            blurBg(false);
+            crossFade.setVisibility(VISIBLE);
+            title.setVisibility(hero.mode() == HeroView.LOGO ? GONE : VISIBLE);
+            bg.setVisibility(crossArt ? VISIBLE : GONE);
+            scrim.setVisibility(GONE);
+            shade.setVisibility(GONE);
+            hero.setVisibility(crossArt && hero.mode() != HeroView.LOGO ? GONE : VISIBLE);
+            video.setFill(true);
+            for (View v : new View[]{bg, video}) v.setClipToOutline(false);
+        } else if (game) {
             // a real backdrop fills the screen sharp; a box or an app icon only stretched to fit would look
             // rough, so it stays a soft blur behind, with the box or icon itself shown in front
-            bg.setRenderEffect(crossArt ? null : blur);
+            for (View v : new View[]{bg, video}) v.setClipToOutline(false);
+            blurBg(!crossArt);
             bg.setVisibility(VISIBLE);
             scrim.setVisibility(GONE);
             shade.setVisibility(VISIBLE);
@@ -428,6 +565,8 @@ final class TopView extends ViewGroup {
         }
         plazaExtra = null;
         plazaGames = null;
+        k.wg = pendingWidgets;
+        pendingWidgets = null;
         plaza.set(k);
         plaza.setVisibility(VISIBLE);
         plazaFront.invalidate();
@@ -437,7 +576,7 @@ final class TopView extends ViewGroup {
         status.invalidate();
         if (game) {
             boolean art = bg.getDrawable() != null && crossArt;
-            bg.setRenderEffect(null);
+            blurBg(false);
             bg.setVisibility(art ? VISIBLE : GONE);
             hero.setVisibility(art ? GONE : VISIBLE);
             for (View v : new View[]{bg, video}) {
@@ -452,6 +591,30 @@ final class TopView extends ViewGroup {
             hero.setVisibility(VISIBLE);
             video.setFill(false);
         }
+        requestLayout();
+    }
+
+    /** What the glass style's home page shows on the upper screen: Apple-like widgets. */
+    static final class Widgets {
+        Library.Game cont;
+        String contPlatform, contPlayed, weekTotal;
+        List<Library.Game> recent = new ArrayList<>();
+        long[] week = new long[7];
+        String[] days = new String[7];
+    }
+
+    private Widgets pendingWidgets;
+
+    /** Glass style, "Continue" chosen: the clock, the game to go on with, recent games, this week's play and the battery. */
+    void showWidgets(Widgets w) {
+        message.setVisibility(GONE);
+        setDark(false);
+        enter(ShelfView.CONTINUE);
+        title.setText("");
+        plaza.tint(0);
+        pendingWidgets = w;
+        plazaStyle(false, null);
+        hero.setVisibility(GONE);
         requestLayout();
     }
 
@@ -472,7 +635,7 @@ final class TopView extends ViewGroup {
         plaza.setVisibility(GONE);
         plazaGame = false;
         for (View v : new View[]{chips, title, hints, hero}) v.setVisibility(VISIBLE);
-        bg.setRenderEffect(blur);
+        blurBg(true);
         for (View v : new View[]{bg, video}) { v.setClipToOutline(false); v.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND); }
         video.setFill(false);
     }
@@ -482,6 +645,7 @@ final class TopView extends ViewGroup {
         final class Content {
             String title, crumb, desc, play, total, gamesLabel;
             final List<String[]> rows = new ArrayList<>();
+            Widgets wg;
             List<Library.Game> games;
         }
 
@@ -535,6 +699,13 @@ final class TopView extends ViewGroup {
         /** Works out the areas for a screen this size (design units: 1080 high, as wide as the screen's shape). */
         void frame(int w, int h, float u) {
             U = u; W = w / u; H = h / u;
+            if (k.wg != null) { inner.set(0, 0, 0, 0); frameR.set(inner); return; }
+            if (WiiLook.liquid && !plazaGame && !ShelfView.handheld) {
+                // the console on the left of one wide glass card
+                inner.set(90 * u, 180 * u, W * 0.45f * u, (cardBottom() - 24) * u);
+                frameR.set(inner);
+                return;
+            }
             if (ShelfView.handheld) {
                 // handheld home: the picture alone in the middle, the name and a line under it
                 if (plazaGame) {
@@ -664,6 +835,17 @@ final class TopView extends ViewGroup {
                 return;
             }
             waves(c, w, h, t);
+            if (k.wg != null) {
+                drawWidgets(c, k.wg);
+                if (!lite) postInvalidateDelayed(50);
+                return;
+            }
+            if (WiiLook.liquid && !plazaGame) {
+                drawBar(c);
+                drawShelfCard(c);
+                if (!lite) postInvalidateDelayed(50);
+                return;
+            }
             if (!plazaGame) stage(c, t);
             boolean poster = plazaGame && layoutNow() == GAME_POSTER;
             if (!poster) {
@@ -690,7 +872,7 @@ final class TopView extends ViewGroup {
                 for (int i = 0; i < parts.length; i++) {
                     boolean last = i == parts.length - 1;
                     if (i > 0) { text(c, "›", tx + 16, y + hh / 2 + 11, size, WiiLook.ink2(), false, Paint.Align.LEFT); tx += 50; }
-                    tx += text(c, parts[i], tx, y + hh / 2 + 11, size, last ? 0xFF1D9BC4 : WiiLook.ink(), last, Paint.Align.LEFT);
+                    tx += text(c, parts[i], tx, y + hh / 2 + 11, size, last ? WiiLook.link() : WiiLook.ink(), last, Paint.Align.LEFT);
                 }
             }
             // the pill behind the clock and battery, as wide as they are
@@ -705,7 +887,8 @@ final class TopView extends ViewGroup {
 
         /** The platform's colour glowing behind its picture, and a soft shadow and sheen under it, as on a table. */
         private void stage(Canvas c, float t) {
-            int col = tint == 0 ? 0xFF29C9EE : tint;
+            if (inner.width() < 2 || inner.height() < 2) return;   // gradients of radius 0 throw on Android 13
+            int col = tint == 0 ? WiiLook.accent() : tint;
             float cx = inner.centerX(), cy = inner.centerY(), rad = Math.max(inner.width(), inner.height()) * 0.62f;
             float breathe = 1f + 0.03f * (float) Math.sin(t * 0.8);
             p.setShader(new android.graphics.RadialGradient(cx, cy, rad * breathe,
@@ -717,7 +900,7 @@ final class TopView extends ViewGroup {
             float ow = inner.width() * 0.44f, oh = inner.height() * 0.18f, oy = cy + inner.height() * 0.2f;
             RectF o = new RectF(cx - ow, oy - oh, cx + ow, oy + oh);
             p.setStyle(Paint.Style.STROKE);
-            int ring = Palette.dark ? WiiLook.mix(col, 0xFFFFFFFF, 0.35f) : WiiLook.mix(col, WiiLook.CYAN, 0.25f);
+            int ring = Palette.dark ? WiiLook.mix(col, 0xFFFFFFFF, 0.35f) : WiiLook.mix(col, WiiLook.accent(), 0.25f);
             p.setStrokeWidth(16 * U);
             p.setColor((ring & 0x00FFFFFF) | 0x30000000);
             c.drawOval(o, p);
@@ -751,7 +934,7 @@ final class TopView extends ViewGroup {
         private void accentTitle(Canvas c, float x, float y, float maxW, float size, int lines) {
             List<String> ls = wrap(k.title, maxW - 40, size, true, lines);
             float lh = size * 1.08f;
-            p.setColor(WiiLook.CYAN);
+            p.setColor(WiiLook.accent());
             float barH = Math.max(1, ls.size()) * lh - size * 0.25f;
             c.drawRoundRect(R(x, y - size * 0.82f, x + 14, y - size * 0.82f + barH), 7 * U, 7 * U, p);
             for (int i = 0; i < ls.size(); i++) text(c, ls.get(i), x + 40, y + i * lh, size, WiiLook.ink(), true, Paint.Align.LEFT);
@@ -759,6 +942,175 @@ final class TopView extends ViewGroup {
 
         private float titleBottom(float y, float maxW, float size, int lines) {
             return y + (Math.max(1, wrap(k.title, maxW - 40, size, true, lines).size()) - 1) * size * 1.08f;
+        }
+
+        /** Bottom of the glass style's platform card: above the row of covers when there is one. */
+        private float cardBottom() {
+            boolean row = k.games != null && !k.games.isEmpty();
+            return row ? H - rowH() - 96 : H - 60;
+        }
+
+        private float rowH() { return Math.min(300, Math.max(220, H * 0.24f)); }
+
+        /**
+         * Glass style, a platform: one wide clear card, Apple TV's top shelf, the console on its left, the name and
+         * facts on its right; under it a label and a row of covers in glass.
+         */
+        private void drawShelfCard(Canvas c) {
+            float cb = cardBottom();
+            WiiLook.pane(c, p, R(50, 150, W - 50, cb), 48 * U, U);
+            float col = W * 0.48f, colW = W - 100 - col;
+            float size = Math.min(112, Math.max(64, colW / 6f));
+            List<String> ls = wrap(k.title, colW, size, true, 2);
+            float block = ls.size() * size * 1.1f + 36 + k.rows.size() * 84;
+            float y = (150 + cb - block) / 2 + size * 0.9f;
+            for (int i = 0; i < ls.size(); i++) text(c, ls.get(i), col, y + i * size * 1.1f, size, WiiLook.ink(), true, Paint.Align.LEFT);
+            y += (ls.size() - 1) * size * 1.1f + 46;
+            float x = col;
+            for (int i = 0; i < k.rows.size(); i++) {
+                String[] r = k.rows.get(i);
+                float pw = pill(c, x, y, 68, r[0], r[1], 30, true, colW - (x - col));
+                x += pw + 20;
+                if (x > W - 200) { x = col; y += 84; }
+            }
+            if (k.games == null || k.games.isEmpty()) return;
+            float ly = cb + 56;
+            float lx = 64 + text(c, k.gamesLabel, 64, ly, 32, WiiLook.ink(), true, Paint.Align.LEFT);
+            if (k.total != null) text(c, "·  " + k.total, lx + 18, ly, 28, WiiLook.ink2(), true, Paint.Align.LEFT);
+            float top = ly + 26, s = H - 40 - top, left = 56, right = W - 56, minGap = 26;
+            int n = Math.max(1, Math.min(k.games.size(), (int) ((right - left + minGap) / (s + minGap))));
+            float gap = n > 1 ? (right - left - n * s) / (n - 1) : 0;
+            float cx = n > 1 ? left : (W - s) / 2;
+            for (int i = 0; i < n; i++) {
+                cover(c, k.games.get(i), R(cx, top, cx + s, top + s), 30);
+                cx += s + gap;
+            }
+        }
+
+        /** A game's tile in a glass frame. */
+        private void cover(Canvas c, Library.Game g, RectF fr, float rad) {
+            RectF f = new RectF(fr);
+            WiiLook.pane(c, p, f, rad * U, U);
+            Bitmap b = g == null ? null : icons.tile(g, this::invalidate);
+            if (b == null) return;
+            RectF in = new RectF(f);
+            in.inset(8 * U, 8 * U);
+            c.save();
+            path.reset();
+            path.addRoundRect(in, (rad - 7) * U, (rad - 7) * U, android.graphics.Path.Direction.CW);
+            c.clipPath(path);
+            src.set(0, 0, b.getWidth(), b.getHeight());
+            p.setAlpha(255);
+            c.drawBitmap(b, src, in, p);
+            c.restore();
+        }
+
+        private long batAt;
+        private int batLevel = -1;
+        private boolean batCharging;
+
+        private void readBattery() {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (batLevel >= 0 && now - batAt < 30_000) return;
+            batAt = now;
+            Intent i = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (i == null) return;
+            int l = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), sc = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            batLevel = l < 0 ? -1 : l * 100 / Math.max(1, sc);
+            int st = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            batCharging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
+        }
+
+        /** Glass style home: a big clock and date, then widgets as on an iPad - continue, recent, this week, battery. */
+        private void drawWidgets(Canvas c, Widgets w) {
+            // the pill behind the status (clock and battery), as on the other pages
+            float pl = W - 470, pr = W - 36;
+            if (status.contentLeft >= 0) {
+                pl = (status.getLeft() + status.contentLeft) / U - STATUS_PAD;
+                pr = (status.getLeft() + status.contentRight) / U + STATUS_PAD;
+            }
+            WiiLook.glass(c, p, R(pl, 40, pr, 116), 38 * U, U);
+            Locale loc = Locale.forLanguageTag(I18n.code());
+            Date now = new Date();
+            String hm = new SimpleDateFormat(android.text.format.DateFormat.is24HourFormat(getContext()) ? "HH:mm" : "h:mm", loc).format(now);
+            String day = new SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(loc, "MMMdEEEE"), loc).format(now);
+            text(c, hm, 64, 214, 168, WiiLook.ink(), true, Paint.Align.LEFT);
+            text(c, day, 70, 284, 42, WiiLook.ink2(), true, Paint.Align.LEFT);
+            float top = 340, bot = H - 50, gap = 30, mid = top + (bot - top) * 0.6f;
+            float lw = (W - 120 - gap) * 0.52f, x2 = 60 + lw + gap, sw = (W - 60 - x2 - gap) / 2, x3 = x2 + sw + gap;
+            // continue: the cover big, the name, where and how long, and a Play button
+            RectF big = R(60, top, 60 + lw, bot);
+            WiiLook.pane(c, p, big, 44 * U, U);
+            text(c, t(S.CONTINUE), 100, top + 70, 40, WiiLook.ink(), true, Paint.Align.LEFT);
+            if (w.cont != null) {
+                float cs = Math.min(lw * 0.48f, bot - top - 140);
+                cover(c, w.cont, R(96, top + 104, 96 + cs, top + 104 + cs), 30);
+                float tx = 96 + cs + 36, tw = 60 + lw - 36 - tx, ty = top + 150;
+                List<String> ls = wrap(w.cont.title, tw, 44, true, 2);
+                for (int i = 0; i < ls.size(); i++) text(c, ls.get(i), tx, ty + i * 52, 44, WiiLook.ink(), true, Paint.Align.LEFT);
+                ty += (ls.size() - 1) * 52 + 56;
+                if (w.contPlatform != null) { text(c, fit(w.contPlatform, tw, 30, false), tx, ty, 30, WiiLook.ink2(), false, Paint.Align.LEFT); ty += 44; }
+                if (w.contPlayed != null) text(c, fit(w.contPlayed, tw, 30, false), tx, ty, 30, WiiLook.ink2(), false, Paint.Align.LEFT);
+                // the Play button: a glass capsule with a play mark in the accent colour
+                float by = top + 104 + cs - 88;
+                RectF b = R(tx, by, tx + Math.min(tw, 230), by + 88);
+                WiiLook.glass(c, p, b, 44 * U, U);
+                float pcx = b.centerX(), pcy = b.centerY(), ph = 20 * U;
+                path.reset();
+                path.moveTo(pcx - ph * 0.8f, pcy - ph);
+                path.lineTo(pcx + ph, pcy);
+                path.lineTo(pcx - ph * 0.8f, pcy + ph);
+                path.close();
+                p.setColor(WiiLook.accent());
+                p.setPathEffect(new android.graphics.CornerPathEffect(5 * U));
+                c.drawPath(path, p);
+                p.setPathEffect(null);
+            } else text(c, t(S.NO_PLAY_YET), 100, top + 150, 32, WiiLook.ink2(), false, Paint.Align.LEFT);
+            // recent: four covers
+            RectF rec = R(x2, top, x2 + sw, mid);
+            WiiLook.pane(c, p, rec, 40 * U, U);
+            text(c, fit(t(S.RECENT), sw - 60, 32, true), x2 + 30, top + 58, 32, WiiLook.ink(), true, Paint.Align.LEFT);
+            float g0 = top + 84, gs = Math.min((sw - 60 - 18) / 2, (mid - 24 - g0 - 18) / 2);
+            float gx = x2 + (sw - (2 * gs + 18)) / 2;
+            for (int i = 0; i < 4; i++) {
+                Library.Game g = i < w.recent.size() ? w.recent.get(i) : null;
+                float cx = gx + (i % 2) * (gs + 18), cy = g0 + (i / 2) * (gs + 18);
+                if (g != null) cover(c, g, R(cx, cy, cx + gs, cy + gs), 20);
+            }
+            // this week: the total and a bar a day, today in the accent colour
+            RectF wk = R(x3, top, x3 + sw, mid);
+            WiiLook.pane(c, p, wk, 40 * U, U);
+            text(c, fit(t(S.THIS_WEEK), sw - 60, 32, true), x3 + 30, top + 58, 32, WiiLook.ink(), true, Paint.Align.LEFT);
+            text(c, fit(w.weekTotal != null ? w.weekTotal : "0", sw - 60, 34, true), x3 + 30, top + 108, 34, WiiLook.ink(), true, Paint.Align.LEFT);
+            long mx = 1;
+            for (long v : w.week) mx = Math.max(mx, v);
+            float bx0 = x3 + 30, bx1 = x3 + sw - 30, bb = mid - 62, btop = top + 136, step = (bx1 - bx0) / 7, bw = step * 0.56f;
+            for (int i = 0; i < 7; i++) {
+                float bh = Math.max(14, (bb - btop) * w.week[i] / (float) mx);
+                float l = bx0 + i * step + (step - bw) / 2;
+                p.setColor(i == 6 ? WiiLook.accent() : (WiiLook.accent() & 0x00FFFFFF) | 0x55000000);
+                c.drawRoundRect(R(l, bb - bh, l + bw, bb), bw / 2 * U, bw / 2 * U, p);
+                if (w.days[i] != null) text(c, w.days[i], l + bw / 2, mid - 26, 22, WiiLook.ink2(), true, Paint.Align.CENTER);
+            }
+            // battery: a ring and the level
+            readBattery();
+            RectF bat = R(x2, mid + gap, x3 + sw, bot);
+            WiiLook.pane(c, p, bat, 40 * U, U);
+            float rcx = x2 + 40 + (bot - mid - gap) / 2 - 10, rcy = (mid + gap + bot) / 2, rr = (bot - mid - gap) / 2 - 34;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(16 * U);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(Palette.dark ? 0x33FFFFFF : 0x22303050);
+            c.drawCircle(rcx * U, rcy * U, rr * U, p);
+            int lvl = Math.max(0, batLevel);
+            p.setColor(lvl <= 20 && !batCharging ? 0xFFFF453A : 0xFF34C759);
+            c.drawArc(R(rcx - rr, rcy - rr, rcx + rr, rcy + rr), -90, 360f * lvl / 100f, false, p);
+            p.setStrokeCap(Paint.Cap.BUTT);
+            p.setStyle(Paint.Style.FILL);
+            if (batCharging) text(c, "⚡", rcx, rcy + 14, 40, 0xFF34C759, true, Paint.Align.CENTER);
+            float bx = rcx + rr + 50;
+            text(c, batLevel < 0 ? "—" : batLevel + "%", bx, rcy + 26, 76, WiiLook.ink(), true, Paint.Align.LEFT);
+            text(c, t(batCharging ? S.W_CHARGING : S.W_BATTERY), bx + measure(batLevel < 0 ? "—" : batLevel + "%", 76, true) + 24, rcy + 22, 30, WiiLook.ink2(), true, Paint.Align.LEFT);
         }
 
         private void drawPlatform(Canvas c) {
@@ -802,7 +1154,7 @@ final class TopView extends ViewGroup {
             path.close();
             WiiLook.glass(c, p, path, R(x0, top, x1, bottom), U);
             float ty = top + 42;
-            WiiLook.drawIcon(c, p, "history", new RectF(84 * U, (ty - 30) * U, 124 * U, (ty + 10) * U), WiiLook.CYAN);
+            WiiLook.drawIcon(c, p, "history", new RectF(84 * U, (ty - 30) * U, 124 * U, (ty + 10) * U), WiiLook.accent());
             float lx = 140 + text(c, k.gamesLabel, 140, ty, 32, WiiLook.ink(), true, Paint.Align.LEFT);
             if (k.total != null) {
                 lx += 34;
@@ -855,6 +1207,21 @@ final class TopView extends ViewGroup {
          * flowing on to a second line only when they do not fit; centred, the ones that do not fit are left out.
          * Returns the y below them.
          */
+        /** How many lines {@link #facts} takes from the left edge in {@code maxW}. */
+        private int factsLines(float maxW, float size) {
+            float ic = size * 0.95f, icGap = size * 0.35f, gap = size * 1.5f, x = 0;
+            int lines = k.rows.isEmpty() ? 0 : 1;
+            for (int i = 0; i < k.rows.size(); i++) {
+                String[] r = k.rows.get(i);
+                float sw = Math.min(maxW, (r[0].isEmpty() ? 0 : ic + icGap) + measure(r[1], size, false));
+                if (i > 0) {
+                    if (x + gap + sw > maxW) { x = 0; lines++; } else x += gap;
+                }
+                x += sw;
+            }
+            return Math.max(1, lines);
+        }
+
         private float facts(Canvas c, float x0, float y, float maxW, float size, int color, boolean center) {
             float ic = size * 0.95f, icGap = size * 0.35f, gap = size * 1.5f, lh = size * 1.6f;
             List<float[]> ws = new ArrayList<>();
@@ -902,8 +1269,10 @@ final class TopView extends ViewGroup {
             {
                 float bh = PLAY_H, bx = cx - bw / 2;
                 RectF br = R(bx, by, bx + bw, by + bh);
-                p.setShadowLayer(18 * U, 0, 6 * U, 0x5529C9EE);
-                p.setShader(new LinearGradient(0, br.top, 0, br.bottom, 0xFF5FE3FA, 0xFF14B4DD, Shader.TileMode.CLAMP));
+                // cyan, or in the glass style a violet that matches its glow
+                boolean lq = WiiLook.liquid;
+                p.setShadowLayer(18 * U, 0, 6 * U, lq ? 0x557A63E8 : 0x5529C9EE);
+                p.setShader(new LinearGradient(0, br.top, 0, br.bottom, lq ? 0xFFB3A4FF : 0xFF5FE3FA, lq ? 0xFF7A63E8 : 0xFF14B4DD, Shader.TileMode.CLAMP));
                 c.drawRoundRect(br, bh / 2 * U, bh / 2 * U, p);
                 p.setShader(null);
                 p.clearShadowLayer();
@@ -915,7 +1284,7 @@ final class TopView extends ViewGroup {
                 float lw = measure(k.play, 44, true), cr = 32, gx = cx - (lw + 2 * cr + 22) / 2;
                 p.setColor(0xFFFFFFFF);
                 c.drawCircle((gx + cr) * U, (by + bh / 2) * U, cr * U, p);
-                text(c, "A", gx + cr, by + bh / 2 + 13, 36, 0xFF14B4DD, true, Paint.Align.CENTER);
+                text(c, "A", gx + cr, by + bh / 2 + 13, 36, WiiLook.liquid ? 0xFF7A63E8 : 0xFF14B4DD, true, Paint.Align.CENTER);
                 text(c, k.play, gx + 2 * cr + 22, by + bh / 2 + 16, 44, 0xFFFFFFFF, true, Paint.Align.LEFT);
             }
         }
@@ -933,7 +1302,7 @@ final class TopView extends ViewGroup {
             Bitmap b = null;
             boolean waiting = false;
             if (g != null) {
-                java.io.File box = g.asset("box_front");
+                java.io.File box = art(g, "box_front");
                 b = box != null ? icons.image(box, 640, this::invalidate) : null;
                 // the box art still loading: keep the frame as it was and wait for it, rather than showing the small
                 // tile picture first and jumping to the box's shape a moment later
@@ -1026,9 +1395,10 @@ final class TopView extends ViewGroup {
             boolean hasDesc = k.desc != null && !k.desc.trim().isEmpty();
             // from the bottom up: three lines of description, the facts, the name
             float descB = H - 56, descT = hasDesc ? descB - 3 * DESC_LH + (DESC_LH - DESC_SIZE) : descB;
-            float factsH = 28 * 1.6f, factsT = descT - 22 - factsH;
+            // the facts can run onto a second line (a long genre or emulator name): everything above moves up for it
+            float factsH = factsLines(textR - l - 40, 28) * 28 * 1.6f, factsT = descT - 22 - factsH;
             float size = 76, titleY = factsT - 18;
-            p.setColor(WiiLook.CYAN);
+            p.setColor(WiiLook.accent());
             c.drawRoundRect(R(l, titleY - size * 0.8f, l + 14, titleY + 4), 7 * U, 7 * U, p);
             text(c, fit(k.title, textR - l - 40, size, true), l + 40, titleY, size, 0xFFFFFFFF, true, Paint.Align.LEFT);
             facts(c, l + 40, factsT, textR - l - 40, 28, 0xDDFFFFFF, false);
@@ -1072,7 +1442,7 @@ final class TopView extends ViewGroup {
             c.drawRoundRect(R(x, trackT, x + 6, trackB), 3 * U, 3 * U, p);
             float total = descLines.size(), th = Math.max(40, (trackB - trackT) * vis / total);
             float ty0 = trackT + (trackB - trackT - th) * descLine / Math.max(1, total - vis);
-            p.setColor(WiiLook.CYAN);
+            p.setColor(WiiLook.accent());
             c.drawRoundRect(R(x, ty0, x + 6, ty0 + th), 3 * U, 3 * U, p);
         }
     }
@@ -1082,12 +1452,15 @@ final class TopView extends ViewGroup {
         if (crossBg.getVisibility() != VISIBLE && !crossGame) return;
         crossGame = false;
         crossBg.setVisibility(GONE);
+        crossFade.setVisibility(GONE);
+        title.setVisibility(VISIBLE);
+        hero.logoBottom = false;
         shade.setVisibility(GONE);
         info.setVisibility(GONE);
         chips.setVisibility(VISIBLE);
         hints.setVisibility(VISIBLE);
         hero.setVisibility(VISIBLE);
-        bg.setRenderEffect(blur);
+        blurBg(true);
         video.setFill(false);
         title.setGravity(Gravity.CENTER);
         desc.setGravity(Gravity.CENTER);
@@ -1148,7 +1521,7 @@ final class TopView extends ViewGroup {
         for (int d : new int[]{1, -1, 2, -2, 3}) {
             int j = i + d;
             if (j < 0 || j >= list.size() || !(list.get(j) instanceof Library.Game)) continue;
-            java.io.File box = ((Library.Game) list.get(j)).asset("box_front");
+            java.io.File box = art((Library.Game) list.get(j), "box_front");
             if (box != null) icons.image(box, 640, null);
         }
     }
@@ -1187,7 +1560,7 @@ final class TopView extends ViewGroup {
     private int msgLayout = MSG_LOGO;
 
     void showMessage(String m) {
-        Bitmap logo = Theme.asset("logo.png");
+        Bitmap logo = Theme.logo();
         if (logo != null) hero.setBitmap(HeroView.LOGO, logo); else hero.clear();
         message(m, MSG_LOGO);
     }
@@ -1261,7 +1634,7 @@ final class TopView extends ViewGroup {
         shown = null;
         setDark(false);
         msgLayout = layout;
-        dots.set(0xFF6C5CE7, "", Theme.toolBackground("custom"));
+        dots.set(0xFF6C5CE7, "", Theme.toolBackground("launcher"));
         title.setText("");
         chips.set(false);
         desc.setText("");
@@ -1471,7 +1844,10 @@ final class TopView extends ViewGroup {
 
     void showGame(Library.Game g, String emu, String... played) {
         message.setVisibility(GONE);
-        boolean fresh = shown != g;
+        boolean fresh = shown != g, artJustFound = artFoundFor == g;
+        artFoundFor = null;
+        lastEmu = emu;
+        lastPlayed = played;
         setDark(true);
         enter(g);
         title.setText(g.title);
@@ -1497,14 +1873,16 @@ final class TopView extends ViewGroup {
             hero.clear();
         }
         refreshGameImages(g);
-        if (fresh && wantsVideo(g) && !(ShelfView.pages && layoutNow() == GAME_CENTER)) {
+        if ((fresh || artJustFound) && wantsVideo(g) && !(ShelfView.pages && layoutNow() == GAME_CENTER)) {
             startVideo = () -> {
                 File v = shown == g && !quiet ? g.asset("video") : null;
-                if (v != null) video.play(v);
+                if (v != null) { video.play(v); crossBg.invalidate(); }
             };
             postDelayed(startVideo, displayMode(g).equals("video") ? 500 : 1800);
         }
-        crossArt = g.asset("background") != null;
+        crossArt = art(g, "background") != null;
+        crossPic = crossArt || wantsVideo(g);
+        hero.logoBottom = ShelfView.cross && crossWindow;
         if (ShelfView.cross) crossStyle(true, g.platform.accent(), String.join("  ·  ", tags));
         plaza.tint(g.platform.accent());
         hintsPlay = emu != null ? t(S.PLAY) : t(S.OPEN);
@@ -1517,6 +1895,31 @@ final class TopView extends ViewGroup {
         requestLayout();
     }
 
+    // ---- a game's pictures are looked for on the card off the main thread: right after a big copy the card can
+    // answer slowly, and a screen waiting on it for five seconds is closed by Android as not responding ----
+
+    static final String[] ART_KINDS = {"box_front", "background", "logo", "video"};
+    private static final java.util.concurrent.ExecutorService artLookup = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.Set<Library.Game> looking = new java.util.HashSet<>();
+    private Library.Game artFoundFor;
+    private String lastEmu;
+    private String[] lastPlayed = new String[0];
+
+    /** The picture if it was already looked up; otherwise null for now, and the game is shown again when it is found. */
+    private File art(Library.Game g, String kind) {
+        if (g.known(kind)) return g.asset(kind);
+        if (looking.add(g)) artLookup.execute(() -> {
+            // a card read failing part-way must not leave the game marked as being looked up for good
+            try { for (String k : ART_KINDS) g.asset(k); } catch (RuntimeException ignored) { }
+            post(() -> {
+                looking.remove(g);
+                if (shown == g) { artFoundFor = g; showGame(g, lastEmu, lastPlayed); }
+                else invalidate();
+            });
+        });
+        return null;
+    }
+
     private void refreshFan(Library.Platform recent) {
         if (shown != recent || ShelfView.cross) return;   // the cross menu shows its white icon instead
         Bitmap[] tiles = new Bitmap[Math.min(5, recent.games.size())];
@@ -1527,7 +1930,8 @@ final class TopView extends ViewGroup {
     private void refreshGameImages(Library.Game g) {
         if (shown != g) return;
         Runnable again = () -> refreshGameImages(g);
-        File box = g.asset("box_front"), back = g.asset("background"), logo = g.asset("logo");
+        File box = art(g, "box_front"), back = art(g, "background"), logo = art(g, "logo");
+        if (!g.known(ART_KINDS)) return;   // shown again once the look-up is done
 
         if (bg.getDrawable() == null) {
             Bitmap bb = icons.image(back != null ? back : box, 640, again);

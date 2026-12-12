@@ -22,6 +22,24 @@ public final class GameHost extends Activity {
     static Runnable onFailed;
     private static GameHost current;
     private boolean left, resumed;
+    /** When a game was last handed over to be opened here. */
+    private static long handedAt;
+
+    /** Hands a game over to be opened by the stand-in page about to start. */
+    static void hand(Intent game) {
+        pending = game;
+        handedAt = android.os.SystemClock.uptimeMillis();
+    }
+
+    /**
+     * A game is on its way to the second screen but not in front yet: handed over and the page not started, or the
+     * page started and the game not over it yet (for a few seconds at most, in case the emulator went elsewhere).
+     * Meanwhile the launcher may be resumed for a moment, which must not be taken for the game being over.
+     */
+    static boolean starting() {
+        if (android.os.SystemClock.uptimeMillis() - handedAt > 4000) return false;
+        return pending != null || (current != null && !current.left && !current.isFinishing());
+    }
 
     /** Whether a game opened from here is still over this page (still running). */
     static boolean gameOnTop() { return current != null && current.left && !current.resumed && !current.isFinishing(); }

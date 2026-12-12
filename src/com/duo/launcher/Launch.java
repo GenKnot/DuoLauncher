@@ -154,6 +154,40 @@ final class Launch {
      * makes them crash), so a build that was given another folder (Azahar RF pointed at a different games folder)
      * cannot open the game: the folder it needs, to tell the player, or null when access is there or unknown.
      */
+    /**
+     * The emulator may hold a folder above the game's own (the whole Roms folder or card), or the game may sit in a
+     * subfolder of the one it was given; the link has to name that granted folder exactly, or it opens nothing. Looks
+     * from the game's folder up to the card's root for the folder the emulator holds and points the link at it.
+     */
+    static void useGrantedTree(android.content.Context c, Intent it, Library.Game g) {
+        Uri data = it.getData();
+        ComponentName cn = it.getComponent();
+        if (data == null || cn == null || g.path == null || g.volumeId == null
+                || !"com.android.externalstorage.documents".equals(data.getAuthority())) return;
+        try {
+            int uid = c.getPackageManager().getApplicationInfo(cn.getPackageName(), 0).uid;
+            if (granted(c, data, uid)) return;
+            String rel = g.relDir.isEmpty() ? g.file : g.relDir + "/" + g.file;
+            String doc = "/document/" + Uri.encode(g.volumeId + ":" + rel);
+            String dir = g.relDir;
+            while (true) {
+                Uri u = Uri.parse("content://com.android.externalstorage.documents/tree/" + Uri.encode(g.volumeId + ":" + dir) + doc);
+                if (granted(c, u, uid)) {
+                    it.setDataAndType(u, it.getType());
+                    return;
+                }
+                if (dir.isEmpty()) return;
+                int cut = dir.lastIndexOf('/');
+                dir = cut < 0 ? "" : dir.substring(0, cut);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static boolean granted(android.content.Context c, Uri u, int uid) {
+        return c.checkUriPermission(u, 0, uid, Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
     static String missingAccess(android.content.Context c, Intent it, Library.Game g) {
         Uri data = it.getData();
         ComponentName cn = it.getComponent();

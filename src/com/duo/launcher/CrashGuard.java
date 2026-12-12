@@ -69,17 +69,24 @@ final class CrashGuard {
         long now = System.currentTimeMillis(), lastStart = prefs.getLong("cgStart", 0), seen = prefs.getLong("cgSeen", 0);
         prefs.edit().putLong("cgStart", now).commit();
         try {
-            List<ApplicationExitInfo> l = ctx.getSystemService(ActivityManager.class)
-                    .getHistoricalProcessExitReasons(ctx.getPackageName(), 0, 1);
-            if (l.isEmpty()) return res;
-            ApplicationExitInfo x = l.get(0);
-            int r = x.getReason();
-            if (x.getTimestamp() <= seen) return res;
-            prefs.edit().putLong("cgSeen", x.getTimestamp()).apply();
-            if (r != ApplicationExitInfo.REASON_CRASH && r != ApplicationExitInfo.REASON_CRASH_NATIVE && r != ApplicationExitInfo.REASON_ANR) return res;
+            // the last few exits, oldest first: a crash followed by a normal close is still reported
+            List<ApplicationExitInfo> l = new java.util.ArrayList<>(ctx.getSystemService(ActivityManager.class)
+                    .getHistoricalProcessExitReasons(ctx.getPackageName(), 0, 10));
+            java.util.Collections.reverse(l);
+            boolean early = false;
             String style = prefs.getString("homeStyle", "");
+            for (ApplicationExitInfo x : l) {
+            int r = x.getReason();
+            if (x.getTimestamp() <= seen) continue;
+            prefs.edit().putLong("cgSeen", x.getTimestamp()).apply();
+            // killed for memory while on screen looks to the player just like a crash
+            boolean lowMem = r == ApplicationExitInfo.REASON_LOW_MEMORY
+                    && x.getImportance() <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+            if (r != ApplicationExitInfo.REASON_CRASH && r != ApplicationExitInfo.REASON_CRASH_NATIVE && r != ApplicationExitInfo.REASON_ANR && !lowMem) continue;
             long styleAt = prefs.getLong("cgStyleAt", 0);
-            boolean early = x.getTimestamp() - lastStart < EARLY_MS || x.getTimestamp() - styleAt < EARLY_MS;
+            // an older crash, from before the last start, says nothing about the style now
+            long sinceStart = x.getTimestamp() - lastStart, sinceStyle = x.getTimestamp() - styleAt;
+            early = sinceStart >= 0 && sinceStart < EARLY_MS || sinceStyle >= 0 && sinceStyle < EARLY_MS;
             StringBuilder sb = new StringBuilder();
             String ver = "?";
             try { ver = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName; } catch (Exception ignored) { }
@@ -87,14 +94,14 @@ final class CrashGuard {
                     .append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" · Android ").append(Build.VERSION.RELEASE)
                     .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
                     .append("When: ").append(new Date(x.getTimestamp())).append('\n')
-                    .append("Reason: ").append(r == ApplicationExitInfo.REASON_CRASH ? "crash" : r == ApplicationExitInfo.REASON_ANR ? "not responding" : "native crash")
+                    .append("Reason: ").append(r == ApplicationExitInfo.REASON_CRASH ? "crash" : r == ApplicationExitInfo.REASON_ANR ? "not responding" : lowMem ? "closed by Android: low memory" : "native crash")
                     .append(" · ").append(x.getDescription()).append('\n')
                     .append("Home style: ").append(style.isEmpty() ? "default" : style).append(early ? " (early)" : "").append("\n\n");
             File jt = new File(ctx.getFilesDir(), JAVA_TRACE);
             if (jt.isFile() && Math.abs(jt.lastModified() - x.getTimestamp()) < 120_000) {
                 sb.append(new String(java.nio.file.Files.readAllBytes(jt.toPath()), StandardCharsets.UTF_8)).append('\n');
             }
-            if (r != ApplicationExitInfo.REASON_CRASH) {
+            if (r == ApplicationExitInfo.REASON_CRASH_NATIVE || r == ApplicationExitInfo.REASON_ANR) {
                 try (InputStream in = x.getTraceInputStream()) {
                     if (in != null) {
                         byte[] buf = new byte[200_000];
@@ -117,6 +124,7 @@ final class CrashGuard {
                     break;  // the app's own folder only when the card could not be written
                 } catch (Throwable ignored) {
                 }
+            }
             }
             if (early && !style.isEmpty()) {
                 prefs.edit().remove("homeStyle").commit();

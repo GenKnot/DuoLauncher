@@ -65,6 +65,22 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- the home of the second screen while this is the home app: Android puts it there at boot and whenever the
+             launcher is not in front, instead of the system's own second-screen app drawer -->
+        <activity
+            android:name=".LowerHome"
+            android:taskAffinity="com.duo.launcher.lowerhome"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.SECONDARY_HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <!-- "Add to home screen" from other apps (Winlator, DroidDeck, a browser) while this is the home screen -->
         <activity
             android:name=".PinShortcut"

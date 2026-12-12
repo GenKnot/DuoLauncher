@@ -36,6 +36,11 @@ final class HeroView extends View {
 
     int mode() { return mode; }
 
+    /** Told when what is shown changes kind (a logo arriving, say), so the screen can lay itself out again. */
+    Runnable onMode;
+    /** A logo sits at the lower left of this view rather than in its middle (the PSP style's game page). */
+    boolean logoBottom;
+
     void clear() { set(NONE, null, null); }
 
     void setBitmap(int mode, Bitmap b) { set(mode, b, null); }
@@ -49,12 +54,14 @@ final class HeroView extends View {
     }
 
     private void set(int m, Bitmap b, Drawable d) {
+        boolean changed = mode != m;
         mode = m;
         bmp = b;
         drawable = d;
         shadow = null;
         if (m == LOGO && b != null) makeShadow(b);
         invalidate();
+        if (changed && onMode != null) onMode.run();
     }
 
     /** Blurred alpha silhouette of the logo, computed at reduced size. */
@@ -65,19 +72,37 @@ final class HeroView extends View {
         bp.setMaskFilter(new BlurMaskFilter(10, BlurMaskFilter.Blur.NORMAL));
         int[] off = new int[2];
         shadow = small.extractAlpha(bp, off);
+        darkLogo = brightness(small) < 80;
         shadowOx = off[0];
         shadowOy = off[1];
         shadowScale = s;
     }
 
     private float shadowScale = 1;
+    /** The logo is dark itself (navy, black): a dark shadow would sink it into a dark background, so it glows instead. */
+    private boolean darkLogo;
+
+    /** Average brightness of the visible pixels, 0 to 255 (a sample of them; 255 when nothing is visible). */
+    private static int brightness(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight(), step = Math.max(1, Math.max(w, h) / 64);
+        long sum = 0, n = 0;
+        for (int y = 0; y < h; y += step)
+            for (int x = 0; x < w; x += step) {
+                int c = b.getPixel(x, y);
+                if ((c >>> 24) < 160) continue;
+                sum += ((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255);
+                n++;
+            }
+        return n == 0 ? 255 : (int) (sum / 10 / n);
+    }
 
     /** Fit the content into the view, centred, leaving room for shadows. */
     private void fit(float bw, float bh, float margin) {
         float w = getWidth() - margin * 2, h = getHeight() - margin * 2;
         float k = Math.min(w / bw, h / bh);
         float dw = bw * k, dh = bh * k;
-        r.set((getWidth() - dw) / 2, (getHeight() - dh) / 2, (getWidth() + dw) / 2, (getHeight() + dh) / 2);
+        if (logoBottom && mode == LOGO) r.set((getWidth() - dw) / 2, getHeight() - margin - dh, (getWidth() + dw) / 2, getHeight() - margin);
+        else r.set((getWidth() - dw) / 2, (getHeight() - dh) / 2, (getWidth() + dw) / 2, (getHeight() + dh) / 2);
     }
 
     @Override protected void onDraw(Canvas c) {
@@ -97,12 +122,14 @@ final class HeroView extends View {
                 if (shadow != null) {
                     float k = r.width() / bmp.getWidth() / shadowScale;
                     c.save();
-                    c.translate(r.left + shadowOx * k, r.top + shadowOy * k + 14 * u);
+                    // a dark logo gets a soft light glow round it instead of a shadow under it
+                    c.translate(r.left + shadowOx * k, r.top + shadowOy * k + (darkLogo ? 0 : 14 * u));
                     c.scale(k, k);
-                    p.setColor(0x99000000);
+                    p.setColor(darkLogo ? 0xB3FFFFFF : 0x99000000);
                     c.drawBitmap(shadow, 0, 0, p);
                     c.restore();
                 }
+                p.setAlpha(255);   // the shadow's alpha would wash the logo out
                 src.set(0, 0, bmp.getWidth(), bmp.getHeight());
                 c.drawBitmap(bmp, src, r, p);
                 break;
