@@ -100,6 +100,9 @@ final class Icons {
 
     Bitmap tile(Library.Game g, Runnable done) { return get("tile:" + g.key(), () -> loadTile(g), done); }
 
+    /** Whether the game's tile was looked for and has no picture at all. */
+    boolean tileMissing(Library.Game g) { return missing.contains("tile:" + g.key()); }
+
     /** The game's tile picture, loaded right here if it is not in memory yet (for a background thread). */
     Bitmap tileNow(Library.Game g) {
         Bitmap b = mem.get("tile:" + g.key());

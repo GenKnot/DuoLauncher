@@ -105,6 +105,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     private android.content.BroadcastReceiver cardMounted;
 
     @Override protected void onDestroy() {
+        if (updateDone != null) { try { unregisterReceiver(updateDone); } catch (IllegalArgumentException ignored) { } updateDone = null; }
         if (cardMounted != null) {
             try { unregisterReceiver(cardMounted); } catch (IllegalArgumentException ignored) { }
             cardMounted = null;
@@ -163,6 +164,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         TopView.wifiRight = prefs.getBoolean("wifiRight", false);
         Icons.romIconTile = prefs.getBoolean("romIconTile", true);
         Icons.tileFit = prefs.getInt("tileFit", 3);
+        // a player who set the launcher up before (chose a language) is told once that the icons changed
+        if (!prefs.contains("iconsTold")) prefs.edit().putBoolean("iconsTold", !prefs.contains("lang")).apply();
+        Theme.setClassicIcons(prefs.getBoolean("classicIcons", false));
         applyVideoVolume();
         loadArtSources();
         hiddenGames.addAll(prefs.getStringSet("hiddenGames", new HashSet<>()));
@@ -264,6 +268,12 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (lib != null && !shortcutKeys(lib).equals(pinnedKeys())) { quietScan = true; load(); }   // a shortcut was added or removed
         hideBars();
         applyDisplayMode();
+        // back from allowing installs from this app: the downloaded update goes on
+        if (updateWaiting != null && getPackageManager().canRequestPackageInstalls()) {
+            File f = updateWaiting;
+            updateWaiting = null;   // once: onResume can come twice in a row
+            main.postDelayed(() -> installUpdate(f), 500);
+        }
         // an emulator that ignored the screen it was given covered this window instead: back to normal
         if (gameElsewhere && GameHost.gameOnTop()) {
             // back from an app opened here while the game still runs on the other screen: the shelf (or the black
@@ -499,7 +509,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         };
         pres.show();
         fillNewShelf();
-        if (lib != null) maybeAskScreens();
+        if (lib != null) { maybeAskScreens(); maybeTellIcons(); }
     }
 
     /**
@@ -559,6 +569,33 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
      * Asks once, outside the welcome guide, whether the screens are the right way round: only on handhelds where
      * that was guessed (an update on an RG DS, say), never on a Duo, and not while another question is on screen.
      */
+    /**
+     * Once, after updating from a version with the earlier cute icons: they are now the realistic ones, and the old
+     * ones are one switch away. A first install is not told (it never saw the old ones).
+     */
+    private void maybeTellIcons() {
+        if (pres == null || shelf == null || guideStep >= 0 || shelfState.menu != null
+                || !prefs.contains("lang") || prefs.getBoolean("iconsTold", true)) return;
+        // marked as told the moment it shows: however it is left (Home, a game, the app closed) it never comes back
+        prefs.edit().putBoolean("iconsTold", true).apply();
+        ShelfView.Menu m = new ShelfView.Menu(t(S.ICONS_CHANGED), null);
+        top.showMessage(t(S.ICONS_CHANGED_TEXT));
+        Runnable done = () -> {
+            shelf.closeMenu();
+            onFocus(shelf.selected());
+        };
+        m.add(t(S.ICONS_OK), false, done);
+        m.add(t(S.ICONS_GO_CLASSIC), false, () -> {
+            prefs.edit().putBoolean("classicIcons", true).apply();
+            Theme.setClassicIcons(true);
+            shelf.refresh();
+            top.invalidate();
+            done.run();
+        }).hint(t(S.H_ICON_STYLE));
+        m.onBack = done;
+        shelf.showMenu(m);
+    }
+
     private void maybeAskScreens() {
         if (!screensGuessed || pres == null || shelf == null || guideStep >= 0 || shelfState.menu != null
                 || !prefs.contains("lang") || prefs.getBoolean("screensAsked", false)) return;
@@ -772,7 +809,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         }
         // not again while the guide or the restore offer is already on screen (a rescan lands here too)
         if (!prefs.contains("lang") && guideStep < 0) showGuide(G_LANG);
-        else if (prefs.contains("lang") && guideStep < 0) { maybeAskScreens(); maybeReportReady(); }
+        else if (prefs.contains("lang") && guideStep < 0) { maybeAskScreens(); maybeTellIcons(); maybeReportReady(); }
     }
 
     private List<String> folders() {
@@ -918,7 +955,11 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (pres != null) { try { pres.dismiss(); } catch (RuntimeException ignored) { } pres = null; if (!swapped) shelf = null; }
         if (shelf != null && shelfState.menu != null) shelf.closeMenu();
         boolean useHere = elsewhereMode().equals("launcher");
-        if (useHere) shelfHere();
+        if (useHere) {
+            shelfHere();
+            // the game just started leads 继续游玩 on the screen left free
+            if (shelf != null && lib != null) shelf.setRecent(recentGames());
+        }
         main.removeCallbacks(copyTick);
         stopBanner();
         main.removeCallbacks(idleCheck);
@@ -930,6 +971,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (top != null) { top.reset(); top.pauseTick(); }
         stopRepeat();
         if (useHere) {
+            // the gamepad follows the screen last touched, so it now plays the game and this screen looked frozen to
+            // players: say how to bring it here (the first few times only)
+            int told = prefs.getInt("padHintShown", 0);
+            if (told < 3) {
+                prefs.edit().putInt("padHintShown", told + 1).apply();
+                main.postDelayed(() -> { if (gameElsewhere) Toast.makeText(this, t(S.PAD_ON_GAME), Toast.LENGTH_LONG).show(); }, 1500);
+            }
             // left to the player; after a while untouched it goes black, so a still picture cannot mark an OLED screen
             lastInput = SystemClock.uptimeMillis();
             main.removeCallbacks(elsewhereIdle);
@@ -1556,6 +1604,16 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             look.labels.set(romRow, romIconLabel());
             shelf.invalidate();
         }).hint(t(S.H_ROM_ICON_TILE));
+        // the realistic console, tool and genre icons, or the earlier rounded ones
+        int iconRow = look.labels.size();
+        look.add(iconStyleLabel(), false, () -> {
+            boolean classic = !prefs.getBoolean("classicIcons", false);
+            prefs.edit().putBoolean("classicIcons", classic).apply();
+            Theme.setClassicIcons(classic);
+            look.labels.set(iconRow, iconStyleLabel());
+            shelf.refresh();
+            top.invalidate();
+        }).hint(t(S.H_ICON_STYLE));
         int footRow = look.labels.size();
         look.add(footerLabel(), false, () -> showFooterMenu(look, footRow, 0)).hint(t(S.H_FOOTER_BAR));
         boolean video = prefs.getBoolean("videoPreview", true);
@@ -1905,26 +1963,15 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     private void checkForUpdate(boolean force, Runnable then) {
         if (!force && System.currentTimeMillis() - prefs.getLong("update.checked", 0) < 24L * 3600 * 1000) return;
         new Thread(() -> {
-            String tag = null;
-            java.net.HttpURLConnection con = null;
-            try {
-                con = (java.net.HttpURLConnection) new java.net.URL(RELEASES_API).openConnection();
-                con.setConnectTimeout(10000);
-                con.setReadTimeout(15000);
-                con.setRequestProperty("Accept", "application/vnd.github+json");
-                if (con.getResponseCode() == 200) {
-                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
-                    try (java.io.InputStream in = con.getInputStream()) { Backups.copy(in, b); }
-                    tag = new org.json.JSONObject(b.toString("UTF-8")).optString("tag_name", "").replaceFirst("^[vV]", "");
-                }
-            } catch (Exception ignored) {
-            } finally {
-                if (con != null) con.disconnect();
-            }
-            String found = tag;
+            // GitHub first, then mirrors that also reach it from mainland China
+            Updater.Release r = Updater.latest();
             main.post(() -> {
-                if (found != null && !found.isEmpty())
-                    prefs.edit().putString("update.tag", found).putLong("update.checked", System.currentTimeMillis()).apply();
+                if (r != null) {
+                    SharedPreferences.Editor e = prefs.edit().putString("update.tag", r.version).putLong("update.checked", System.currentTimeMillis())
+                            .putString("update.url", r.apkUrl);
+                    if (r.sha256 != null) e.putString("update.sha", r.sha256); else e.remove("update.sha");
+                    e.apply();
+                }
                 if (then != null) then.run();
             });
         }, "update-check").start();
@@ -1934,14 +1981,105 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         String newer = newerVersion();
         ShelfView.Menu m = new ShelfView.Menu("Duo Launcher " + versionName(), newer != null ? I18n.f(S.UPDATE_AVAILABLE, newer) : null);
         m.parent = shelfState.menu;
-        if (newer != null) m.add("⇣ " + I18n.f(S.DOWNLOAD_VERSION, newer), false, this::openReleasePage);
+        if (newer != null) {
+            int row = m.labels.size();
+            m.add("⇣ " + I18n.f(S.DOWNLOAD_VERSION, newer), false, () -> downloadUpdate(m, row, newer));
+        }
         m.add(t(S.CHECK_UPDATES), false, () -> checkForUpdate(true, () -> {
             String n = newerVersion();
             Toast.makeText(this, n != null ? I18n.f(S.UPDATE_AVAILABLE, n) : t(S.UP_TO_DATE), Toast.LENGTH_LONG).show();
             if (shelf != null) { shelf.closeMenu(); onSettings(); }
         }));
-        m.add("github.com/GenKnot/DuoLauncher", false, this::openReleasePage);
+        m.add(t(S.UPD_WEB) + " · github.com/GenKnot/DuoLauncher", false, this::openReleasePage);
         shelf.showMenu(m);
+    }
+
+    /** The downloaded update waiting for the player to allow installs from this app (Android asks once). */
+    private File updateWaiting;
+    private android.content.BroadcastReceiver updateDone;
+
+    /**
+     * Downloads the new version (GitHub, else a mirror reachable from mainland China), shows how far it is on the
+     * menu row, and opens Android's install window when it is complete and checked.
+     */
+    private void downloadUpdate(ShelfView.Menu m, int row, String version) {
+        if (Updater.busy) { Toast.makeText(this, t(S.UPD_BUSY), Toast.LENGTH_SHORT).show(); return; }
+        Updater.Release r = new Updater.Release();
+        r.version = version;
+        r.apkUrl = prefs.getString("update.url", "https://github.com/GenKnot/DuoLauncher/releases/download/v" + version + "/DuoLauncher.apk");
+        r.sha256 = prefs.getString("update.sha", null);
+        Updater.busy = true;
+        Updater.cancel = false;
+        String label = m.labels.get(row);
+        java.util.function.Consumer<String> show = text -> {
+            if (row < m.labels.size()) m.labels.set(row, text);
+            if (shelf != null) shelf.invalidate();
+        };
+        show.accept(I18n.f(S.UPD_DOWNLOADING, 0, "github.com"));
+        new Thread(() -> {
+            File f = null;
+            String err = null;
+            try {
+                f = Updater.download(this, r, (done, total, via) -> {
+                    int pct = total > 0 ? (int) Math.min(99, done * 100 / total) : 0;
+                    main.post(() -> show.accept(I18n.f(S.UPD_DOWNLOADING, pct, via)));
+                });
+            } catch (java.io.IOException e) {
+                err = e.getMessage();
+            }
+            File got = f;
+            String why = err;
+            main.post(() -> {
+                Updater.busy = false;
+                show.accept(label);
+                if (got == null) {
+                    Toast.makeText(this, t("checksum".equals(why) ? S.UPD_BAD_FILE : S.UPD_NET_FAILED), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                installUpdate(got);
+            });
+        }, "update-download").start();
+    }
+
+    private void installUpdate(File f) {
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            // Android asks once whether this app may install apps; back here, the install goes on by itself
+            updateWaiting = f;
+            Toast.makeText(this, t(S.UPD_ALLOW), Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException e) {
+                openReleasePage();
+            }
+            return;
+        }
+        updateWaiting = null;
+        if (updateDone == null) {
+            updateDone = new android.content.BroadcastReceiver() {
+                @Override public void onReceive(android.content.Context c, Intent i) {
+                    int st = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, android.content.pm.PackageInstaller.STATUS_FAILURE);
+                    if (st == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                        Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+                        if (confirm != null) {
+                            confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            try { startActivity(confirm); } catch (RuntimeException e) { openReleasePage(); }
+                        }
+                    } else if (st != android.content.pm.PackageInstaller.STATUS_SUCCESS && st != android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED) {
+                        String msg = i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE);
+                        Toast.makeText(MainActivity.this, I18n.f(S.UPD_INSTALL_FAILED, msg == null ? String.valueOf(st) : msg), Toast.LENGTH_LONG).show();
+                    }
+                }
+            };
+            registerReceiver(updateDone, new android.content.IntentFilter(Updater.ACTION_DONE),
+                    android.os.Build.VERSION.SDK_INT >= 33 ? RECEIVER_NOT_EXPORTED : 0);
+        }
+        try {
+            Toast.makeText(this, t(S.UPD_INSTALLING), Toast.LENGTH_LONG).show();
+            Updater.install(this, f);
+        } catch (Exception e) {
+            Toast.makeText(this, I18n.f(S.UPD_INSTALL_FAILED, e.getMessage()), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void openReleasePage() {
@@ -2234,6 +2372,10 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     private String gameLayoutLabel() {
         S[] names = {S.GAME_LAYOUT_SIDE, S.GAME_LAYOUT_POSTER, S.GAME_LAYOUT_CENTER};
         return t(S.GAME_LAYOUT) + "  ·  " + t(names[Math.max(0, Math.min(2, TopView.gameLayout))]);
+    }
+
+    private String iconStyleLabel() {
+        return t(S.ICON_STYLE) + "  ·  " + t(prefs.getBoolean("classicIcons", false) ? S.ICON_STYLE_CLASSIC : S.ICON_STYLE_NEW);
     }
 
     private String tileFitLabel() {
@@ -4327,19 +4469,35 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
      * The launcher's own icons to choose from for a console, folder, genre or home tool: the icon library first, then
      * the bundled console icons. The chosen one is saved as that item's own picture, so "reset to default" undoes it.
      */
+    /**
+     * Built-in pictures for a platform or folder, by set: the realistic icons, the earlier cute ones, the ones before
+     * those (kept so a picture a player liked is never lost), and the icon library. The one picked is copied, so it
+     * stays whichever set is in use later.
+     */
     private void showBuiltinIcons(ShelfView.Menu parent, Library.Platform p, Runnable done) {
         if (shelf == null) return;
-        List<String> paths = new ArrayList<>();
-        List<String> names = new ArrayList<>();
+        ShelfView.Menu m = new ShelfView.Menu(t(S.BUILTIN_ICONS), p.title());
+        m.parent = parent;
+        String[][] sets = {{"consoles", t(S.ICONS_SET_NEW)}, {"consoles_classic", t(S.ICONS_SET_CLASSIC)}, {"consoles_old", t(S.ICONS_SET_OLDER)}};
+        for (String[] set : sets) {
+            List<String> paths = IconLibrary.inFolder(this, set[0]);
+            if (paths.isEmpty()) continue;
+            List<String> names = new ArrayList<>();
+            for (String x : paths) names.add(IconLibrary.label(x));
+            m.add(set[1] + "  ·  " + paths.size(), false, () -> showIconSet(m, p, set[1], paths, names, done));
+        }
+        List<String> lib = new ArrayList<>(), libNames = new ArrayList<>();
         for (int i = 0; i < IconLibrary.ICONS.length; i++) {
-            paths.add("library/" + IconLibrary.ICONS[i][0] + ".webp");
-            names.add(IconLibrary.name(i));
+            lib.add("library/" + IconLibrary.ICONS[i][0] + ".webp");
+            libNames.add(IconLibrary.name(i));
         }
-        for (String c : IconLibrary.consoles(this)) {
-            paths.add(c);
-            names.add(c.substring("consoles/".length(), c.length() - 4).toUpperCase(Locale.ROOT));
-        }
-        ShelfView.Menu m = new ShelfView.Menu(t(S.BUILTIN_ICONS), I18n.f(S.BUILTIN_ICONS_SUB, paths.size()));
+        m.add(t(S.ICONS_SET_LIBRARY) + "  ·  " + lib.size(), false, () -> showIconSet(m, p, t(S.ICONS_SET_LIBRARY), lib, libNames, done));
+        shelf.showMenu(m);
+    }
+
+    private void showIconSet(ShelfView.Menu parent, Library.Platform p, String title, List<String> paths, List<String> names, Runnable done) {
+        if (shelf == null) return;
+        ShelfView.Menu m = new ShelfView.Menu(title, I18n.f(S.BUILTIN_ICONS_SUB, paths.size()));
         m.parent = parent;
         for (int i = 0; i < paths.size(); i++) {
             String path = paths.get(i);
@@ -7407,7 +7565,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             Sources.origin.clear();
             int n = st.download();
             boolean offline = Cheats.netFailed;
-            if (n <= 0) return () -> Toast.makeText(this, n == -2 ? t(S.WRITE_FAILED) : n < 0 ? t(offline ? S.CHEATS_NET_FAILED : S.CHEATS_NOT_IN_DB)
+            // nothing new and a download failed (no network): say so, rather than "0 added" as if the game had none
+            if (n <= 0) return () -> Toast.makeText(this, n == -2 ? t(S.WRITE_FAILED) : n < 0 || offline ? t(offline ? S.CHEATS_NET_FAILED : S.CHEATS_NOT_IN_DB)
                     : I18n.f(S.CHEATS_ADDED, 0), Toast.LENGTH_LONG).show();
             java.util.Set<String> had = new java.util.HashSet<>();
             for (Cheats.Cheat c : before) had.add(c.name);

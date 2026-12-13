@@ -90,7 +90,7 @@ final class RaCheats {
             Cheats.Cheat c = byIndex.get(i);
             if (c == null) { c = new Cheats.Cheat(); c.name = ""; byIndex.put(i, c); }
             String k = m.group(2), v = m.group(3).replace("\\\"", "\"");
-            if (k.equals("desc")) c.name = v;
+            if (k.equals("desc")) c.name = tidy(v);
             else if (k.equals("enable")) c.enabled = v.equalsIgnoreCase("true");
             else if (k.startsWith("note")) c.lines.add("*" + v);
             else c.props.put(k, v);
@@ -214,7 +214,7 @@ final class RaCheats {
             org.json.JSONArray codes = new org.json.JSONObject(text).getJSONArray("codes");
             for (int i = 0; i < codes.length(); i++) {
                 org.json.JSONObject o = codes.getJSONObject(i);
-                String name = o.optString("title").trim(), cb = o.optString("code").trim();
+                String name = tidy(o.optString("title")), cb = o.optString("code").trim();
                 if (name.isEmpty() || cb.isEmpty()) continue;
                 Cheats.Cheat c = new Cheats.Cheat();
                 c.name = name;
@@ -225,6 +225,14 @@ final class RaCheats {
         } catch (org.json.JSONException ignored) {
         }
         return out;
+    }
+
+    /**
+     * A cheat's name without the format tag SuperFW puts in front of its titles ("direct_v1 生命" is shown as "生命");
+     * cheat files written by older versions still have it, so it is taken off on reading too.
+     */
+    static String tidy(String name) {
+        return name.trim().replaceFirst("^direct_v\\d+\\s*", "");
     }
 
     /** The cheat store for one game started through RetroArch. */

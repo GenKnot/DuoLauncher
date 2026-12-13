@@ -389,7 +389,7 @@ final class WiiLook {
     /** A frosted pane of the glass style: see-through, a soft shadow, a bright rim lit from above and a top sheen. */
     static void pane(Canvas c, Paint p, RectF r, float rad, float u) {
         // small pills (labels, the path) keep a frosted fill: over a tile, clear glass would show the wallpaper, not the tile
-        if (clear && Math.min(r.width(), r.height()) > 56 * u) { clearPane(c, p, r, rad, u); return; }
+        if (clearGlass() && Math.min(r.width(), r.height()) > 56 * u) { clearPane(c, p, r, rad, u); return; }
         boolean dk = Palette.dark;
         p.setShadowLayer(14 * u, 0, 5 * u, dk ? 0x55000000 : 0x1F3B2F7A);
         p.setColor(dk ? 0x5C2A3256 : 0x80FFFFFF);

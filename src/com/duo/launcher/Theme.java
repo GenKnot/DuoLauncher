@@ -343,6 +343,17 @@ final class Theme {
         return font != null ? font : Typeface.DEFAULT;
     }
 
+    /** The earlier rounded "cute" console, tool and genre icons (assets/consoles_classic) instead of the realistic ones. */
+    static volatile boolean classicIcons;
+
+    /** Switches between the realistic and the classic icon set; pictures are read again when next drawn. */
+    static void setClassicIcons(boolean on) {
+        if (classicIcons == on) return;
+        classicIcons = on;
+        cache.clear();
+        absent.clear();
+    }
+
     /** Opens a bundled asset, or the theme's file of the same path (also .jpg for .png and the other way round). */
     private static InputStream open(String path) throws IOException {
         if (pack != null) {
@@ -350,6 +361,12 @@ final class Theme {
             for (String p : new String[]{path, base + ".png", base + ".jpg", base + ".webp"}) {
                 File f = new File(pack, p);
                 if (f.isFile()) return new java.io.FileInputStream(f);
+            }
+        }
+        if (classicIcons && path.startsWith("consoles/") && path.endsWith(".png")) {
+            try {
+                return assets.open("consoles_classic/" + path.substring(9, path.length() - 4) + ".webp");
+            } catch (IOException ignored) {
             }
         }
         return assets.open(path);

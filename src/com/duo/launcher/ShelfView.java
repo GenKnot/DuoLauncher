@@ -1354,6 +1354,9 @@ final class ShelfView extends View {
                     em.add(door(t(S.EMU_OTHER_APP)), false, () -> listener.onPickEmulatorApp(o, em)).hint(t(S.H_EMU_OTHER_APP));
                     showMenu(em);
                 }).hint(t(S.H_PLATFORM_EMULATOR));
+            }
+            if (!pl.system.equals("SHORTCUTS")) {
+                // Android games and apps open on a chosen screen too (a video app below, a game above)
                 String scr = listener.screenLabel(pl);
                 if (scr != null) m.add(door(t(S.GAME_SCREEN) + "  ·  " + scr), false, () -> listener.onPickScreen(pl, m)).hint(t(S.H_GAME_SCREEN));
             }
@@ -1419,6 +1422,8 @@ final class ShelfView extends View {
                 em.add(door(t(S.EMU_OTHER_APP)), false, () -> listener.onPickEmulatorApp(g, em)).hint(t(S.H_EMU_OTHER_APP));
                 showMenu(em);
             }).hint(t(S.H_EMULATOR));
+        }
+        if (!unsorted && g.shortcutId() == null) {
             String scr = listener.screenLabel(g);
             if (scr != null) m.add(door(t(S.GAME_SCREEN) + "  ·  " + scr), false, () -> listener.onPickScreen(g, m)).hint(t(S.H_GAME_SCREEN));
         }
@@ -3041,13 +3046,18 @@ final class ShelfView extends View {
     private void drawFan(Canvas c, float rad, Library.Platform pl, int color, String label) {
         folderShape(c, rad, color);
         float w = r.width(), h = r.height();
-        // the first three games fanned out in the picture area
-        int n = Math.min(3, pl.games.size());
+        // the first three games with a picture fanned out in the picture area (games just copied over often have no
+        // cover yet, and three blank cards made the folder look empty); without enough pictures the first games as they are
+        java.util.List<Library.Game> fan = new java.util.ArrayList<>(3);
+        for (int i = 0; i < Math.min(24, pl.games.size()) && fan.size() < 3; i++)
+            if (!icons.tileMissing(pl.games.get(i))) fan.add(pl.games.get(i));
+        for (int i = 0; i < pl.games.size() && fan.size() < 3; i++) if (!fan.contains(pl.games.get(i))) fan.add(pl.games.get(i));
+        int n = fan.size();
         float s = h * (bare ? 0.42f : 0.36f), cx = r.left + w * (paged() ? 0.5f : 0.66f), cy = r.top + h * (icon ? 0.5f : bare ? 0.44f : 0.42f);
         float[] dx = {-0.42f, 0.42f, 0f}, rot = {-12, 12, 0};
         int[] order = n == 3 ? new int[]{2, 1, 0} : n == 2 ? new int[]{1, 0} : new int[]{0};
         for (int i : order) {
-            Bitmap b = icons.tile(pl.games.get(i), redraw);
+            Bitmap b = icons.tile(fan.get(i), redraw);
             int slot = n == 1 ? 2 : i == 0 ? 2 : i == 1 ? 0 : 1;
             c.save();
             c.translate(cx + dx[slot] * s, cy);
@@ -3067,7 +3077,7 @@ final class ShelfView extends View {
                 c.drawBitmap(b, src, r2, p);
             } else {
                 // no picture: the same coloured card with the first letters of the title as in the game grid
-                Library.Game g = pl.games.get(i);
+                Library.Game g = fan.get(i);
                 path.reset();
                 path.addRoundRect(r2, s * 0.16f, s * 0.16f, Path.Direction.CW);
                 c.clipPath(path);

@@ -67,12 +67,39 @@ final class IconLibrary {
     /** A small copy for a menu row (about 90 pixels across). */
     static Bitmap thumb(Context c, String path) {
         BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inSampleSize = path.startsWith("library/") ? 4 : 8;
+        // shrink to about 90 pixels whatever the picture's size (the icon sets differ)
+        o.inJustDecodeBounds = true;
+        try (InputStream in = c.getAssets().open(path)) { BitmapFactory.decodeStream(in, null, o); } catch (IOException e) { return null; }
+        int big = Math.max(o.outWidth, o.outHeight), n = 1;
+        while (big / (n * 2) >= 90) n *= 2;
+        o = new BitmapFactory.Options();
+        o.inSampleSize = n;
         try (InputStream in = c.getAssets().open(path)) {
             return BitmapFactory.decodeStream(in, null, o);
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /**
+     * Every picture of one bundled icon set, as "<dir>/<file>": the realistic set (consoles), the earlier cute one
+     * (consoles_classic) or the ones before that (consoles_old), tools and genres included.
+     */
+    static List<String> inFolder(Context c, String dir) {
+        List<String> out = new ArrayList<>();
+        try {
+            String[] all = c.getAssets().list(dir);
+            if (all == null) return out;
+            java.util.Arrays.sort(all);
+            for (String f : all) if (f.endsWith(".png") || f.endsWith(".webp")) out.add(dir + "/" + f);
+        } catch (IOException ignored) { }
+        return out;
+    }
+
+    /** "consoles_old/random-2.webp" -> "RANDOM 2", for a menu row. */
+    static String label(String path) {
+        String n = path.substring(path.lastIndexOf('/') + 1).replaceAll("\\.(png|webp)$", "");
+        return n.replace('-', ' ').toUpperCase(java.util.Locale.ROOT);
     }
 
     /** The bundled console icons (assets/consoles), as "consoles/<name>.png", tools and genres left out. */

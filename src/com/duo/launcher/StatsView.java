@@ -199,7 +199,7 @@ final class StatsView extends View {
         if (s == null) return;
         int title = Palette.topTitle(), sub = Palette.topText(), accent = Palette.accent();
         int card = Palette.dark ? 0xEE1E2530 : 0xF5FFFFFF;
-        if (s.report != null) { painter.draw(c, w, s.report, s.page); return; }
+        if (s.report != null) { report(c, w); return; }
         c.save();
         c.translate(0, oy);
         drawPages(c, u, title, sub, accent, card);
@@ -218,7 +218,7 @@ final class StatsView extends View {
         p.setShader(null);
         p.setStyle(Paint.Style.FILL);
         p.setAlpha(255);
-        if (s != null && s.report != null) painter.draw(c, w, s.report, s.page);
+        if (s != null && s.report != null) report(c, w);
         else if (s != null) {
             int title = look == HANDHELD ? HandheldLook.ink() : WiiLook.ink(), sub = look == HANDHELD ? HandheldLook.ink2() : WiiLook.ink2();
             int accent = look == HANDHELD ? Palette.accent() : WiiLook.accent();
@@ -228,6 +228,16 @@ final class StatsView extends View {
             c.restore();
         }
         if (!ShelfView.lite) postInvalidateDelayed(33);
+    }
+
+    /** A report page is laid out 16:9; on a taller upper screen (4:3, as on the RG DS) it sits in the middle
+     * instead of filling only the top. */
+    private void report(Canvas c, float w) {
+        float dy = Math.max(0, (getHeight() - w * 1080f / 1920f) / 2f);
+        c.save();
+        c.translate(0, dy);
+        painter.draw(c, w, s.report, s.page);
+        c.restore();
     }
 
     private int crossFrom;
@@ -241,7 +251,7 @@ final class StatsView extends View {
         CrossLook.background(c, p, w, h, crossFrom);
         CrossLook.ribbon(c, p, ribbon, w, h, u * 1.4f, h * 0.68f, h * 0.11f);
         painter.look = 3;
-        if (s != null && s.report != null) painter.draw(c, w, s.report, s.page);
+        if (s != null && s.report != null) report(c, w);
         else if (s != null) { c.save(); c.translate(0, oy); drawPages(c, u, 0xFFFFFFFF, 0xC8FFFFFF, 0xFFFFFFFF, 0); c.restore(); }
         if (!ShelfView.lite) postInvalidateDelayed(crossFrom != target ? 16 : 50);
     }
