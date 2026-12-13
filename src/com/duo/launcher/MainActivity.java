@@ -130,6 +130,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         // emulators such as DraStic take plain file paths in extras; allow file:// data too
         StrictMode.setVmPolicy(new StrictMode.VmPolicy.Builder().build());
         prefs = getSharedPreferences("duo", MODE_PRIVATE);
+        // a fresh install has the welcome guide; only an update is told what is new
+        if (!prefs.contains("lang") && !prefs.contains("newsSeen")) prefs.edit().putInt("newsSeen", NEWS).apply();
         // names of apps chosen by hand as emulators, for the menus
         for (java.util.Map.Entry<String, ?> e : prefs.getAll().entrySet())
             if (e.getKey().startsWith("appname:") && e.getValue() instanceof String) Library.nameApp(e.getKey().substring(8), (String) e.getValue());
@@ -149,6 +151,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         shelfState.tilePad = prefs.getInt("tilePad", 0);
         shelfState.zoom = Math.max(0, Math.min(ShelfView.ZOOM.length - 1, prefs.getInt("gridZoom", ShelfView.ZOOM_DEFAULT)));
         ShelfView.gridRows = Math.max(0, Math.min(8, prefs.getInt("gridRows", 0)));
+        ShelfView.homeCols = Math.max(0, Math.min(12, prefs.getInt("homeCols", 0)));
+        ShelfView.gameCols = Math.max(0, Math.min(12, prefs.getInt("gridCols", 0)));
         ShelfView.gameNames = prefs.getBoolean("gameNames", false);
         loadFooter();
         shelfState.startKey = prefs.getInt("startKey", 0);
@@ -167,6 +171,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         // a player who set the launcher up before (chose a language) is told once that the icons changed
         if (!prefs.contains("iconsTold")) prefs.edit().putBoolean("iconsTold", !prefs.contains("lang")).apply();
         Theme.setClassicIcons(prefs.getBoolean("classicIcons", false));
+        Theme.classicLogo = prefs.getBoolean("classicLogo", false);
+        applyAppIcon();
         applyVideoVolume();
         loadArtSources();
         hiddenGames.addAll(prefs.getStringSet("hiddenGames", new HashSet<>()));
@@ -293,6 +299,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (gameElsewhere) {
             // the emulator ignored the screen it was given and covered this window instead: back to normal
             gameElsewhere = false;
+            giveHostBack();
             GameHost.close();
             main.removeCallbacks(dimNote);
             main.removeCallbacks(elsewhereIdle);
@@ -375,7 +382,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         // emulators drive the second screen themselves
         // (with the screens swapped the shelf is in this window, not the second one: take it out before forgetting it)
         if (pres != null) { pres.dismiss(); pres = null; if (!swapped) shelf = null; }
-        if (swapped && shelf != null) { host.removeView(shelf); shelf = null; }
+        // ...unless the companion page holds this window's content for the game's length ("照常使用" on a handheld
+        // whose main screen is the lower one, the RG DS): the launcher there is what the player uses meanwhile
+        if (swapped && shelf != null && !(companion != null && elsewhereMode().equals("launcher"))) { host.removeView(shelf); shelf = null; }
         getSystemService(DisplayManager.class).unregisterDisplayListener(displays);
         super.onPause();
     }
@@ -461,10 +470,16 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }
         }
         if (target == null) {
-            Toast.makeText(this, t(S.NO_SECOND_SCREEN), Toast.LENGTH_LONG).show();
+            // on the second screen and moving back to the main one (opened from the lower screen's app list): both
+            // screens are there, the move just is not done yet; the retries above set them up. Only a window on the
+            // main screen with no other screen at all means a one-screen device.
+            if (mine == null || mine.getDisplayId() == Display.DEFAULT_DISPLAY) Toast.makeText(this, t(S.NO_SECOND_SCREEN), Toast.LENGTH_LONG).show();
             return;
         }
         swapped = mine != null && shelfInThisWindow(mine, target);
+        // the upper screen's page on a screen smaller than the launcher's (a Duo with the screens swapped) keeps the
+        // upper screen's proportions; only a small screen beside one no bigger (an RG DS) has its words grown
+        TopView.bigBeside = mine != null && areaOf(swapped ? target : mine) < areaOf(swapped ? mine : target);
         if (swapped) {
             if (top.getParent() != null) ((android.view.ViewGroup) top.getParent()).removeView(top);
             if (shelf != null && shelf.getParent() != host) shelf = null;
@@ -509,7 +524,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         };
         pres.show();
         fillNewShelf();
-        if (lib != null) { maybeAskScreens(); maybeTellIcons(); }
+        if (lib != null) { maybeAskScreens(); maybeTellIcons(); maybeReopenLogo(); maybeShowNews(); }
     }
 
     /**
@@ -583,6 +598,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         Runnable done = () -> {
             shelf.closeMenu();
             onFocus(shelf.selected());
+            maybeShowNews();   // an update from before 1.8.4: what else is new comes straight after, not next time
         };
         m.add(t(S.ICONS_OK), false, done);
         m.add(t(S.ICONS_GO_CLASSIC), false, () -> {
@@ -594,6 +610,59 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         }).hint(t(S.H_ICON_STYLE));
         m.onBack = done;
         shelf.showMenu(m);
+    }
+
+    /** The release whose news {@link #showNews} tells; raise it with each release that has news worth a look. */
+    private static final int NEWS = 185;
+
+    /**
+     * After an update, once: "Duo Launcher has been updated, see what's new?" on both screens. Skipping, B, Home or
+     * the app closing all count as seen; it never repeats for the same release, and Settings › Updates turns it off.
+     */
+    private void maybeShowNews() {
+        if (pres == null || shelf == null || guideStep >= 0 || shelfState.menu != null || !prefs.contains("lang")
+                || prefs.getInt("newsSeen", 0) >= NEWS || !prefs.getBoolean("newsOn", true)) return;
+        prefs.edit().putInt("newsSeen", NEWS).apply();
+        ShelfView.Menu m = new ShelfView.Menu(t(S.NEWS_ASK_TITLE), null);
+        top.showMessage(t(S.NEWS_ASK));
+        Runnable done = () -> {
+            shelf.closeMenu();
+            onFocus(shelf.selected());
+        };
+        m.add(t(S.NEWS_SEE), false, this::showNews);
+        m.add(t(S.NEWS_SKIP), false, done);
+        m.add(t(S.NEWS_NEVER), false, () -> { prefs.edit().putBoolean("newsOn", false).apply(); done.run(); }).hint(t(S.H_NEWS_SETTING));
+        m.onBack = done;
+        shelf.showMenu(m);
+    }
+
+    /** What is new, one line each; the line under the list says where to find the chosen one. */
+    private void showNews() {
+        if (shelf == null) return;
+        ShelfView.Menu m = new ShelfView.Menu(t(S.NEWS_TITLE) + " · " + versionName(), null);
+        // opened from Settings it goes back there; from the offer after an update it closes
+        ShelfView.Menu from = guideFrom(shelfState.menu);
+        m.parent = from;
+        Runnable done = from != null ? () -> { shelf.showMenu(from.page != null ? from.page : from); top.showMessage(settingsStatus()); } : () -> {
+            shelf.closeMenu();
+            onFocus(shelf.selected());
+        };
+        S[][] items = {
+                {S.N_COMPANION, S.H_N_COMPANION}, {S.N_SCREENOFF, S.H_N_SCREENOFF}, {S.N_LOGO, S.H_N_LOGO},
+                {S.N_HOMECOLS, S.H_N_HOMECOLS}, {S.N_LR, S.H_N_LR}, {S.N_GLASS, S.H_N_GLASS}, {S.N_SWAP, S.H_N_SWAP},
+        };
+        // the swap item is about two screens of different sizes (the Duo): left out where both are the same (RG DS)
+        if (!screensDiffer()) items = java.util.Arrays.copyOf(items, items.length - 1);
+        top.showMessage(t(items[0][1]));
+        for (S[] it : items) m.add("·  " + t(it[0]), false, () -> top.showMessage(t(it[1]))).hint(t(it[1]));
+        m.add(t(S.NEWS_DONE), false, done);
+        m.onBack = done;
+        shelf.showMenu(m);
+    }
+
+    /** The settings menu open now, or null (the offer after an update is no settings menu). */
+    private static ShelfView.Menu guideFrom(ShelfView.Menu m) {
+        return m != null && (m.isPage() || m.page != null) ? m : null;
     }
 
     private void maybeAskScreens() {
@@ -809,7 +878,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         }
         // not again while the guide or the restore offer is already on screen (a rescan lands here too)
         if (!prefs.contains("lang") && guideStep < 0) showGuide(G_LANG);
-        else if (prefs.contains("lang") && guideStep < 0) { maybeAskScreens(); maybeTellIcons(); maybeReportReady(); }
+        else if (prefs.contains("lang") && guideStep < 0) { maybeAskScreens(); maybeTellIcons(); maybeReopenLogo(); maybeShowNews(); maybeReportReady(); }
     }
 
     private List<String> folders() {
@@ -881,6 +950,18 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     /** The screen Android opens apps on (where this window is) is the upper one: true on the Duo, false on the RG DS. */
     private boolean mainIsUpper() { return !swapped; }
+
+    /** Whether the two screens differ in size (the Duo's), from this window's screen and the other one. */
+    private boolean screensDiffer() {
+        Display mine = windowDisplay(), other = secondDisplay();
+        return mine != null && other != null && areaOf(mine) != areaOf(other);
+    }
+
+    private static long areaOf(Display d) {
+        android.graphics.Point p = new android.graphics.Point();
+        d.getRealSize(p);
+        return (long) p.x * p.y;
+    }
 
     /** Where games open when neither they nor their console say: the general setting, else Android's main screen. */
     private boolean defaultUpper() {
@@ -1002,19 +1083,20 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     private void showGuidePage(Library.Game g) {
         if (elsewhereNote != null) return;
         if (g == null) { showElsewhereNote(false); return; }
-        float w = getResources().getDisplayMetrics().widthPixels;
+        float w = hereContext().getResources().getDisplayMetrics().widthPixels;
         int pad = (int) (w / 22);
         android.widget.LinearLayout col = new android.widget.LinearLayout(this);
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
         col.setPadding(pad, pad, pad, pad);
         android.widget.TextView head = new android.widget.TextView(this);
-        head.setTextColor(0xFFE8EAED);
+        // the page takes the launcher's own colours (light or dark, and a theme pack's), so it looks like part of it
+        head.setTextColor(Palette.text());
         head.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w / 26f);
         head.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         head.setText(t(S.HOW_TO) + " · " + g.title);
         col.addView(head);
         android.widget.TextView body = new android.widget.TextView(this);
-        body.setTextColor(0xFFBDC1C6);
+        body.setTextColor(Palette.text2());
         body.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w / 36f);
         body.setLineSpacing(0, 1.35f);
         body.setPadding(0, pad / 2, 0, pad / 2);
@@ -1028,11 +1110,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         java.util.function.BiConsumer<String, Runnable> button = (label, run) -> {
             android.widget.TextView b = new android.widget.TextView(this);
             b.setText(label);
-            b.setTextColor(0xFFFFFFFF);
-            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w / 40f);
-            b.setPadding(pad / 2, pad / 4, pad / 2, pad / 4);
+            // big, plain buttons a child can hit: the theme's card colour with its text, outlined in its accent
+            b.setTextColor(Palette.text());
+            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w / 34f);
+            b.setPadding(pad / 2, pad / 3, pad / 2, pad / 3);
             android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-            bg.setColor(0x40FFFFFF);
+            bg.setColor(Palette.card());
+            bg.setStroke(Math.max(2, (int) (w / 400)), Palette.accent());
             bg.setCornerRadius(w / 60f);
             b.setBackground(bg);
             b.setOnClickListener(v -> run.run());
@@ -1066,14 +1150,19 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             String url = I18n.index() <= 1 ? "https://search.bilibili.com/all?keyword=" + q : "https://www.youtube.com/results?search_query=" + q;
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        ActivityOptions.makeBasic().setLaunchDisplayId(windowDisplay().getDisplayId()).toBundle());
+                        ActivityOptions.makeBasic().setLaunchDisplayId(hereDisplayId()).toBundle());
             } catch (RuntimeException none) {
                 Toast.makeText(this, t(S.NO_BROWSER), Toast.LENGTH_LONG).show();
             }
         });
         if (Ai.from(prefs) != null) button.accept(t(S.ASK_AI), () -> companionAsk(g, body, scroll, col, row, w, pad));
+        // the screen goes black at once (an OLED pixel that is black is off); a touch brings the page back
+        button.accept(t(S.SCREEN_DARK), () -> { main.removeCallbacks(dimNote); dimNote.run(); });
         button.accept(t(S.GUIDE_DONE), this::leaveGameElsewhere);
-        col.addView(row);
+        android.widget.HorizontalScrollView rowScroll = new android.widget.HorizontalScrollView(this);
+        rowScroll.setHorizontalScrollBarEnabled(false);
+        rowScroll.addView(row);
+        col.addView(rowScroll);
         companionTalk.clear();
         main.removeCallbacks(companionShift);
         if (prefs.getBoolean("companionShift", true)) main.postDelayed(companionShift, 60_000);
@@ -1116,7 +1205,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             float a = page.getAlpha(), w = getWidth(), h = getHeight();
             if (a > 0.01f && w > 0 && h > 0) {
                 int layer = c.saveLayerAlpha(0, 0, w, h, Math.round(a * 255));
-                p.setShader(new android.graphics.LinearGradient(0, 0, w * 0.35f, h, 0xFF1B2D52, 0xFF070C18,
+                // the launcher's own background colours with a touch of its accent, light or dark as the player chose
+                p.setShader(new android.graphics.LinearGradient(0, 0, w * 0.35f, h,
+                        blendColor(Palette.shelfTop(), Palette.accent(), 0.12f), Palette.shelfBottom(),
                         android.graphics.Shader.TileMode.CLAMP));
                 c.drawRect(0, 0, w, h, p);
                 p.setShader(null);
@@ -1125,6 +1216,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }
             if (!ShelfView.lite) postInvalidateDelayed(a > 0.01f ? 66 : 500);
         }
+    }
+
+    private static int blendColor(int a, int b, float k) {
+        int r = Math.round(android.graphics.Color.red(a) * (1 - k) + android.graphics.Color.red(b) * k);
+        int g = Math.round(android.graphics.Color.green(a) * (1 - k) + android.graphics.Color.green(b) * k);
+        int bl = Math.round(android.graphics.Color.blue(a) * (1 - k) + android.graphics.Color.blue(b) * k);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
     }
 
     /** This game's questions and answers so far, sent along so a follow-up question makes sense. */
@@ -1154,15 +1252,15 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         ask.setGravity(android.view.Gravity.CENTER_VERTICAL);
         android.widget.EditText in = new android.widget.EditText(this);
         in.setHint(t(S.COMPANION_HINT));
-        in.setTextColor(0xFFE8EAED);
-        in.setHintTextColor(0xFF7A808A);
+        in.setTextColor(Palette.text());
+        in.setHintTextColor(Palette.text3());
         in.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w / 40f);
         in.setSingleLine(true);
         // the keyboard over the lower half only (not its full-screen editor), the question box being at the top
         in.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
                 | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
         android.graphics.drawable.GradientDrawable fieldBg = new android.graphics.drawable.GradientDrawable();
-        fieldBg.setColor(0xFF1C2230);
+        fieldBg.setColor(Palette.cardSoft());
         fieldBg.setCornerRadius(w / 60f);
         in.setBackground(fieldBg);
         in.setPadding(pad / 2, pad / 4, pad / 2, pad / 4);
@@ -1177,11 +1275,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         java.util.function.Function<String, android.widget.TextView> chip = label -> {
             android.widget.TextView b = new android.widget.TextView(this);
             b.setText(label);
-            b.setTextColor(0xFFFFFFFF);
-            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w / 40f);
-            b.setPadding(pad / 2, pad / 4, pad / 2, pad / 4);
+            // big, plain buttons a child can hit: the theme's card colour with its text, outlined in its accent
+            b.setTextColor(Palette.text());
+            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, w / 34f);
+            b.setPadding(pad / 2, pad / 3, pad / 2, pad / 3);
             android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-            bg.setColor(0x40FFFFFF);
+            bg.setColor(Palette.card());
+            bg.setStroke(Math.max(2, (int) (w / 400)), Palette.accent());
             bg.setCornerRadius(w / 60f);
             b.setBackground(bg);
             android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(-2, -2);
@@ -1267,7 +1367,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (shelf == null || shelf.getParent() != host) {
             if (top.getParent() != null) ((android.view.ViewGroup) top.getParent()).removeView(top);
             if (shelf != null && shelf.getParent() != null) ((android.view.ViewGroup) shelf.getParent()).removeView(shelf);
-            shelf = new ShelfView(this, shelfState, icons, this);
+            shelf = new ShelfView(hereContext(), shelfState, icons, this);
             host.addView(shelf, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
             fillNewShelf();
         }
@@ -1300,8 +1400,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         android.widget.TextView note = new android.widget.TextView(this);
         note.setTextColor(0xFF9AA0A6);
         note.setGravity(android.view.Gravity.CENTER);
-        note.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, getResources().getDisplayMetrics().widthPixels / 34f);
-        int pad = getResources().getDisplayMetrics().widthPixels / 12;
+        int wide = hereContext().getResources().getDisplayMetrics().widthPixels;
+        note.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, wide / 34f);
+        int pad = wide / 12;
         note.setPadding(pad, 0, pad, 0);
         note.setLineSpacing(0, 1.3f);
         boolean useHere = elsewhereMode().equals("launcher");
@@ -1357,6 +1458,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         // the player said so while the game still runs on the other screen: no "could not start" note for it
         boolean stillRunning = GameHost.gameOnTop();
         gameElsewhere = false;
+        boolean hadCompanion = companion != null;
+        giveHostBack();
         GameHost.close();
         main.removeCallbacks(dimNote);
         main.removeCallbacks(elsewhereIdle);
@@ -1376,6 +1479,14 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (shelf != null && lib != null) {
             shelf.setRecent(recentGames());
             if (shelfState.menu == null) onFocus(shelf.selected());
+        }
+        // left from the companion page while the game still runs: the launcher comes back over it, as on the other screen
+        if (hadCompanion && stillRunning) {
+            try {
+                startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                        ActivityOptions.makeBasic().setLaunchDisplayId(hereDisplayId()).toBundle());
+            } catch (RuntimeException ignored) {
+            }
         }
     }
 
@@ -1446,6 +1557,15 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                     if (top != null) top.invalidate();
                     onSettings();
                 }).hint(t(S.H_GLASS_CLEAR));
+                if (clearOn) {
+                    boolean iconsOn = WiiLook.clearIcons;
+                    look.toggle(t(S.GLASS_CLEAR_ICONS), iconsOn, () -> {
+                        prefs.edit().putBoolean("glassClearIcons", !iconsOn).apply();
+                        WiiLook.clearIcons = !iconsOn;
+                        if (shelf != null) shelf.invalidate();
+                        onSettings();
+                    }).hint(t(S.H_GLASS_CLEAR_ICONS));
+                }
                 boolean flowOn = WiiLook.flow;
                 look.toggle(t(S.GLASS_FLOW), flowOn, () -> {
                     prefs.edit().putBoolean("glassFlow", !flowOn).apply();
@@ -1500,7 +1620,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }).hint(t(S.H_CROSS_WINDOW));
         }
         look.add(t(S.APPEARANCE), false, () -> showAppearanceMenu(look));
-        look.add(t(S.OWN_LOGO) + "  ·  " + t(Theme.isCustom(Theme.LOGO, Theme.CONSOLE) ? S.LOWER_BG_OWN : S.DEFAULT), false, () -> showLogoMenu(look))
+        look.add(t(S.OWN_LOGO) + "  ·  " + t(Theme.isCustom(Theme.LOGO, Theme.CONSOLE) ? S.LOWER_BG_OWN : Theme.classicLogo ? S.LOGO_CLASSIC : S.DEFAULT), false, () -> showLogoMenu(look))
                 .hint(t(S.H_OWN_LOGO));
         look.add(t(S.LOWER_BG) + "  ·  " + t(Theme.isCustom(Theme.LOWER, Theme.BACKGROUND) || Theme.isCustom(Theme.LOWER, Theme.BACKGROUND_DARK) ? S.LOWER_BG_OWN : S.DEFAULT),
                 false, () -> showLowerBgMenu(look)).hint(t(S.H_LOWER_BG));
@@ -1775,9 +1895,17 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             I18n.brief = !briefOn;
             onSettings();
         }).hint(t(S.H_BRIEF_HINTS));
+        // the "what's new" offer after an update, and that list again for whoever skipped it
+        boolean newsOn = prefs.getBoolean("newsOn", true);
+        sys.toggle(t(S.NEWS_SETTING), newsOn, () -> {
+            prefs.edit().putBoolean("newsOn", !newsOn).apply();
+            onSettings();
+        }).hint(t(S.H_NEWS_SETTING));
+        sys.add(t(S.NEWS_TITLE) + "  ·  " + versionName(), false, this::showNews);
         if (tips && anyTipSeen()) sys.add(t(S.TIPS_AGAIN), false, () -> {
             SharedPreferences.Editor e = prefs.edit();
             for (String k : prefs.getAll().keySet()) if (k.startsWith("tip.")) e.remove(k);
+            e.remove("newsSeen");   // the "what's new" offer comes back too, next time the launcher opens
             e.apply();
             Toast.makeText(this, t(S.TIPS_RESET), Toast.LENGTH_SHORT).show();
             onSettings();
@@ -2413,17 +2541,26 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         m.add(t(S.GRID_COLS) + "  ·  " + ShelfView.zoomName(shelfState.zoom), false, () -> {
             ShelfView.Menu cm = new ShelfView.Menu(t(S.GRID_COLS), null);
             cm.parent = shelfState.menu;
-            for (int i = 0; i < ShelfView.ZOOM.length; i++) {
-                int z = i;
-                cm.add(ShelfView.zoomName(i), i == shelfState.zoom, () -> {
+            // 1 to 12 a row, then the list; the sizes X steps through are kept as its steps, the others ride on the
+            // nearest step so X carries on from there
+            boolean list = ShelfView.ZOOM[shelfState.zoom] == 0;
+            int nowCols = list ? 0 : ShelfView.gameCols > 0 ? ShelfView.gameCols : ShelfView.ZOOM[shelfState.zoom];
+            for (int n = 1; n <= 13; n++) {
+                int cols = n <= 12 ? n : 0;
+                boolean on = cols == nowCols;
+                cm.add(cols == 0 ? t(S.LIST_VIEW) : I18n.f(S.PER_ROW, cols), on, () -> {
+                    int z = -1;
+                    for (int i = 0; i < ShelfView.ZOOM.length; i++) if (ShelfView.ZOOM[i] == cols) z = i;
+                    if (z < 0) z = cols < ShelfView.ZOOM[0] ? 0 : ShelfView.ZOOM.length - 2;
                     shelfState.zoom = z;
-                    prefs.edit().putInt("gridZoom", z).apply();
+                    ShelfView.gameCols = cols == 0 || ShelfView.ZOOM[z] == cols ? 0 : cols;
+                    prefs.edit().putInt("gridZoom", z).putInt("gridCols", ShelfView.gameCols).apply();
                     shelf.relayout();
                     reopenSettingsAt(settingsRow);
                     showGridMenu(settingsRow);
                 }).hint(t(S.H_GRID));
+                if (on) cm.sel = n - 1;
             }
-            cm.sel = shelfState.zoom;
             shelf.showMenu(cm);
         }).hint(t(S.H_GRID));
         m.add(t(S.GRID_ROWS) + "  ·  " + (ShelfView.gridRows == 0 ? t(S.ROWS_AUTO) : I18n.f(S.ROWS_N, ShelfView.gridRows)), false, () -> {
@@ -2451,6 +2588,24 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             showGridMenu(settingsRow);
             shelfState.menu.sel = 2;
         }).hint(t(S.H_GRID_NAMES));
+        // the home page's own tiles per row (the PSP style's row of categories has none)
+        if (!ShelfView.cross) m.add(t(S.HOME_COLS) + "  ·  " + (ShelfView.homeCols == 0 ? t(S.COLS_AUTO) : I18n.f(S.PER_ROW, ShelfView.homeCols)), false, () -> {
+            ShelfView.Menu hm = new ShelfView.Menu(t(S.HOME_COLS), null);
+            hm.parent = shelfState.menu;
+            for (int n = 0; n <= 12; n++) {
+                int v = n;
+                hm.add(v == 0 ? t(S.COLS_AUTO) : I18n.f(S.PER_ROW, v), v == ShelfView.homeCols, () -> {
+                    ShelfView.homeCols = v;
+                    prefs.edit().putInt("homeCols", v).apply();
+                    shelf.relayout();
+                    reopenSettingsAt(settingsRow);
+                    showGridMenu(settingsRow);
+                    shelfState.menu.sel = 3;
+                }).hint(t(S.H_HOME_COLS));
+                if (v == ShelfView.homeCols) hm.sel = n;
+            }
+            shelf.showMenu(hm);
+        }).hint(t(S.H_HOME_COLS));
         shelf.showMenu(m);
     }
 
@@ -5267,6 +5422,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         WiiLook.liquid = hs.equals("glass");
         loadFooter();
         WiiLook.clear = prefs.getBoolean("glassClear", false);
+        WiiLook.clearIcons = prefs.getBoolean("glassClearIcons", true);
         WiiLook.flow = prefs.getBoolean("glassFlow", true);
         WiiLook.widgets = prefs.getBoolean("glassWidgets", true);
         ShelfView.cross = prefs.getString("homeStyle", "").equals("cross");
@@ -5563,15 +5719,19 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     private void showAppsMenu(ShelfView.Menu parent, int sel) {
         if (shelf == null) return;
         Set<String> chosen = new HashSet<>(prefs.getStringSet("apps", new HashSet<>()));
+        Set<String> moved = new HashSet<>(prefs.getStringSet("asGame", new HashSet<>()));
         ShelfView.Menu m = new ShelfView.Menu(t(S.CHOOSE_APPS), t(S.APPS));
         m.parent = parent;
         List<String[]> apps = Library.launchableApps(this);
         for (int i = 0; i < apps.size(); i++) {
             String pkg = apps.get(i)[1];
             int idx = i;
-            m.add(apps.get(i)[0], chosen.contains(pkg), () -> {
-                if (!chosen.remove(pkg)) chosen.add(pkg);
-                prefs.edit().putStringSet("apps", chosen).apply();
+            // one moved to Android games stays ticked and says where it went; unticking it takes it off the shelf
+            boolean inGames = moved.contains(pkg);
+            m.add(apps.get(i)[0] + (inGames ? "  ·  " + t(S.ANDROID_GAMES) : ""), inGames || chosen.contains(pkg), () -> {
+                if (inGames) { moved.remove(pkg); chosen.remove(pkg); }
+                else if (!chosen.remove(pkg)) chosen.add(pkg);
+                prefs.edit().putStringSet("apps", chosen).putStringSet("asGame", moved).apply();
                 showAppsMenu(parent, idx);
                 load();
             });
@@ -5857,6 +6017,16 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         ShelfView.Menu m = new ShelfView.Menu(t(S.OWN_LOGO), t(S.H_OWN_LOGO));
         m.parent = parent;
         Runnable changed = () -> { Theme.forgetPlatform(Theme.LOGO); reopenLogo(); };
+        // the built-in logo: the current one or the first (cute) one; the player's own picture still comes first
+        m.add(t(S.LOGO_BUILTIN) + "  ·  " + t(Theme.classicLogo ? S.LOGO_CLASSIC : S.LOGO_NEW), false, () -> {
+            Theme.classicLogo = !Theme.classicLogo;
+            prefs.edit().putBoolean("classicLogo", Theme.classicLogo).apply();
+            changed.run();
+        });
+        // the icon on Android's own home screen and app drawer: current or first; the launcher shows the new one soon after
+        m.add(t(S.APP_ICON) + "  ·  " + t(classicAppIcon() ? S.LOGO_CLASSIC : S.LOGO_NEW), false, () -> {
+            askClassicAppIcon(!classicAppIcon());
+        });
         m.add(t(S.PICK_IMAGE), false, () -> pickImage(lp, Theme.CONSOLE));
         m.add("✦ " + t(S.AI_MAKE), false, () -> { shelf.closeMenu(); aiPicture(lp, Theme.CONSOLE, changed); });
         if (Theme.isCustom(Theme.LOGO, Theme.CONSOLE)) m.add(t(S.RESET_DEFAULT), false, () -> {
@@ -5865,6 +6035,72 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         });
         shelf.showMenu(m);
         top.showMessage(settingsStatus());
+    }
+
+    /** Whether the app-drawer entry with the first app icon is the one turned on (AndroidManifest: .IconClassic). */
+    private boolean classicAppIcon() {
+        return getPackageManager().getComponentEnabledSetting(new android.content.ComponentName(this, getPackageName() + ".IconClassic"))
+                == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+    }
+
+    /**
+     * The app icon is switched from a fresh start: Android closes every page that was opened through the entry being
+     * turned off (from the app drawer that is .IconNew or .IconClassic), so the launcher first starts again as itself,
+     * then switches (applyAppIcon) and comes back to this menu.
+     */
+    private void askClassicAppIcon(boolean classic) {
+        if (!openedFromAppDrawer()) {   // opened as the home app: nothing of ours is closed, so switch at once
+            setClassicAppIcon(classic);
+            reopenLogo();
+            return;
+        }
+        prefs.edit().putString("appIconWant", classic ? "classic" : "new").commit();
+        // the old task goes first: Android would keep reusing it (its root is the entry being turned off) and close it again
+        android.content.Context app = getApplicationContext();
+        finishAndRemoveTask();
+        app.startActivity(new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    /** Whether this task was started from an app-drawer entry (.IconNew / .IconClassic) rather than as the home app. */
+    private boolean openedFromAppDrawer() {
+        try {
+            for (android.app.ActivityManager.AppTask t : ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getAppTasks()) {
+                android.content.ComponentName c = t.getTaskInfo().baseIntent.getComponent();
+                if (c != null && c.getClassName().contains(".Icon")) return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    /** A switch asked for before the restart: done now, and the logo menu opens again once the shelf is up. */
+    private void applyAppIcon() {
+        String want = prefs.getString("appIconWant", null);
+        if (want == null) return;
+        prefs.edit().remove("appIconWant").apply();
+        setClassicAppIcon(want.equals("classic"));
+        reopenLogoAtStart = true;
+    }
+
+    private boolean reopenLogoAtStart;
+
+    private void maybeReopenLogo() {
+        if (!reopenLogoAtStart || pres == null || shelf == null || guideStep >= 0) return;
+        reopenLogoAtStart = false;
+        reopenLogo();
+    }
+
+    /** Turns on the entry with the wanted icon first, then the other off, so the app never leaves the app drawer. */
+    private void setClassicAppIcon(boolean classic) {
+        android.content.pm.PackageManager pm = getPackageManager();
+        String on = classic ? ".IconClassic" : ".IconNew", off = classic ? ".IconNew" : ".IconClassic";
+        try {
+            pm.setComponentEnabledSetting(new android.content.ComponentName(this, getPackageName() + on),
+                    android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP);
+            pm.setComponentEnabledSetting(new android.content.ComponentName(this, getPackageName() + off),
+                    android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP);
+        } catch (Exception ignored) {
+        }
     }
 
     private void reopenLogo() {
@@ -6844,7 +7080,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         String cut = g.shortcutId();
         if (cut != null) {
             // a pinned shortcut (a Winlator game, say): Android opens it for us, on this window's screen
-            int d = windowDisplay() != null ? windowDisplay().getDisplayId() : Display.DEFAULT_DISPLAY;
+            int d = hereDisplayId();
             if (Shortcuts.start(this, g.pkg, cut, d)) addRecent(g);
             else Toast.makeText(this, t(S.SHORTCUT_GONE), Toast.LENGTH_LONG).show();
             return;
@@ -6892,7 +7128,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             if (noAccess != null) Toast.makeText(this, I18n.f(S.EMU_NO_FOLDER, Library.appName(pkg) != null ? Library.appName(pkg) : pkg, noAccess), Toast.LENGTH_LONG).show();
             if (gameElsewhere) {
                 // the game on the other screen is still running: this opens here, beside it, and is not timed
-                startActivity(it, ActivityOptions.makeBasic().setLaunchDisplayId(windowDisplay().getDisplayId()).toBundle());
+                startActivity(it, ActivityOptions.makeBasic().setLaunchDisplayId(hereDisplayId()).toBundle());
                 return;
             }
             addRecent(g);
@@ -6912,23 +7148,33 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             deviceRaConfig(it, onDisplay);
             borderRaConfig(it, onDisplay, g);
             ActivityOptions o = ActivityOptions.makeBasic().setLaunchDisplayId(onDisplay);
-            if (other) {
-                // opened from a stand-in page on that screen, which is back in front the moment the game closes
-                GameHost.hand(it);
-                GameHost.onDone = () -> main.post(this::leaveGameElsewhere);
-                GameHost.onFailed = () -> main.post(() -> {
-                    prefs.edit().remove("running").apply();
-                    leaveGameElsewhere();
-                    Toast.makeText(this, t(S.EMULATOR_CANT_OPEN), Toast.LENGTH_LONG).show();
-                });
+            // the game on this window's screen while the other one should show the guide or the launcher: this window
+            // is covered then (and its second window with it), so a page on the other screen takes the content over
+            boolean companionCase = !other && second != null && wantsCompanion(g, want);
+            if (companionCase) {
+                Intent game = it;
+                elsewhereGame = g;
+                Runnable then = () -> {
+                    enterGameElsewhere(mainIsUpper());
+                    openOnHost(game, o);
+                };
+                companionThen = then;
                 try {
-                    startActivity(new Intent(this, GameHost.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), o.toBundle());
+                    startActivity(new Intent(this, Companion.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                            ActivityOptions.makeBasic().setLaunchDisplayId(second.getDisplayId()).toBundle());
+                    // a handheld whose other screen takes no pages: Android says yes but the page never comes, and the
+                    // game would never open; after a few seconds it opens as it did before the companion page
+                    main.postDelayed(() -> {
+                        if (companionThen != then) return;
+                        companionThen = null;
+                        try { startActivity(game, o.toBundle()); } catch (RuntimeException ignored) { prefs.edit().remove("running").apply(); }
+                    }, 4000);
                 } catch (RuntimeException e) {
-                    prefs.edit().remove("running").apply();
-                    leaveGameElsewhere();
-                    throw e;
+                    companionThen = null;   // no page there: the game opens as before
+                    startActivity(it, o.toBundle());
                 }
-            } else startActivity(it, o.toBundle());
+            } else if (other) openOnHost(it, o);
+            else startActivity(it, o.toBundle());
         } catch (android.content.ActivityNotFoundException e) {
             prefs.edit().remove("running").apply();
             Toast.makeText(this, t(S.EMULATOR_CANT_OPEN), Toast.LENGTH_LONG).show();
@@ -6937,6 +7183,90 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             Toast.makeText(this, I18n.f(S.LAUNCH_FAILED, e.getMessage()), Toast.LENGTH_LONG).show();
         }
     }
+
+    /** Opens the game from a stand-in page on its screen, which is back in front the moment the game closes. */
+    private void openOnHost(Intent it, ActivityOptions o) {
+        GameHost.hand(it);
+        GameHost.onDone = () -> main.post(this::leaveGameElsewhere);
+        GameHost.onFailed = () -> main.post(() -> {
+            prefs.edit().remove("running").apply();
+            leaveGameElsewhere();
+            Toast.makeText(this, t(S.EMULATOR_CANT_OPEN), Toast.LENGTH_LONG).show();
+        });
+        try {
+            startActivity(new Intent(this, GameHost.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), o.toBundle());
+        } catch (RuntimeException e) {
+            prefs.edit().remove("running").apply();
+            leaveGameElsewhere();
+            throw e;
+        }
+    }
+
+    /**
+     * Whether a game opening on this window's screen gets the other screen as its companion: only when that screen is
+     * meant to show the guide or the launcher, and not for a DS or 3DS left on the default screen (their emulators may
+     * draw the second screen there themselves).
+     */
+    private boolean wantsCompanion(Library.Game g, String want) {
+        String mode = elsewhereMode();
+        if (!mode.equals("guide") && !mode.equals("launcher")) return false;
+        String sys = g.platform == null ? "" : g.platform.system;
+        return want != null || !(sys.equals("NDS") || sys.equals("3DS"));
+    }
+
+    // ---- the companion page on the other screen (Companion) ----
+
+    /** The page on the other screen holding this window's content while the game covers this one, or null. */
+    private Companion companion;
+    /** What to do once that page is up: lay the content out there, then open the game. */
+    private Runnable companionThen;
+
+    /** The page is up: this window's content moves there and the game opens. False: nothing asked for it. */
+    boolean companionReady(Companion c) {
+        if (companionThen == null) return false;
+        companion = c;
+        if (host.getParent() != null) ((android.view.ViewGroup) host.getParent()).removeView(host);
+        c.setContentView(host);
+        Runnable r = companionThen;
+        companionThen = null;
+        try {
+            r.run();
+        } catch (RuntimeException e) {
+            giveHostBack();
+            Toast.makeText(this, I18n.f(S.LAUNCH_FAILED, e.getMessage()), Toast.LENGTH_LONG).show();
+        }
+        return true;
+    }
+
+    /** The page went (closed by Android, say): the content comes back here. */
+    void companionGone(Companion c) {
+        if (companion == c) giveHostBack();
+    }
+
+    boolean companionKey(KeyEvent e) { return handleKey(e); }
+
+    boolean companionMotion(MotionEvent e) { return handleMotion(e); }
+
+    boolean companionTouch(MotionEvent e) { return noteActivity(e); }
+
+    /** This window's content back from the companion page, which closes. */
+    private void giveHostBack() {
+        Companion c = companion;
+        companion = null;
+        if (host.getParent() != null && c != null) ((android.view.ViewGroup) host.getParent()).removeView(host);
+        if (host.getParent() == null) setContentView(host);
+        if (c != null && !c.isFinishing()) c.finish();
+    }
+
+    /** The screen apps opened from here go to: the companion page's while it is up, else this window's. */
+    private int hereDisplayId() {
+        if (companion != null && companion.getDisplay() != null) return companion.getDisplay().getDisplayId();
+        Display d = windowDisplay();
+        return d != null ? d.getDisplayId() : Display.DEFAULT_DISPLAY;
+    }
+
+    /** Where pages for the screen the player looks at are built: the companion page while it is up. */
+    private android.content.Context hereContext() { return companion != null ? companion : this; }
 
     /**
      * The command that really starts a game here: the one set when its emulator is installed, else a fork of it, else
@@ -7034,7 +7364,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         boolean marked = Library.markedGame(this, g.pkg);
         games.remove(g.pkg);
         appsOnly.remove(g.pkg);
-        if (toGames) { if (!marked) games.add(g.pkg); shown.remove(g.pkg); }
+        // an emulator or frontend is left out of Android games even when marked as a game, so it is always kept in the list
+        if (toGames) { if (!marked || Library.hiddenApp(g.pkg, getPackageManager())) games.add(g.pkg); shown.remove(g.pkg); }
         else if (marked) appsOnly.add(g.pkg);
         else shown.add(g.pkg);
         prefs.edit().putStringSet("asGame", games).putStringSet("asApp", appsOnly).putStringSet("apps", shown).apply();

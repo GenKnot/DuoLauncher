@@ -506,6 +506,9 @@ final class Theme {
         return b;
     }
 
+    /** The first launcher logo (1.0 to 1.7.7) instead of the current one, chosen under Settings › Launcher logo. */
+    static volatile boolean classicLogo;
+
     /** Owner name of the player's own launcher logo (the one on the upper screen at start and in Settings). */
     static final String LOGO = "launcher-logo";
 
@@ -519,6 +522,8 @@ final class Theme {
             if (b != null) cache.put(key, b); else absent.put(key, true);
         }
         // the bundled logo in two inks: dark lettering on the light look, white lettering on the dark one
+        // the first (cute) logo, kept for players who prefer it; its outline reads on light and dark alike
+        if (b == null && classicLogo) b = asset("logos/classic.png");
         return b != null ? b : asset(Palette.dark ? "logo-dark.png" : "logo.png");
     }
 

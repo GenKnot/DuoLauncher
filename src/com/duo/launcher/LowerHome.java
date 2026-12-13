@@ -32,7 +32,8 @@ public final class LowerHome extends Activity {
         box.setGravity(Gravity.CENTER);
         box.setBackgroundColor(Color.BLACK);
         ImageView logo = new ImageView(this);
-        try (InputStream in = getAssets().open("logo-dark.png")) {
+        boolean classic = getSharedPreferences("duo", MODE_PRIVATE).getBoolean("classicLogo", false);
+        try (InputStream in = getAssets().open(classic ? "logos/classic.png" : "logo-dark.png")) {
             Bitmap bm = BitmapFactory.decodeStream(in);
             logo.setImageBitmap(bm);
         } catch (Exception ignored) {

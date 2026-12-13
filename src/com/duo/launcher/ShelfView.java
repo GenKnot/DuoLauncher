@@ -339,6 +339,11 @@ final class ShelfView extends View {
      */
     static int gridRows;
     static boolean gameNames;
+    /**
+     * Settings: tiles per row on the home page (0: the style's own number) and games per row in a console when the
+     * player picked one X does not step through (1, 2, 9-12; 0: X's size). X in a console clears the second.
+     */
+    static int homeCols, gameCols;
     private static final int BLUE = 0xFF2F8BFF;
     private static final int MENU_ROWS = 8;
 
@@ -837,8 +842,13 @@ final class ShelfView extends View {
 
     private int cols() {
         if (cross) return st.current == null ? Math.max(1, st.items.size()) : 1;
-        return st.current == null ? (pages ? (getWidth() >= getHeight() * 1.25f ? 5 : 4) : 3) : listView() ? 1 : ZOOM[st.zoom];
+        // a wide screen (the large one, swapped) takes five folders a row, so more than one row and a half shows
+        if (st.current == null) return homeCols > 0 ? homeCols : autoHomeCols();
+        return listView() ? 1 : gameCols > 0 ? gameCols : ZOOM[st.zoom];
     }
+
+    /** The style's own number of home tiles a row (Settings › Game grid › Home tiles per row: Auto). */
+    private int autoHomeCols() { return pages || getWidth() >= getHeight() * 1.6f ? (getWidth() >= getHeight() * 1.25f ? 5 : 4) : 3; }
 
     private int clampSel(int i) { return Math.max(0, Math.min(i, st.items.size() - 1)); }
 
@@ -964,6 +974,11 @@ final class ShelfView extends View {
 
     private void zoom() {
         if (st.current == null || cross) return;
+        if (gameCols > 0) {
+            // from a size picked in Settings, X goes on from the nearest of its own steps
+            gameCols = 0;
+            getContext().getSharedPreferences("duo", android.content.Context.MODE_PRIVATE).edit().putInt("gridCols", 0).apply();
+        }
         st.zoom = (st.zoom + 1) % ZOOM.length;
         // kept, so the launcher opens with the size last picked
         getContext().getSharedPreferences("duo", android.content.Context.MODE_PRIVATE).edit().putInt("gridZoom", st.zoom).apply();
@@ -972,7 +987,10 @@ final class ShelfView extends View {
     }
 
     /** "5 per row", or the list view. */
-    static String zoomName(int z) { return ZOOM[z] == 0 ? t(S.LIST_VIEW) : I18n.f(S.PER_ROW, ZOOM[z]); }
+    static String zoomName(int z) {
+        if (gameCols > 0 && ZOOM[z] != 0) return I18n.f(S.PER_ROW, gameCols);
+        return ZOOM[z] == 0 ? t(S.LIST_VIEW) : I18n.f(S.PER_ROW, ZOOM[z]);
+    }
 
     private static final S[] SORT_LABELS = {S.SORT_DEFAULT, S.SORT_NAME, S.SORT_RECENT, S.SORT_PLAYTIME};
 
@@ -992,6 +1010,27 @@ final class ShelfView extends View {
         if (st.items.isEmpty()) return;
         if (paged()) { turnPage(dir); return; }
         if (st.current != null) setSel(clampSel(st.sel + dir * listPage()));
+    }
+
+    /**
+     * The home page's shoulder buttons scroll it: L/R a page, L2/R2 to the first or last tile. They used to open the
+     * first or last console whatever tile was chosen, which players took for a mistake. In the PSP style L/R step
+     * along its row of categories, one at a time like left and right.
+     */
+    private boolean homeShoulders() { return st.current == null && !cross; }
+
+    private void homePage(int dir) {
+        if (st.items.isEmpty()) return;
+        if (paged()) { turnPage(dir); return; }
+        int to = clampSel(st.sel + dir * Math.max(cols(), perPage()));
+        if (to != st.sel) { listener.onCue(Sfx.MOVE); setSel(to); }
+    }
+
+    private void homeEnd(int dir) {
+        if (st.items.isEmpty()) return;
+        // the last console, not the last button of a dock under the grid
+        int to = dir < 0 ? 0 : Math.max(0, gridN() - 1);
+        if (to != st.sel) { listener.onCue(Sfx.MOVE); setSel(to); }
     }
 
     /** The player chose L/R to turn pages in a console's game list (the home page keeps L/R for consoles). */
@@ -1648,11 +1687,15 @@ final class ShelfView extends View {
                 return true;
             case KeyEvent.KEYCODE_BUTTON_X: zoom(); return true;
             case KeyEvent.KEYCODE_BUTTON_Y: openEmulatorMenu(); return true;
-            case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_PAGE_UP: if (pageKeys()) turnListPage(-1); else cycle(-1); return true;
-            case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_PAGE_DOWN: if (pageKeys()) turnListPage(1); else cycle(1); return true;
+            case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_PAGE_UP:
+                if (homeShoulders()) homePage(-1); else if (pageKeys()) turnListPage(-1); else if (cross) crossMove(-1, 0); else cycle(-1);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_R1: case KeyEvent.KEYCODE_PAGE_DOWN:
+                if (homeShoulders()) homePage(1); else if (pageKeys()) turnListPage(1); else if (cross) crossMove(1, 0); else cycle(1);
+                return true;
             case KeyEvent.KEYCODE_BUTTON_SELECT: sort(); return true;
-            case KeyEvent.KEYCODE_BUTTON_L2: if (pageKeys()) cycle(-1); else shoulderJump(-1); return true;
-            case KeyEvent.KEYCODE_BUTTON_R2: if (pageKeys()) cycle(1); else shoulderJump(1); return true;
+            case KeyEvent.KEYCODE_BUTTON_L2: if (homeShoulders()) homeEnd(-1); else if (pageKeys()) cycle(-1); else shoulderJump(-1); return true;
+            case KeyEvent.KEYCODE_BUTTON_R2: if (homeShoulders()) homeEnd(1); else if (pageKeys()) cycle(1); else shoulderJump(1); return true;
             case KeyEvent.KEYCODE_BUTTON_THUMBR: case KeyEvent.KEYCODE_SEARCH: listener.onSearch(); return true;
             default: return false;
         }
@@ -1660,7 +1703,11 @@ final class ShelfView extends View {
 
     // ---- geometry (designed on a 1280x960 canvas) ----
 
-    private float u() { return getWidth() / 1280f; }
+    /**
+     * The size unit, laid out for the Duo's 1280x960 lower screen. On a screen wider than that (the large screen when
+     * the player swaps them) the height decides, or everything comes out too tall and the lists and menus run off it.
+     */
+    private float u() { return Math.min(getWidth() / 1280f, getHeight() > 0 ? getHeight() / 960f : Float.MAX_VALUE); }
     private float headerH() { return ios() ? 58 * u() : 96 * u(); }
     /** The glass style's home: an iPad's, app icons with their names under them and the tools in a dock along the bottom. */
     private boolean ios() { return WiiLook.liquid && !handheld && !cross && docked(); }
@@ -1676,10 +1723,20 @@ final class ShelfView extends View {
     private float pad() { return (paged() ? 58 : 30) * u(); }
     private float cellW() { return (getWidth() - 2 * pad()) / cols(); }
     private float cellH() {
-        if (st.current == null) return cellW() * (ios() ? 0.95f : pages ? 1f : 0.8f);
+        // one or two to a row would make a tile taller than the screen: it is held to one screenful
+        if (st.current == null) {
+            float k = ios() ? 0.95f : pages ? 1f : 0.8f, h = cellW() * k;
+            // paged styles, fewer a row than usual: the rows share the page's height (two at least), so the icons grow
+            // with the wider cells and a page is never a single row
+            if (homeCols > 0 && paged() && homeCols < autoHomeCols()) {
+                float area = viewH() - dotsH();
+                h = area / Math.max(2, (int) (area / h));
+            }
+            return Math.min(h, rowsArea());
+        }
         if (listView()) return 116 * u() * Palette.textScale;
         if (gridRows > 0 && gameGrid()) return rowsArea() / gridRows;
-        return cellW() + nameH();
+        return Math.min(cellW() + nameH(), rowsArea());
     }
     /** A console's games as a grid (not the list view, not the PSP style's cross). */
     private boolean gameGrid() { return st.current != null && !cross && !listView(); }
@@ -2665,7 +2722,8 @@ final class ShelfView extends View {
             float u = u(), s = Math.min(r.width() * 0.8f, r.height() - 46 * u);
             float top = r.top + (r.height() - s - 40 * u) / 2;
             r.set(r.centerX() - s / 2, top, r.centerX() + s / 2, top + s);
-            AppleIcons.drawPicture(c, p, null, r, Palette.dark);
+            if (WiiLook.clearGlass() && WiiLook.clearIcons) WiiLook.clearPane(c, p, r, s * 0.235f, u, selected);
+            else AppleIcons.drawPicture(c, p, null, r, Palette.dark);
             rad = s * 0.235f;
             bare = true;
             icon = true;
@@ -3285,9 +3343,13 @@ final class ShelfView extends View {
             return;
         }
         if (pages) { pagesHeader(c); return; }
-        hitL.set(x, y + 6 * u, x + 54 * u, y + hh - 6 * u);
-        pill(c, hitL, "L", false);
-        x = hitL.right + 14 * u;
+        // on the home page L/R scroll it (see homeShoulders), so the tab bar's L/R marks show inside a console only
+        boolean tabsLR = st.current != null;
+        if (tabsLR) {
+            hitL.set(x, y + 6 * u, x + 54 * u, y + hh - 6 * u);
+            pill(c, hitL, "L", false);
+            x = hitL.right + 14 * u;
+        } else hitL.setEmpty();
         String home = "⌂ " + t(S.HOME);
         hitHome.set(x, y, x + Math.max(150 * u, measure(home, hh * 0.45f) + 60 * u), y + hh);
         pill(c, hitHome, home, st.current == null);
@@ -3300,8 +3362,10 @@ final class ShelfView extends View {
             pill(c, r2, s, true);
             x = r2.right + 14 * u;
         }
-        hitR.set(x, y + 6 * u, x + 54 * u, y + hh - 6 * u);
-        pill(c, hitR, "R", false);
+        if (tabsLR) {
+            hitR.set(x, y + 6 * u, x + 54 * u, y + hh - 6 * u);
+            pill(c, hitR, "R", false);
+        } else hitR.setEmpty();
         // search button at the right edge, count just left of it
         float sw = measure("⌕ " + t(S.SEARCH), hh * 0.45f) + 50 * u;
         hitSearch.set(getWidth() - pad() - sw, y, getWidth() - pad(), y + hh);

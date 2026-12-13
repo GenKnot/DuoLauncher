@@ -1488,8 +1488,15 @@ final class TopView extends ViewGroup {
     static float unit(int w, int h) {
         if (w <= 0) return 1f;
         float u = w / 1920f;
+        if (bigBeside) return u;
         return u * Math.max(1f, Math.min(1.25f, h / (1080f * u)));
     }
+
+    /**
+     * This page is on the smaller of two unequal screens (a Duo with the screens swapped: the 4:3 lower one). There
+     * the words do not grow with the height, which made them look oversized beside the launcher.
+     */
+    static boolean bigBeside;
 
     private static void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 

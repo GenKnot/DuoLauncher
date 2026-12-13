@@ -1152,10 +1152,12 @@ final class Library {
             ApplicationInfo ai = ri.activityInfo.applicationInfo;
             String pkg = ai.packageName;
             if (pkg.equals(ctx.getPackageName()) || !seen.add(pkg)) continue;
-            boolean picked = shownApps.contains(pkg) || asApp.contains(pkg);
-            // an emulator or another frontend is left out unless the player picked it for Apps
+            // moved to Android games by the player: shown there, even an emulator or frontend that is otherwise left out
+            boolean moved = asGame.contains(pkg);
+            boolean picked = shownApps.contains(pkg) || asApp.contains(pkg) || moved;
+            // an emulator or another frontend is left out unless the player picked it for Apps or Android games
             if (hiddenApp(pkg, pm) && !picked) continue;
-            Platform target = picked && hiddenApp(pkg, pm) ? apps : isGame(ai) ? games : picked ? apps : null;
+            Platform target = moved ? games : picked && hiddenApp(pkg, pm) ? apps : isGame(ai) ? games : picked ? apps : null;
             if (target == null) continue;
             Game g = new Game();
             g.pkg = pkg;

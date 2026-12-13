@@ -34,6 +34,8 @@ final class WiiLook {
      * clear dock. Off: the softer frosted look.
      */
     static boolean clear;
+    /** With clear glass: the home icons' plates are clear glass too, not white (dark: graphite). */
+    static boolean clearIcons = true;
 
     static boolean clearGlass() { return liquid && clear; }
 
