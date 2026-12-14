@@ -630,6 +630,7 @@ final class Library {
                                 String img = cur.containsKey("image") ? cur.get("image") : cur.get("thumbnail");
                                 if (img != null) g.assets.put(ES + "box_front", new File(base, dotSlash(img)).getAbsolutePath());
                                 if (cur.containsKey("marquee")) g.assets.put(ES + "logo", new File(base, dotSlash(cur.get("marquee"))).getAbsolutePath());
+                                if (cur.containsKey("video")) g.assets.put(ES + "video", new File(base, dotSlash(cur.get("video"))).getAbsolutePath());
                             }
                             cur = null;
                         }

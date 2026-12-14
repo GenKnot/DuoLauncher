@@ -15,6 +15,20 @@ import java.io.File;
 /** A game's video snap on the upper screen, looping quietly over its cover art. */
 final class VideoPane extends TextureView implements TextureView.SurfaceTextureListener {
     private MediaPlayer player;
+    /** The start being set up off the main thread; replaced or cleared when it should no longer show. */
+    private Object starting;
+    /**
+     * Opening, stopping and freeing a player wait on the media service: 40-70 ms on the Duo, far longer on some
+     * handhelds, felt as a stuck cursor when it happens on the main thread. One thread keeps them in order.
+     */
+    private static final java.util.concurrent.ExecutorService media = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    private static void free(MediaPlayer mp) {
+        media.execute(() -> {
+            try { mp.stop(); } catch (RuntimeException ignored) { }
+            try { mp.release(); } catch (RuntimeException ignored) { }
+        });
+    }
     private Surface surface;
     private File pending;
     private int videoW, videoH;
@@ -54,11 +68,11 @@ final class VideoPane extends TextureView implements TextureView.SurfaceTextureL
 
     void stop() {
         pending = null;
+        starting = null;
         animate().cancel();
         setAlpha(0f);
         if (player != null) {
-            try { player.stop(); } catch (IllegalStateException ignored) { }
-            player.release();
+            free(player);
             player = null;
             if (onHide != null) onHide.run();
         }
@@ -67,14 +81,34 @@ final class VideoPane extends TextureView implements TextureView.SurfaceTextureL
 
     private void start() {
         File f = pending;
-        if (f == null) return;
-        MediaPlayer mp = new MediaPlayer();
+        Surface s = surface;
+        if (f == null || s == null) return;
+        Object token = new Object();
+        starting = token;
+        media.execute(() -> {
+            MediaPlayer mp = new MediaPlayer();
+            try {
+                mp.setDataSource(f.getPath());
+                mp.setSurface(s);
+                mp.setLooping(true);
+                mp.setVolume(volume, volume);
+            } catch (Exception e) {
+                free(mp);
+                post(() -> { if (starting == token) stop(); });
+                return;
+            }
+            post(() -> {
+                if (starting != token || surface != s) { free(mp); return; }
+                starting = null;
+                begin(mp);
+            });
+        });
+    }
+
+    /** On the main thread, with the file and surface already set: listens, then prepares without waiting. */
+    private void begin(MediaPlayer mp) {
         player = mp;
         try {
-            mp.setDataSource(f.getPath());
-            mp.setSurface(surface);
-            mp.setLooping(true);
-            mp.setVolume(volume, volume);
             mp.setOnVideoSizeChangedListener((m, w, h) -> { videoW = w; videoH = h; fit(); });
             mp.setOnPreparedListener(m -> {
                 if (player != m) return;
@@ -127,13 +161,14 @@ final class VideoPane extends TextureView implements TextureView.SurfaceTextureL
 
     @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
         surface = new Surface(st);
-        if (pending != null && player == null) start();
+        if (pending != null && player == null && starting == null) start();
     }
 
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { fit(); }
 
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
-        if (player != null) { player.release(); player = null; }
+        starting = null;
+        if (player != null) { free(player); player = null; }
         if (surface != null) { surface.release(); surface = null; }
         return true;
     }
