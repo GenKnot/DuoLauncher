@@ -1457,6 +1457,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (!gameElsewhere) return;
         // the player said so while the game still runs on the other screen: no "could not start" note for it
         boolean stillRunning = GameHost.gameOnTop();
+        String ranIn = prefs.getString("running", "");
+        String ranPkg = ranIn.substring(ranIn.lastIndexOf('\n') + 1);
+        if (ranPkg.contains("retroarch")) {
+            boolean stays = stillRunning && keepsOldGame(ranPkg);
+            raLeft = stays ? elsewhereGame : null;
+            raInSight = stays && companion == null;   // on the other screen, where no page of ours comes over it
+        }
         gameElsewhere = false;
         boolean hadCompanion = companion != null;
         giveHostBack();
@@ -1822,6 +1829,11 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         boolean ra = Achievements.configured(prefs);
         play.add("RetroAchievements  ·  " + (ra ? prefs.getString("ra.user", "") : t(S.OFF)), ra, () -> showRaMenu(play));
         play.add(t(S.REPORTS), false, () -> showReportSettings(0)).hint(t(S.H_REPORTS));
+        boolean askDisc = prefs.getBoolean("askDisc", true);
+        play.toggle(t(S.ASK_DISC), askDisc, () -> {
+            prefs.edit().putBoolean("askDisc", !askDisc).apply();
+            onSettings();
+        }).hint(t(S.H_ASK_DISC));
         if (hasDeviceRaSetup()) {
             boolean raLook = raDeviceLook;
             play.toggle(t(S.RA_DEVICE_LOOK), raLook, () -> {
@@ -7085,6 +7097,30 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             else Toast.makeText(this, t(S.SHORTCUT_GONE), Toast.LENGTH_LONG).show();
             return;
         }
+        if (g.pkg == null && !g.discs.isEmpty() && prefs.getBoolean("askDisc", true) && shelf != null) { onPickDisc(g, null); return; }
+        startGame(g, prefs.getString("disc:" + g.key(), g.file));
+    }
+
+    /** Which of its discs or files a game starts from; the one started last is marked and under the cursor. */
+    @Override public void onPickDisc(Library.Game g, ShelfView.Menu from) {
+        ShelfView.Menu m = new ShelfView.Menu(t(S.PICK_DISC), g.title);
+        m.parent = from;
+        String last = prefs.getString("disc:" + g.key(), null);
+        List<String> files = g.startFiles();
+        boolean oneKind = true;   // the ending says nothing when every file has the same one
+        for (String f : files) oneKind &= Library.extension(f).equals(g.ext());
+        int cut = oneKind && !g.ext().isEmpty() ? g.ext().length() + 1 : 0;
+        for (String f : files) m.add(new File(f).getName().substring(0, new File(f).getName().length() - cut), f.equals(last), () -> {
+            prefs.edit().putString("disc:" + g.key(), f).apply();
+            shelf.closeMenu();
+            startGame(g, f);
+        }).hint(t(S.H_PICK_DISC));
+        shelf.showMenu(m);
+    }
+
+    /** Starts a game; file is the disc to start from (one no longer there means the first). */
+    private void startGame(Library.Game g, String file) {
+        Library.Game run = g.startingWith(file);
         try {
             Intent it;
             String pkg;
@@ -7099,13 +7135,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                     Toast.makeText(this, t(S.NO_EMULATOR), Toast.LENGTH_LONG).show();
                     return;
                 }
-                if (g.path != null && !g.path.exists()) {
-                    Toast.makeText(this, I18n.f(S.FILE_MISSING, g.path.getAbsolutePath()), Toast.LENGTH_LONG).show();
+                if (run.path != null && !run.path.exists()) {
+                    Toast.makeText(this, I18n.f(S.FILE_MISSING, run.path.getAbsolutePath()), Toast.LENGTH_LONG).show();
                     return;
                 }
                 // a cheat list from an older version may not have reached DraStic yet: loading it hands it over
                 if (NdsCheats.isDrastic(cmd) && g.path != null && NdsCheats.library(g).isFile()) NdsCheats.store(this, g).load();
-                it = Launch.build(cmd, g);
+                it = Launch.build(cmd, run);
                 pkg = it.getComponent() != null ? it.getComponent().getPackageName() : it.getPackage() != null ? it.getPackage() : "";
                 if (!pkg.isEmpty()) {
                     try {
@@ -7118,19 +7154,20 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                             Toast.makeText(this, I18n.f(S.EMULATOR_MISSING, Library.emulatorLabel(cmd), pkg), Toast.LENGTH_LONG).show();
                             return;
                         }
-                        it = Launch.build(fork, g);
+                        it = Launch.build(fork, run);
                         pkg = Library.packageOf(fork);
                     }
                 }
             }
-            Launch.useGrantedTree(this, it, g);
-            String noAccess = Launch.missingAccess(this, it, g);
+            Launch.useGrantedTree(this, it, run);
+            String noAccess = Launch.missingAccess(this, it, run);
             if (noAccess != null) Toast.makeText(this, I18n.f(S.EMU_NO_FOLDER, Library.appName(pkg) != null ? Library.appName(pkg) : pkg, noAccess), Toast.LENGTH_LONG).show();
             if (gameElsewhere) {
                 // the game on the other screen is still running: this opens here, beside it, and is not timed
                 startActivity(it, ActivityOptions.makeBasic().setLaunchDisplayId(hereDisplayId()).toBundle());
                 return;
             }
+            if (!readyRetroArch(it, pkg)) return;
             addRecent(g);
             prefs.edit().putString("running", g.key() + "\n" + System.currentTimeMillis() + "\n" + pkg).apply();
             // the screen chosen for it: this window's screen as always, or the second window's, taken down for the game
@@ -7184,9 +7221,66 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         }
     }
 
+    /** The game still open in an older RetroArch after "game ended" was pressed for it, or null. */
+    private Library.Game raLeft;
+    /**
+     * That RetroArch is still in front on the other screen (under the launcher's second window), so it cannot be closed
+     * before a page covers it. Not known after the launcher itself was restarted, so taken for granted once.
+     */
+    private boolean raInSight = true;
+
+    /**
+     * RetroArch before 1.22 ignores a game handed to it while it still runs in the background: it comes back with the
+     * game that was open (or with the error page of one that did not start), whatever was chosen here. So when another
+     * game or core is wanted, the RetroArch left behind is closed first and starts afresh; it writes save files every
+     * ten seconds by itself. The same game again goes back to where it was. From Android 14 on no app may close another
+     * one, so there the player is asked to quit it. Only clearing its task is no way out: it then hangs on a black screen.
+     * @return false when the start has to wait for the player
+     */
+    private boolean readyRetroArch(Intent it, String pkg) {
+        if (it.getComponent() == null || !it.getComponent().getClassName().endsWith(".RetroActivityFuture")) return true;
+        String now = it.getStringExtra("ROM") + "\n" + it.getStringExtra("LIBRETRO");
+        boolean other = !now.equals(prefs.getString("lastRa", null));
+        if (other && keepsOldGame(pkg)) {
+            if (android.os.Build.VERSION.SDK_INT < 34) {
+                getSystemService(android.app.ActivityManager.class).killBackgroundProcesses(pkg);
+                SystemClock.sleep(250);   // gone before it is asked for again
+                it.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            } else if (raLeft != null && shelf != null) {
+                Library.Game open = raLeft;
+                raLeft = null;   // asked once: a player who has quit it meanwhile just starts the game again
+                ShelfView.Menu m = new ShelfView.Menu(I18n.f(S.RA_STILL_OPEN, open.title), null);
+                m.add(t(S.RA_GO_QUIT), false, () -> {
+                    shelf.closeMenu();
+                    startGame(open, prefs.getString("disc:" + open.key(), open.file));
+                }).hint(t(S.H_RA_GO_QUIT));
+                shelf.showMenu(m);
+                return false;
+            }
+        }
+        raLeft = null;
+        prefs.edit().putString("lastRa", now).apply();
+        return true;
+    }
+
+    /** RetroArch older than 1.22 (see {@link #readyRetroArch}); an unreadable version counts as new. */
+    private boolean keepsOldGame(String pkg) {
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\.(\\d+)").matcher(getPackageManager().getPackageInfo(pkg, 0).versionName);
+            if (!m.find()) return false;
+            int major = Integer.parseInt(m.group(1)), minor = Integer.parseInt(m.group(2));
+            return major < 1 || major == 1 && minor < 22;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** Opens the game from a stand-in page on its screen, which is back in front the moment the game closes. */
     private void openOnHost(Intent it, ActivityOptions o) {
         GameHost.hand(it);
+        boolean ra = it.getComponent() != null && it.getComponent().getClassName().endsWith(".RetroActivityFuture");
+        GameHost.closeFirst = ra && raInSight && (it.getFlags() & Intent.FLAG_ACTIVITY_CLEAR_TASK) != 0 ? it.getComponent().getPackageName() : null;
+        if (ra) raInSight = false;
         GameHost.onDone = () -> main.post(this::leaveGameElsewhere);
         GameHost.onFailed = () -> main.post(() -> {
             prefs.edit().remove("running").apply();

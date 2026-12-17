@@ -37,6 +37,8 @@ final class ShelfView extends View {
         String artSourceLine(Library.Game g);
         void onCheats(Library.Game g);
         void onActivate(Library.Game g);
+        /** A game of several discs or files: choose which one to start. */
+        void onPickDisc(Library.Game g, Menu from);
         void onChoose(Object item, String cmd);
         /** Any installed app as the emulator, for builds the launcher does not recognise. */
         void onPickEmulatorApp(Object item, Menu parent);
@@ -1015,7 +1017,7 @@ final class ShelfView extends View {
     /**
      * The home page's shoulder buttons scroll it: L/R a page, L2/R2 to the first or last tile. They used to open the
      * first or last console whatever tile was chosen, which players took for a mistake. In the PSP style L/R step
-     * along its row of categories, one at a time like left and right.
+     * along its row of categories, one at a time like left and right, and L2/R2 go to the ends of that row.
      */
     private boolean homeShoulders() { return st.current == null && !cross; }
 
@@ -1029,7 +1031,7 @@ final class ShelfView extends View {
     private void homeEnd(int dir) {
         if (st.items.isEmpty()) return;
         // the last console, not the last button of a dock under the grid
-        int to = dir < 0 ? 0 : Math.max(0, gridN() - 1);
+        int to = dir < 0 ? 0 : Math.max(0, (cross ? st.items.size() : gridN()) - 1);
         if (to != st.sel) { listener.onCue(Sfx.MOVE); setSel(to); }
     }
 
@@ -1461,6 +1463,7 @@ final class ShelfView extends View {
                 em.add(door(t(S.EMU_OTHER_APP)), false, () -> listener.onPickEmulatorApp(g, em)).hint(t(S.H_EMU_OTHER_APP));
                 showMenu(em);
             }).hint(t(S.H_EMULATOR));
+            if (!g.discs.isEmpty()) m.add(door(t(S.DISC_ROW) + "  ·  " + (g.discs.size() + 1)), false, () -> listener.onPickDisc(g, m)).hint(t(S.H_DISC_ROW));
         }
         if (!unsorted && g.shortcutId() == null) {
             String scr = listener.screenLabel(g);
@@ -1694,8 +1697,8 @@ final class ShelfView extends View {
                 if (homeShoulders()) homePage(1); else if (pageKeys()) turnListPage(1); else if (cross) crossMove(1, 0); else cycle(1);
                 return true;
             case KeyEvent.KEYCODE_BUTTON_SELECT: sort(); return true;
-            case KeyEvent.KEYCODE_BUTTON_L2: if (homeShoulders()) homeEnd(-1); else if (pageKeys()) cycle(-1); else shoulderJump(-1); return true;
-            case KeyEvent.KEYCODE_BUTTON_R2: if (homeShoulders()) homeEnd(1); else if (pageKeys()) cycle(1); else shoulderJump(1); return true;
+            case KeyEvent.KEYCODE_BUTTON_L2: if (st.current == null) homeEnd(-1); else if (pageKeys()) cycle(-1); else shoulderJump(-1); return true;
+            case KeyEvent.KEYCODE_BUTTON_R2: if (st.current == null) homeEnd(1); else if (pageKeys()) cycle(1); else shoulderJump(1); return true;
             case KeyEvent.KEYCODE_BUTTON_THUMBR: case KeyEvent.KEYCODE_SEARCH: listener.onSearch(); return true;
             default: return false;
         }

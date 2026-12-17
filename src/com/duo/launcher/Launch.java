@@ -49,16 +49,36 @@ final class Launch {
      */
     static java.io.File launchFile(String cmd, Library.Game g) {
         if (g.discs.isEmpty() || g.path == null || !(cmd.contains("retroarch") || cmd.contains("duckstation"))) return g.path;
+        // only discs of the same kind go together: a hard disk image or an archive listed beside floppies starts alone
+        String kind = discKind(g.file);
+        List<String> same = new ArrayList<>();
+        if (kind != null) for (String d : g.discs) if (kind.equals(discKind(d))) same.add(d);
+        if (same.isEmpty()) return g.path;
         java.io.File dir = new java.io.File(android.os.Environment.getExternalStorageDirectory(), "DuoLauncher/m3u");
         dir.mkdirs();
         java.io.File m3u = new java.io.File(dir, (g.mediaBase != null ? g.mediaBase : g.title).replaceAll("[\\\\/:*?\"<>|]", "_") + ".m3u");
         StringBuilder sb = new StringBuilder(g.path.getAbsolutePath()).append('\n');
-        for (String d : g.discs) sb.append(new java.io.File(g.dir, d).getAbsolutePath()).append('\n');
+        for (String d : same) sb.append(new java.io.File(g.dir, d).getAbsolutePath()).append('\n');
         try (java.io.OutputStream o = new java.io.FileOutputStream(m3u)) {
             o.write(sb.toString().getBytes(StandardCharsets.UTF_8));
             return m3u;
         } catch (IOException e) {
             return g.path;
+        }
+    }
+
+    /**
+     * "cd" for any disc image, the extension for floppies and tapes, null for everything else: several .zip, .gba or
+     * .nes files of one game are versions of it, and a cartridge core handed a playlist opens nothing.
+     */
+    private static String discKind(String f) {
+        int i = f.lastIndexOf('.');
+        String e = i < 0 ? "" : f.substring(i + 1).toLowerCase(Locale.ROOT);
+        switch (e) {
+            case "cue": case "chd": case "iso": case "bin": case "img": case "ccd": case "pbp": case "mds": case "toc": case "gdi": case "cdi": case "cso": case "ecm": return "cd";
+            case "d88": case "88d": case "d98": case "98d": case "fdi": case "fdd": case "xdf": case "hdm": case "2hd": case "dup": case "tfd": case "dim": case "dcp": case "dcu": case "flp": case "nfd":
+            case "dsk": case "adf": case "adz": case "dms": case "ipf": case "st": case "stx": case "msa": case "d64": case "d71": case "d81": case "g64": case "t64": case "tap": case "cdt": case "cas": case "atr": case "woz": case "nib": return e;
+            default: return null;
         }
     }
 

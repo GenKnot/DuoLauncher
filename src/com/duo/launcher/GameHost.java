@@ -20,6 +20,8 @@ public final class GameHost extends Activity {
     static Runnable onDone;
     /** Run instead of onDone when the emulator could not be started at all. */
     static Runnable onFailed;
+    /** An emulator still showing the last game on this screen, to be closed before the new one opens, or null. */
+    static String closeFirst;
     private static GameHost current;
     private boolean left, resumed;
     /** When a game was last handed over to be opened here. */
@@ -49,7 +51,19 @@ public final class GameHost extends Activity {
         current = this;
         Intent game = pending;
         pending = null;
+        String old = closeFirst;
+        closeFirst = null;
         if (game == null) { finishQuietly(); return; }
+        if (old == null) { open(game); return; }
+        // only an app out of sight can be closed: this page covers it first, then it has to stop
+        android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        h.postDelayed(() -> {
+            getSystemService(android.app.ActivityManager.class).killBackgroundProcesses(old);
+            h.postDelayed(() -> { if (!isFinishing() && !isDestroyed()) open(game); }, 300);
+        }, 900);
+    }
+
+    private void open(Intent game) {
         try {
             startActivity(game, ActivityOptions.makeBasic().setLaunchDisplayId(getDisplay().getDisplayId()).toBundle());
         } catch (RuntimeException e) {

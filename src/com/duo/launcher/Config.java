@@ -51,10 +51,10 @@ final class Config {
         if (k.endsWith(".key") || k.equals("admin.pw") || k.startsWith("ra.")) return Part.KEYS;
         for (String p : new String[]{"time:", "last:", "day:", "gday:", "plays:", "sessions:", "recent", "lastShot", "unbackedPlay"})
             if (k.startsWith(p)) return Part.PLAY;
-        for (String p : new String[]{"status:", "rating:", "note:", "howto:", "searchHistory", "order:", "sysOf:"})
+        for (String p : new String[]{"status:", "rating:", "note:", "howto:", "searchHistory", "order:", "sysOf:", "disc:"})
             if (k.startsWith(p)) return Part.NOTES;
         // where this handheld keeps its data and how it copies it are its own, never taken from someone's config
-        if (k.startsWith("update.") || k.startsWith("copy.") || k.equals("dataHome") || k.equals("playlog.made") || k.startsWith("report.seen.") || k.equals("running") || k.equals("img.model.auto")) return null;
+        if (k.startsWith("update.") || k.startsWith("copy.") || k.equals("dataHome") || k.equals("playlog.made") || k.startsWith("report.seen.") || k.equals("running") || k.equals("lastRa") || k.equals("img.model.auto")) return null;
         return Part.SETTINGS;
     }
 

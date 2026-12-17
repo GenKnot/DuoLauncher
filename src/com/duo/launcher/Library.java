@@ -108,6 +108,32 @@ final class Library {
 
         String ext() { return extension(file); }
 
+        /** Every file the game can start from: its first disc, then the others. */
+        List<String> startFiles() {
+            List<String> fs = new ArrayList<>();
+            if (file != null) fs.add(file);
+            fs.addAll(discs);
+            return fs;
+        }
+
+        /**
+         * The game as it starts from another of its files: that one first, then the discs after it and round to the
+         * ones before it, so "next disc" in the emulator still goes on in order. This game itself is not changed.
+         */
+        Game startingWith(String f) {
+            List<String> fs = startFiles();
+            int at = fs.indexOf(f);
+            if (at <= 0 || path == null) return this;
+            Game g = new Game();
+            g.title = title; g.launch = launch; g.platform = platform; g.scanned = scanned;
+            g.dir = dir; g.volumeId = volumeId; g.relDir = relDir; g.treeDir = treeDir; g.titleId = titleId;
+            g.mediaBase = mediaBase; g.ownMedia = ownMedia;
+            g.file = f;
+            g.path = new File(dir, f);
+            for (int i = 1; i < fs.size(); i++) g.discs.add(fs.get((at + i) % fs.size()));
+            return g;
+        }
+
         /** A picture was just added to the game's own media folder (from the library page): look there, and look again. */
         synchronized void useOwnMedia(File dir) { ownMedia = dir; resolved.clear(); }
 
