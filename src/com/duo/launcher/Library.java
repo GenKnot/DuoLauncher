@@ -271,7 +271,7 @@ final class Library {
 
     /** key, folder-name aliases, extensions recognised without a folder hint. */
     private static final String[][] SYSTEMS = {
-            {"3DS", "3ds n3ds nintendo3ds", "3ds cci cxi cia 3dsx zcci zcxi zcia z3dsx"},   // z…: Azahar's compressed files
+            {"3DS", "3ds n3ds nintendo3ds", "3ds cci cxi cia 3dsx zcci zcxi zcia z3dsx bcci bcxi bcia"},   // z…: Azahar's compressed files, b…: its bundles (game and update in one)
             {"NDS", "nds ds nintendods", "nds dsi"},
             {"GBA", "gba gameboyadvance mgba gpsp", "gba"},
             {"GBC", "gbc gameboycolor", "gbc"},
@@ -2334,6 +2334,11 @@ final class Library {
         if (cmd == null) return null;
         Matcher m = COMPONENT.matcher(cmd);
         return m.find() ? m.group(1) : null;
+    }
+
+    /** A game's launch line that only repeats its collection's, written with other spaces or line breaks at most. */
+    static boolean sameLine(String a, String b) {
+        return a != null && b != null && a.trim().replaceAll("\\s+", " ").equals(b.trim().replaceAll("\\s+", " "));
     }
 
     static boolean installed(PackageManager pm, String pkg) {

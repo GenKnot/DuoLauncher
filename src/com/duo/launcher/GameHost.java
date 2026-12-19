@@ -46,6 +46,9 @@ public final class GameHost extends Activity {
     /** Whether a game opened from here is still over this page (still running). */
     static boolean gameOnTop() { return current != null && current.left && !current.resumed && !current.isFinishing(); }
 
+    /** Neither up nor on its way: Android took the page down while the game ran (or the player did). */
+    static boolean gone() { return current == null && pending == null; }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         current = this;

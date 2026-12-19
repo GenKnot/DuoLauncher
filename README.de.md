@@ -691,7 +691,7 @@ Ordnernamen werden großzügig abgeglichen (Leerzeichen, Bindestriche und Großb
 
 | Konsole | Ordnernamen, die er versteht | Dateitypen, die er überall erkennt |
 |---|---|---|
-| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` |
+| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` `.bcci` `.bcxi` `.bcia` |
 | Nintendo DS | `nds`, `ds`, `nintendods` | `.nds` `.dsi` |
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |

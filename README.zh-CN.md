@@ -691,7 +691,7 @@ Roms/
 
 | 主机 | 能认出的文件夹名 | 放在哪里都能认出的文件类型 |
 |---|---|---|
-| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` |
+| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` `.bcci` `.bcxi` `.bcia` |
 | Nintendo DS | `nds`, `ds`, `nintendods` | `.nds` `.dsi` |
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |

@@ -691,7 +691,7 @@ I nomi delle cartelle vengono confrontati in modo flessibile (spazi, trattini e 
 
 | Console | Nomi di cartella che riconosce | Tipi di file che riconosce ovunque |
 |---|---|---|
-| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` |
+| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` `.bcci` `.bcxi` `.bcia` |
 | Nintendo DS | `nds`, `ds`, `nintendods` | `.nds` `.dsi` |
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |

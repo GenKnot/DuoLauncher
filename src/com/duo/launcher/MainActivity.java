@@ -101,6 +101,11 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (resumedNow && pres == null && !gameElsewhere) showShelf();
     }
 
+    /** The second screen has stood at its home page for a moment: a game that ran there was swiped away or left. */
+    void lowerHomeStays() {
+        if (gameElsewhere && companion == null && resumedNow && !GameHost.starting()) leaveGameElsewhere();
+    }
+
     /** Scans again when a card mounts; let go of when the screen closes (a settings import makes a new one). */
     private android.content.BroadcastReceiver cardMounted;
 
@@ -110,11 +115,23 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             try { unregisterReceiver(cardMounted); } catch (IllegalArgumentException ignored) { }
             cardMounted = null;
         }
+        // swiped away in Recents while a game runs on this screen: the page on the other one holds this window's
+        // content and would stay there with nothing behind it
+        if (gameElsewhere) GameHost.close();
+        if (companion != null) {
+            Companion c = companion;
+            companion = null;
+            if (!c.isFinishing()) c.finish();
+        }
         super.onDestroy();
     }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // opened from its icon and then made the home app (or the other way round), Android keeps the first window and
+        // makes a second one as home: two launchers, each wanting the other screen, and a stray card in Recents
+        MainActivity old = live();
+        if (old != null && old != this) old.finishAndRemoveTask();
         self = new java.lang.ref.WeakReference<>(this);
         // a card that mounts after start-up (at boot it often comes a little after the launcher): scan again then
         IntentFilter mounted = new IntentFilter(Intent.ACTION_MEDIA_MOUNTED);
@@ -250,6 +267,12 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             if (own == null || d.getDisplayId() != own.getDisplayId()) { showShelf(); return; }
     }
 
+    /** Still in front after a game was to open over this window: it did not, so both screens come back. */
+    private final Runnable notStarted = this::notStarted;
+    private void notStarted() {
+        if (resumedNow && gameElsewhere && companion != null && !GameHost.starting()) leaveGameElsewhere();
+    }
+
     @Override protected void onResume() {
         super.onResume();
         resumedNow = true;
@@ -281,6 +304,18 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             main.postDelayed(() -> installUpdate(f), 500);
         }
         // an emulator that ignored the screen it was given covered this window instead: back to normal
+        if (gameElsewhere && companion != null) {
+            if (GameHost.starting()) {
+                // it may never come (the emulator gone, the start refused): looked at again once it has had its time
+                main.removeCallbacks(notStarted);
+                main.postDelayed(notStarted, 4200);
+                return;
+            }
+            // the game was on this screen and this window is in front of it now: swiped away in Recents, or Home was
+            // pressed. Its stand-in page is not told of that; the content is still on the other screen and this
+            // window was left an empty grey
+            leaveGameElsewhere();
+        }
         if (gameElsewhere && GameHost.gameOnTop()) {
             // back from an app opened here while the game still runs on the other screen: the shelf (or the black
             // page) comes back here, and the game's screen is left alone
@@ -920,7 +955,11 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     private String effectiveCmd(Library.Game g) {
         String c = prefs.getString("emu:" + g.key(), null);
         if (c != null) return c;
-        if (g.launch != null) return g.launch;
+        // a pack may repeat the collection's line under each game: that is no choice of its own, so one made for the
+        // whole platform counts for the game too. A line of its own stays the game's, also with the same emulator (it
+        // may carry options only this game needs), and so does that of a title installed inside an emulator
+        if (g.launch != null && (g.platform == null || (g.file != null && g.file.endsWith(".app"))
+                || !Library.sameLine(g.launch, g.platform.launch))) return g.launch;
         return platformCmd(g.platform);
     }
 
@@ -1465,7 +1504,16 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             raInSight = stays && companion == null;   // on the other screen, where no page of ours comes over it
         }
         gameElsewhere = false;
-        boolean hadCompanion = companion != null;
+        // left from the companion page while the game still runs, or was swiped away: the launcher comes back on its
+        // own screen. Asked for by the page while it is still up: from an app with no page in front Android refuses
+        // it, and that screen stayed at Android's home with only this one back
+        if (companion != null && (stillRunning || GameHost.gone()) && !resumedNow) {
+            try {
+                companion.startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                        ActivityOptions.makeBasic().setLaunchDisplayId(windowDisplay() != null ? windowDisplay().getDisplayId() : Display.DEFAULT_DISPLAY).toBundle());
+            } catch (RuntimeException ignored) {
+            }
+        }
         giveHostBack();
         GameHost.close();
         main.removeCallbacks(dimNote);
@@ -1486,14 +1534,6 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (shelf != null && lib != null) {
             shelf.setRecent(recentGames());
             if (shelfState.menu == null) onFocus(shelf.selected());
-        }
-        // left from the companion page while the game still runs: the launcher comes back over it, as on the other screen
-        if (hadCompanion && stillRunning) {
-            try {
-                startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
-                        ActivityOptions.makeBasic().setLaunchDisplayId(hereDisplayId()).toBundle());
-            } catch (RuntimeException ignored) {
-            }
         }
     }
 
@@ -6997,7 +7037,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     private void playBanner(Library.Game g) {
         String e = g.path == null ? "" : g.ext();
-        if (!prefs.getBoolean("bannerMusic", true) || prefs.getBoolean("lite", false) || !(e.equals("3ds") || e.equals("cci") || e.equals("cxi") || e.equals("app"))) return;
+        if (!prefs.getBoolean("bannerMusic", true) || prefs.getBoolean("lite", false) || !(e.equals("3ds") || e.equals("cci") || e.equals("cxi") || e.equals("app") || e.equals("bcci") || e.equals("bcxi"))) return;
         if (TopView.wantsVideo(g)) return; // the video brings its own sound
         if (chat != null) return;          // the AI chat is open: its spoken reply must be heard
         int seq = bannerSeq;

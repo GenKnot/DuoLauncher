@@ -691,7 +691,7 @@ Os nomes das pastas são comparados de forma flexível (espaços, hífens e mai�
 
 | Console | Nomes de pasta que ele entende | Tipos de arquivo que ele reconhece em qualquer lugar |
 |---|---|---|
-| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` |
+| Nintendo 3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` `.bcci` `.bcxi` `.bcia` |
 | Nintendo DS | `nds`, `ds`, `nintendods` | `.nds` `.dsi` |
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |

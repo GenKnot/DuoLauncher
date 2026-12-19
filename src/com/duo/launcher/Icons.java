@@ -208,7 +208,7 @@ final class Icons {
             try {
                 String e = g.ext();
                 if (e.equals("nds")) raw = nds(g.path);
-                else if (e.equals("3ds") || e.equals("cci") || e.equals("cxi") || e.equals("app")) raw = ctr(g.path);
+                else if (e.equals("3ds") || e.equals("cci") || e.equals("cxi") || e.equals("app") || e.equals("bcci") || e.equals("bcxi")) raw = ctr(g.path);
                 read = true;
             } catch (Throwable ignored) { }
             try {

@@ -55,6 +55,7 @@ public final class LowerHome extends Activity {
     }
 
     private android.view.View page;
+    private final Runnable stays = () -> { MainActivity m = MainActivity.live(); if (m != null) m.lowerHomeStays(); };
     /** A still logo must not stay lit on an OLED screen: after a while the page fades to black (a touch still works). */
     private final Runnable fade = () -> { if (page != null) page.animate().alpha(0f).setDuration(1500).start(); };
 
@@ -66,10 +67,11 @@ public final class LowerHome extends Activity {
         // Android ended it for memory while a game runs on the upper screen; starting it then would cover the game
         if (m == null && android.os.SystemClock.elapsedRealtime() < 120_000) bringLauncher();
         else if (m != null) m.lowerHomeShown();
+        if (page != null) { page.removeCallbacks(stays); page.postDelayed(stays, 700); }
     }
 
     @Override protected void onPause() {
-        if (page != null) page.removeCallbacks(fade);
+        if (page != null) { page.removeCallbacks(fade); page.removeCallbacks(stays); }
         super.onPause();
     }
 

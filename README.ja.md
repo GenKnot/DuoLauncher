@@ -691,7 +691,7 @@ Roms/
 
 | 機種 | 認識するフォルダー名 | どこに置いても認識するファイル形式 |
 |---|---|---|
-| ニンテンドー3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` |
+| ニンテンドー3DS | `3ds`, `n3ds`, `nintendo3ds` | `.3ds` `.cci` `.cxi` `.cia` `.3dsx` `.zcci` `.zcxi` `.zcia` `.z3dsx` `.bcci` `.bcxi` `.bcia` |
 | ニンテンドーDS | `nds`, `ds`, `nintendods` | `.nds` `.dsi` |
 | ゲームボーイアドバンス | `gba`, `gameboyadvance` | `.gba` |
 | ゲームボーイカラー | `gbc`, `gameboycolor` | `.gbc` |
