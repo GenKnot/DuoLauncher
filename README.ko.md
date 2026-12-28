@@ -4,7 +4,7 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.fr.md">Français</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <b>한국어</b> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt.md">Português</a> · <a href="README.ru.md">Русский</a></p>
 
-**Retroid Pocket Duo**처럼 화면이 두 개 달린 안드로이드 휴대용 게임기를 위한 듀얼 스크린 게임 런처입니다. 3DS 홈 메뉴를 떠올리며 만들었습니다.
+**Retroid Pocket Duo**, **AYN Thor**, **Anbernic RG DS**처럼 화면이 두 개 달린 안드로이드 휴대용 게임기를 위한 듀얼 스크린 게임 런처입니다. 3DS 홈 메뉴를 떠올리며 만들었습니다.
 ROM 폴더만 알려 주면 게임을 찾아내서 기기·장르·시리즈별로 정리하고, 아래 화면에는 게임 목록을, 위 화면에는 아트워크를 보여 주며, 게임마다 원하는 에뮬레이터로 실행해 줍니다.
 치트도 기본으로 들어 있습니다. 기기에 치트가 없는 게임은 많이 쓰이는 치트 데이터베이스(Sharkive, libretro, CWCheat)에서 내려받아 원하는 것만 골라 가져오고, 이름은 한 번 탭으로 인터페이스 언어로 번역됩니다. 에뮬레이터가 읽는 위치에 바로 써 주므로 게임을 켜면 곧바로 쓸 수 있습니다.
 
@@ -64,7 +64,7 @@ Duo Launcher는 한 사람이 자기 기기 하나에 쓰려고 만든 런처에
 - **브라우저로 보는 Duo Library** – 라이브러리 전체를 컴퓨터나 휴대폰에서 세 가지 모습(Duo, 스토어, 박물관)으로 보고, 이름, 장르, 상태, 평점, 메모, 그림을 그 자리에서 고치면 기기에 저장됩니다.
 - **화면은 두 개, 런처는 하나** – 아래 화면에서 고르고, 위 화면에서 로고, 표지, 영상 미리보기, 플레이 시간, 게임 설명을 봅니다.
 - **화면 스타일 다섯 가지** – Duo Launcher 1(색색의 폴더), Duo Launcher 2(큰 타일, 무대처럼 기기를 세워 두는 위 화면, 흐르는 물결), Duo Launcher 3(반투명 유리, 독, 위 화면 위젯), PSP 스타일(기기는 가로 한 줄, 게임은 그 아래), 휴대기 홈 스타일(하얀 카드, 가운데 표지 한 장, 천천히 흐르는 S자 물결). 설정 하나만 바꾸면 같은 라이브러리가 완전히 달라 보입니다.
-- **모든 에뮬레이터를 한곳에** – 3DS, NDS, GBA, GB/GBC, NES, SNES, N64, 게임큐브, Wii, 메가 드라이브, PS1, PS2, PSP, PS Vita, Switch에 더해 옛 기기와 플랫폼 30여 종(마스터 시스템부터 드림캐스트까지, PC 엔진, 네오지오, 원더스완, 아타리, DOS, PICO-8, J2ME, EasyRPG, PS3, Xbox, Xbox 360, Wii U, 심비안, MSX, OpenBOR …)을 지원하고, 아케이드는 건슈팅, 슈팅, 스트리트 파이터, 메탈 슬러그, 더 킹 오브 파이터즈 폴더로 나뉘며, 에뮬레이터는 기기별로도 게임별로도 정할 수 있습니다. 여러 장짜리 디스크 게임은 하나로 보입니다.
+- **모든 에뮬레이터를 한곳에** – 3DS, NDS, GBA, GB/GBC, NES, SNES, N64, 게임큐브, Wii, 메가 드라이브, PS1, PS2, PSP, PS Vita, Switch에 더해 옛 기기와 플랫폼 30여 종(마스터 시스템부터 드림캐스트까지, PC 엔진, 네오지오, 원더스완, 아타리, DOS, PICO-8, J2ME, EasyRPG, PS3, Xbox, Xbox 360, Wii U, 심비안, MSX, OpenBOR, PC-98, Amiga, C64, ScummVM …)을 지원하고, 아케이드는 건슈팅, 슈팅, 스트리트 파이터, 메탈 슬러그, 더 킹 오브 파이터즈 폴더로 나뉘며, 에뮬레이터는 기기별로도 게임별로도 정할 수 있습니다. 여러 장짜리 디스크 게임은 하나로 보입니다.
 - **알아서 정리** – 모든 게임을 14개 장르 중 하나와 시리즈(이스, 악마성 드라큘라, 슈퍼로봇대전 …)로 분류합니다. 홈에서는 라이브러리를 기기별, 장르별, 시리즈별로 볼 수 있고, 스마트 폴더가 '최근 추가', '플레이 중', '하고 싶음', '클리어', '높은 평가'를 늘 최신 상태로 채워 줍니다.
 - **Duo만이 아니라** – AYN Thor, Anbernic RG DS, RG DDS 같은 다른 안드로이드 듀얼 스크린 휴대용 기기에서도 돌아갑니다. 아래 화면은 가로 폭에 맞춰 크기가 바뀌어서 정사각형에 더 가깝거나 더 좁은 화면에도 맞고, 위 화면이 16:9보다 세로로 길면(RG DS는 4:3) 아트워크와 글자를 위쪽에 몰아넣지 않고 더 크게, 가운데에 보여 줍니다. 두 화면이 뒤바뀌어 나오면 '위아래 화면 바꾸기'로 바로잡을 수 있고, 화면 하나만 쓰는 게임은 원하는 화면에서 열 수 있습니다.
 - **빠진 것은 채워서** – libretro 썸네일 세트의 실제 박스 아트, 공식 영어 제목, 그리고 런처 화풍에 맞춰 AI가 그린 표지, 로고, 배경까지. 게임 하나에 빠진 것은 한 번에 다 채울 수 있고, 온라인 출처는 하나하나 끌 수 있으며, GitHub가 느리거나 막힌 곳에서는 jsDelivr 미러로 받을 수 있습니다.
@@ -419,6 +419,7 @@ Duo Launcher는 한 사람이 자기 기기 하나에 쓰려고 만든 런처에
 - **이어서 하기와 즐겨찾기.** 홈의 첫 타일은 마지막 게임으로 바로 돌아갑니다. Y로 별표를 달면 그 게임이 '즐겨찾기' 폴더에 모입니다.
 - **안 하는 건 숨기기** – 기기 폴더 통째로, 또는 게임이나 앱 하나만(Y → 이 게임 숨기기). 설정 → 홈과 라이브러리에서 다시 꺼낼 수 있습니다.
 - **게임 이름 정리.** ROM 파일에서 그대로 가져온 이름은 `0153 - Legend of Zelda, The - The Minish Cap (USA) [!]`처럼 되어 있기 일쑤입니다. 설정 → 홈과 라이브러리 → 게임 이름 정리에는 스위치가 여섯 개 있고, 처음에는 모두 꺼져 있습니다. 지역·언어 표시 빼기, 버전·덤프 표시 빼기, 앞의 번호 빼기, 밑줄과 점을 공백으로 바꾸기, 끝에 붙은 ", The"를 앞으로 옮기기, 괄호 안 내용 모두 빼기입니다. 스위치마다 옆에 내 라이브러리의 게임 하나를 예로 들어 바뀌기 전과 후의 이름을 보여 주고, '바뀌는 이름 모두 보기'를 누르면 이름이 바뀔 게임이 전부 나옵니다. *이렇게 만든 이유:* 바뀌는 건 화면에 보이는 이름뿐입니다. 카드에 있는 파일은 그대로라서 에뮬레이터, 세이브, 다른 프런트엔드에는 아무 영향이 없습니다. Pegasus나 ES-DE에서 온 제목, 직접 고친 이름은 건드리지 않습니다. 누군가 이미 골라 둔 이름이기 때문입니다. `(Beta)`나 `(Hack)`처럼 게임을 구별해 주는 표시는 괄호 스위치를 켜지 않는 한 그대로 남습니다.
+- **중국어 파일 이름도 알아봅니다.** 중국어로 이름 붙은 ROM(`逆转裁判2.gba`)은 어떤 표지 데이터베이스도 알아보지 못합니다. 런처는 이런 이름을 [rom-name-cn](https://github.com/yingw/rom-name-cn)(Yin Guo Wei가 정리한 약 3만 2천 개의 중국어 게임 이름 대조표)에서 찾아 발매 당시의 영어 제목을 원제로 채웁니다. 그러면 AI 없이도 표지를 온라인에서 찾습니다. 화면 언어가 간체 중국어이면 아케이드 게임도 중국어 이름으로 보입니다(`kof98` → 拳皇98). 비어 있는 영어 제목과 아직 파일 이름 그대로인 이름만 채우며, 설정 → 홈과 라이브러리 → 게임 이름 정리 → 중국어 게임 이름 대조표에서 끌 수 있습니다. 이유: 흔한 팩이라면 중국어 파일 이름의 약 3분의 1을 오프라인에서 바로 알아내기 때문입니다.
 - **게임을 내 순서대로.** 기기 폴더 안에서 게임에 대고 A를 길게 누르면(또는 길게 터치하면) 집어 들 수 있고, 방향키로 옮긴 다음 놓으면 그 자리에 들어갑니다. 순서는 기기별로 저장되고, 다시 검색해도 그대로이며, 전체 백업에도 들어갑니다. 나중에 추가한 게임은 원래 들어갈 자리에 들어갑니다. 되돌리려면 기기에서 Y → 게임 순서 원래대로를 고르면 됩니다. 옮기기는 기본 정렬에서 언어 필터를 쓰지 않을 때만 됩니다. 이름순이나 플레이 시간순으로 정렬하면 내가 정한 순서가 아무 의미가 없기 때문입니다. *이렇게 만든 이유:* 지금 하고 있는 게임이나 발매 순서대로 늘어놓은 시리즈는 맨 위에 모여 있어야 하는데, 그건 어떤 자동 정렬도 알 수 없습니다.
 - **나의 게임 목록.** 검색이 끝날 때마다 라이브러리 전체가 `DuoLauncher/catalog.tsv`(기기, 파일, 제목, 영어 제목, 장르, 시리즈, 플레이 시간, 상태, 평가)로 저장됩니다. 스프레드시트나 다른 도구, AI에 넘길 때 쓰세요.
 
@@ -466,12 +467,12 @@ R3, '검색' 타일, 검색 버튼 중 하나를 누르면 위 화면에 방향�
   | PS2 | ARMSX2, AetherSX2 |
   | PSP | PPSSPP, RetroArch · PPSSPP |
   | PS Vita | Vita3K(타이틀 ID로 실행. 예: `PCSE00000.psvita`라는 파일, 또는 이름에 이 ID가 들어간 파일) |
-  | Switch | Eden |
+  | Switch | Eden, Peanuts Native |
   | 버추얼 보이 | RetroArch · Beetle VB |
   | 마스터 시스템 / 게임 기어 | RetroArch · Genesis Plus GX, PicoDrive |
   | 32X | RetroArch · PicoDrive |
   | 메가 CD | RetroArch · Genesis Plus GX, PicoDrive |
-  | 새턴 | RetroArch · Yaba Sanshiro, Yabause |
+  | 새턴 | RetroArch · Yaba Sanshiro, Yabause, Yaba Sanshiro 2 (Pro) |
   | 드림캐스트 / NAOMI | RetroArch · Flycast |
   | PC 엔진 / PC 엔진 CD | RetroArch · Beetle PCE Fast, Beetle PCE |
   | PC-FX | RetroArch · Beetle PC-FX |
@@ -494,6 +495,17 @@ R3, '검색' 타일, 검색 버튼 중 하나를 누르면 위 화면에 방향�
   | J2ME | RetroArch · FreeJ2ME |
   | EasyRPG | RetroArch · EasyRPG |
   | MSX | MSX.emu, RetroArch · blueMSX, fMSX |
+  | PC-98 | RetroArch · Neko Project II Kai, Neko Project II |
+  | Sharp X68000 | RetroArch · PX68k |
+  | Amiga | RetroArch · PUAE, PUAE 2021 |
+  | Commodore 64 | RetroArch · VICE x64, VICE x64sc, C64.emu |
+  | ZX Spectrum | RetroArch · Fuse |
+  | ScummVM | RetroArch · ScummVM |
+  | Neo Geo AES | RetroArch · FinalBurn Neo, Geolith, NEO.emu |
+  | ColecoVision | RetroArch · Gearcoleco, blueMSX |
+  | Intellivision | RetroArch · FreeIntv |
+  | Atari Jaguar | RetroArch · Virtual Jaguar |
+  | Sega SG-1000 | RetroArch · Gearsystem, Genesis Plus GX, blueMSX |
 
   Pegasus의 `metadata.pegasus.txt`에는 보통 기기마다 실행 명령이 들어 있습니다. 그 명령을 먼저 쓰고, 위의 코어는 그 옆에 선택지로 나옵니다. 같은 메뉴의 'RetroArch 다른 코어…'로 RetroArch의 어떤 코어로든 할 수 있습니다. 그 기기를 돌리는 코어를 모두 보여 주고, 코어 이름을 직접 입력할 수도 있습니다. 코어는 먼저 RetroArch에서 내려받아 두세요(메인 메뉴 › 코어 불러오기 › 코어 다운로드).
 
@@ -696,7 +708,7 @@ Roms/
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |
 | Game Boy | `gb`, `gameboy` | `.gb` |
-| NES / Famicom | `nes`, `fc`, `famicom` | `.nes` `.fds` `.unf` |
+| NES / Famicom | `nes`, `fc`, `famicom`, `fds` | `.nes` `.fds` `.unf` |
 | SNES / Super Famicom | `snes`, `sfc`, `superfamicom`, `supernintendo` | `.sfc` `.smc` |
 | Nintendo 64 | `n64`, `nintendo64` | `.n64` `.z64` `.v64` |
 | GameCube | `ngc`, `gc`, `gamecube`, `nintendogamecube` | `.gcm` `.gcz` `.rvz` `.ciso` |
@@ -746,8 +758,21 @@ Roms/
 | Dingoo | `dingoo`, `a320` | – (전용 폴더 필요) |
 | MSX | `msx`, `msx1`, `msx2`, `msx2plus`, `msxturbor` | `.mx1` `.mx2` (`.rom` `.dsk` `.cas`는 전용 폴더 필요) |
 | OpenBOR | `openbor`, `bor` | – (전용 폴더 필요) |
+| PC-98 | `pc98`, `pc9801`, `pc9821` | `.d88` `.d98` (`.hdi` `.fdi` `.hdm` `.nhd`는 전용 폴더 필요) |
+| Sharp X68000 | `x68000`, `x68k` | `.dim` `.xdf` `.hdf`는 전용 폴더 필요 |
+| Amiga | `amiga`, `amiga500`, `amiga1200` | `.adf` `.adz` `.dms` `.ipf` (`.lha`는 전용 폴더 필요) |
+| Commodore 64 | `c64`, `commodore64` | `.d64` `.d71` `.d81` `.g64` `.t64` (`.crt` `.prg`는 전용 폴더 필요) |
+| ZX Spectrum | `zx`, `zxspectrum`, `spectrum` | `.tzx` `.szx` (`.tap` `.z80` `.sna` `.trd`는 전용 폴더 필요) |
+| ScummVM | `scummvm` | `.scummvm` (`.svm`는 전용 폴더 필요) |
+| Neo Geo AES | `aes`, `neogeoaes` | – (전용 폴더 필요) |
+| ColecoVision | `coleco`, `colecovision` | `.col`는 전용 폴더 필요 |
+| Intellivision | `intellivision`, `intv` | `.int` `.itv`는 전용 폴더 필요 |
+| Atari Jaguar | `jaguar`, `atarijaguar` | `.j64` (`.jag`는 전용 폴더 필요) |
+| Sega SG-1000 | `sg1000`, `sc3000` | `.sg` `.sc`는 전용 폴더 필요 |
 
 Azahar로 압축한 3DS 파일(`.zcci`, `.zcxi`, `.zcia`, `.z3dsx` — Azahar의 *ROM 파일 압축* 도구로 만든 것)도 일반 3DS 게임처럼 목록에 나옵니다. 아이콘과 배너 음악은 압축 안에 있어 읽을 수 없으므로, 커버는 온라인 컬렉션에서 가져옵니다. CPS1, CPS2, CPS3 폴더는 하나의 아케이드 폴더로 합쳐지지 않고 각각 자기 그림과 색을 가진 독립된 기기가 되며, Model 2와 Model 3 폴더도 마찬가지입니다. Model 3를 돌리는 Android 에뮬레이터는 아직 없습니다. Model 2는 MAME으로 일부 게임이 돌아가고, *다른 앱…*에서 원하는 것을 고를 수도 있습니다.
+
+**3DS 묶음 파일**(`.bcci`, `.bcxi`, `.bcia` — 본편, 업데이트, DLC를 하나로 합친 파일)에는 Azahar 2127 이상이 필요합니다. 런처는 설치된 Azahar 가운데 열 수 있는 것을 찾아 쓰고, 없으면 업데이트하라고 알려 줍니다. **암호화된 3DS 게임**은 AzaharPlus에서만 열리므로, 설치되어 있으면 팩 목록에 무엇이 적혀 있든 AzaharPlus로 시작합니다. `fds` 폴더는 NES 바로 뒤에 'Famicom Disk System'이라는 별도 페이지가 됩니다. 에뮬레이터는 NES와 같고, NES 페이지의 플레이 시간과 즐겨찾기도 그대로 이어집니다. **Peanuts Native**(Switch): Peanuts가 게임마다 만드는 `.nutshell` 파일이나 `.nup` 파일을 `switch` 폴더에 넣으면 Peanuts로 열리고, 다른 Switch 게임은 평소 쓰던 에뮬레이터 그대로입니다.
 
 Pegasus G 같은 팩은 컬렉션 이름을 중국어로 붙이는 경우가 많습니다. 光枪街机(건슈팅 아케이드), 竖版飞机(세로 슈팅), 街霸(스트리트 파이터), 合金弹头(메탈 슬러그), 拳皇(더 킹 오브 파이터즈), 塞班(심비안), 步步高(BBK), 原生(안드로이드 네이티브 게임) 같은 이름입니다. 이름에 이런 단어나 그에 해당하는 영어 단어가 들어간 컬렉션은 거기 맞는 아이콘과 배경을 받고, 컬렉션에 실행 명령이 없으면 이름에 따라 기본 에뮬레이터도 정해집니다(아케이드 계열은 FinalBurn Neo).
 
@@ -844,7 +869,7 @@ description.en: Link has three days before the moon falls on Termina…
 ```
 DuoLauncher/themes/my-theme/
   theme.txt                      name, author, colours (see below)
-  consoles/<type>.png            console pictures      (3ds, nds, gba, ..., recent, search, settings, custom)
+  consoles/<type>.png            console pictures      (3ds, nds, gba, ..., recent, search, settings, custom, folder, favorites, shortcuts, toolbox)
   backgrounds/<type>.jpg         upper-screen backdrops
   backgrounds/dark/<type>.jpg    backdrops for dark mode
   logo.png

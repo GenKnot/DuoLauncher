@@ -1503,6 +1503,10 @@ final class TopView extends ViewGroup {
     private void setDark(boolean d) {
         crossOff();
         plazaOff();
+        colours(d);
+    }
+
+    private void colours(boolean d) {
         dark = d;
         dots.setVisibility(d ? GONE : VISIBLE);
         bg.setVisibility(d && !lite ? VISIBLE : GONE);   // the blur costs the most to draw
@@ -1516,6 +1520,19 @@ final class TopView extends ViewGroup {
         desc.setShadowLayer(d ? 8 : 0, 0, 2, 0x99000000);
         status.dark = d || Palette.dark;
         status.invalidate();
+    }
+
+    /**
+     * A game with no picture at all: its platform's own backdrop in the light or dark palette, as on the home page,
+     * instead of an empty black screen. The cross menu and the channel pages have backgrounds of their own.
+     */
+    private void plainGame(Library.Game g) {
+        if (!dark || ShelfView.cross || ShelfView.pages || wantsVideo(g)) return;
+        Library.Platform p = g.platform;
+        colours(false);
+        dots.set(p.accent(), p.isCustom() ? p.title() : p.name, Theme.background(p));
+        chips.set(Palette.dark, gameTags);
+        hints.set(Palette.dark, gameHints);
     }
 
     /** Starts loading the box art of the games either side of this one, so moving along shows them at once. */
@@ -1676,7 +1693,7 @@ final class TopView extends ViewGroup {
         if (recent) {
             refreshFan(p);
             boolean fav = "favorites".equals(list);
-            dots.set(genre ? p.accent() : fav ? ShelfView.FAVORITES_COLOR : 0xFFF2A93B, label, Theme.toolBackground(fav || genre ? "custom" : "recent"));
+            dots.set(genre ? p.accent() : fav ? ShelfView.FAVORITES_COLOR : 0xFFF2A93B, label, Theme.toolBackground(genre ? "custom" : fav ? "favorites" : "recent"));
         } else {
             hero.setDrawable(ConsoleDrawable.of(p, true));
             dots.set(p.accent(), p.isCustom() ? p.title() : p.name, Theme.background(p));
@@ -1695,7 +1712,7 @@ final class TopView extends ViewGroup {
             if (genre) hero.setDrawable(ConsoleDrawable.of(p, true));
             else if (recent) {
                 Bitmap ic = CrossLook.icon("favorites".equals(list) ? "favorites" : "search".equals(list) ? "search" : "recent");
-                if (ic == null) ic = Theme.toolIcon("favorites".equals(list) ? "custom" : "recent");
+                if (ic == null) ic = Theme.toolIcon("favorites".equals(list) ? "favorites" : "recent");
                 hero.setDrawable(new ConsoleDrawable("recent", ic, true));
             } else hero.setDrawable(ConsoleDrawable.of(p, true));
             String line = I18n.f(S.GAMES_COUNT, p.games.size()) + (recent || native_ || emu == null ? "" : "  ·  ▶ " + emu);
@@ -1719,7 +1736,7 @@ final class TopView extends ViewGroup {
         message.setVisibility(GONE);
         setDark(false);
         enter(which);
-        String name = settings ? "settings" : desktop ? "desktop" : random ? "random" : add ? "custom" : "search";
+        String name = settings ? "settings" : desktop ? "desktop" : random ? "random" : add ? "add" : "search";
         Bitmap icon = Theme.toolIcon(name);
         if (icon == null && desktop) { name = "apps"; icon = Theme.toolIcon(name); }
         if (icon == null && random) { name = "recent"; icon = Theme.toolIcon(name); }
@@ -1775,7 +1792,7 @@ final class TopView extends ViewGroup {
         setDark(false);
         enter(key);
         Bitmap icon = CrossLook.icon("toolbox");
-        if (icon == null) icon = Theme.toolIcon("settings");
+        if (icon == null) icon = Theme.toolIcon("toolbox");
         hero.setDrawable(new ConsoleDrawable("toolbox", icon, true));
         String label = t(S.CROSS_TOOLS);
         dots.set(0xFF6D8299, label, Theme.toolBackground("settings"));
@@ -1855,6 +1872,8 @@ final class TopView extends ViewGroup {
         artFoundFor = null;
         lastEmu = emu;
         lastPlayed = played;
+        // from one game without pictures to the next: no black in between while the next one's are looked for
+        boolean plain = shown instanceof Library.Game && !dark && !g.known(ART_KINDS);
         setDark(true);
         enter(g);
         title.setText(g.title);
@@ -1864,7 +1883,8 @@ final class TopView extends ViewGroup {
         if (gen != null || kind != null) tags.add(gen == null ? kind : kind == null ? gen : gen + " · " + kind);
         if (emu != null) tags.add("▶ " + emu);
         for (String s : played) if (s != null) tags.add(s);
-        chips.set(true, tags.toArray(new String[0]));
+        gameTags = tags.toArray(new String[0]);
+        chips.set(true, gameTags);
         String text = g.description.replace("\\n", " ").replace('\n', ' ');
         String note = prefs != null && g.path != null ? prefs.getString("note:" + g.key(), null) : null, why = extra.get(g);
         if (note != null) text = "✎ " + note + (text.isEmpty() ? "" : "\n" + text);
@@ -1873,12 +1893,13 @@ final class TopView extends ViewGroup {
         descFull = text;
         descLineAt = 0;
         desc.setVisibility(text.isEmpty() ? GONE : VISIBLE);
-        if (emu != null) hints.set(true, "A|" + t(S.PLAY), "Y|" + t(S.GAME_MENU));
-        else hints.set(true, "A|" + t(S.OPEN));
+        gameHints = emu != null ? new String[]{"A|" + t(S.PLAY), "Y|" + t(S.GAME_MENU)} : new String[]{"A|" + t(S.OPEN)};
+        hints.set(true, gameHints);
         if (fresh) {
             bg.setImageDrawable(null);
             hero.clear();
         }
+        if (plain) plainGame(g);
         refreshGameImages(g);
         if ((fresh || artJustFound) && wantsVideo(g) && !(ShelfView.pages && layoutNow() == GAME_CENTER)) {
             startVideo = () -> {
@@ -1910,7 +1931,7 @@ final class TopView extends ViewGroup {
     private final java.util.Set<Library.Game> looking = new java.util.HashSet<>();
     private Library.Game artFoundFor;
     private String lastEmu;
-    private String[] lastPlayed = new String[0];
+    private String[] lastPlayed = new String[0], gameTags = new String[0], gameHints = new String[0];
 
     /** The picture if it was already looked up; otherwise null for now, and the game is shown again when it is found. */
     private File art(Library.Game g, String kind) {
@@ -1939,6 +1960,7 @@ final class TopView extends ViewGroup {
         Runnable again = () -> refreshGameImages(g);
         File box = art(g, "box_front"), back = art(g, "background"), logo = art(g, "logo");
         if (!g.known(ART_KINDS)) return;   // shown again once the look-up is done
+        if (box == null && back == null && logo == null && (icons.failed("icon:" + g.key()) || !Icons.mayHaveIcon(g))) plainGame(g);
 
         if (bg.getDrawable() == null) {
             Bitmap bb = icons.image(back != null ? back : box, 640, again);

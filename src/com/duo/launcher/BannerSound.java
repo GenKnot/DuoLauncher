@@ -36,9 +36,9 @@ final class BannerSound {
         try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
             byte[] h = new byte[0x200];
             r.readFully(h);
-            long ncch;
-            if (magic(h, 0x100, "NCSD")) ncch = (u32(h, 0x120) & 0xFFFFFFFFL) * 0x200;
-            else if (magic(h, 0x100, "NCCH")) ncch = 0;
+            long start = Icons.bundleStart(r, h), ncch;
+            if (magic(h, 0x100, "NCSD")) ncch = start + (u32(h, 0x120) & 0xFFFFFFFFL) * 0x200;
+            else if (magic(h, 0x100, "NCCH")) ncch = start;
             else return null;
             byte[] n = new byte[0x200];
             r.seek(ncch);

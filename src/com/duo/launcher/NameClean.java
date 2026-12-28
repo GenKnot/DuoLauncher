@@ -36,6 +36,9 @@ final class NameClean {
     private static final Pattern PAREN = Pattern.compile("\\s*\\(([^()]*)\\)");
     private static final Pattern SQUARE = Pattern.compile("\\s*\\[[^\\[\\]]*\\]");
     private static final Pattern VERSION = Pattern.compile("(?i)\\s*\\((?:rev\\s*[0-9a-z.]+|v\\s*[0-9][0-9a-z.]*|alt\\s*\\d*)\\)");
+    // "_本体+更新+DLC", "_汉化v1.1_更新+DLC" at the end: what Chinese packs put in a bundle, not the game's name
+    private static final Pattern BUNDLED = Pattern.compile("(?i)[\\s_\\-]+(?=[^\\s]*(?:本体|更新|整合|DLC))"
+            + "(?:(?:本体|更新|整合|DLC|补丁|(?:AI|人工)?汉化版?|[简繁]体中文|v?\\d++(?:\\.\\d++)*+)[\\s_+＋\\-]*+)+$");
     // list numbers of ROM packs ("0153 - ", "001 ", "12. "), not titles that start with a number ("1943 - ", "3-D …", "10-Yard …", "007 …")
     private static final Pattern NUMBERED = Pattern.compile("^#?(?:(?!007\\b)(?:00\\d{1,3}|0\\d{3,4})\\s*[-_.)]?|\\d{1,5}[._)])\\s+(?=\\S)");
     private static final Pattern ARTICLE_END = Pattern.compile("(?i)^(.+?),\\s*(the|a|an)(\\s*(?:[-:(\\[].*)?)$");
@@ -57,6 +60,7 @@ final class NameClean {
             if (rules.contains(TAGS)) {
                 s = SQUARE.matcher(s).replaceAll("");
                 s = VERSION.matcher(s).replaceAll("");
+                s = unbundled(s);
             }
             if (rules.contains(REGION)) {
                 Matcher m = PAREN.matcher(s);
@@ -75,6 +79,12 @@ final class NameClean {
         }
         s = s.replaceAll("\\s{2,}", " ").replaceAll("[\\s\\-_.,]+$", "").trim();
         return s.isEmpty() ? base : s;
+    }
+
+    /** The name without what a pack added about the update and DLC inside: "怪物猎人XX_本体+更新" → "怪物猎人XX". */
+    static String unbundled(String s) {
+        String plain = BUNDLED.matcher(s).replaceFirst("");
+        return plain.trim().isEmpty() ? s : plain;
     }
 
     /** "(USA, Europe)", "(En,Fr,De)", "(Japan) " and the like: every part is a region or a language. */

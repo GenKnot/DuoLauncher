@@ -120,7 +120,38 @@ final class Covers {
         return m;
     }
 
-    private static boolean download(String url, File out) { return Sources.save(url, out, 30000); }
+    /**
+     * Downloads one picture of a set. Games that share a picture are links in these sets, and a link arrives as a line
+     * of text naming the other file ("Legend of Zelda, The (Europe).png"): followed here, otherwise that line would be
+     * saved as the picture and the game would count as having one it cannot show.
+     */
+    private static int picture(String repoId, String folder, String name, File out) throws IOException {
+        for (int hop = 0; hop < 4; hop++) {
+            int got = Sources.saved(art(repoId, folder, name), out, 30000);
+            if (got != Sources.SAVED || !isStub(out)) return got;
+            String to = new String(java.nio.file.Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8).trim();
+            out.delete();
+            if (!to.endsWith(".png") || to.indexOf('\n') >= 0) return Sources.MISSING;
+            String[] way = to.split("/");   // "Name.png" or "../Named_Titles/Name.png"
+            if (way.length > 1 && way[way.length - 2].startsWith("Named_")) folder = way[way.length - 2];
+            name = way[way.length - 1].substring(0, way[way.length - 1].length() - 4);
+        }
+        return Sources.MISSING;
+    }
+
+    /** No picture there: no file, an empty one, or the text of a link, which versions before 1.8.9 saved as a picture. */
+    static boolean isStub(File f) {
+        long n = f.length();
+        if (n >= 256) return false;
+        if (n == 0) return true;
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            int b = in.read();
+            return b >= 0x20 && b < 0x7F && b != 'G' && b != 'R' && b != 'B' || b == 'G' && in.read() != 'I'
+                    || b == 'R' && in.read() != 'I' || b == 'B' && in.read() != 'M';   // tiny GIF, WebP and BMP are pictures
+        } catch (IOException e) {
+            return true;
+        }
+    }
 
     /** Most sets keep their pictures on the master branch; a few newer ones use main. */
     private static String branch(String repoId) { return repoId.startsWith("Sega_-_Naomi") ? "main" : "master"; }
@@ -139,12 +170,12 @@ final class Covers {
 
     /** fetchArt, saying why the box art did not come: Sources.MISSING (not in the set) or NET_FAILED. */
     private static int artFrom(String repoId, String name, File dir) throws IOException {
-        int got = Sources.saved(art(repoId, "Named_Boxarts", name), new File(dir, "cover.png"), 30000);
+        int got = picture(repoId, "Named_Boxarts", name, new File(dir, "cover.png"));
         if (got != Sources.SAVED) return got;
-        if (Sources.on(Sources.TITLES) && !new File(dir, "background.png").isFile())
-            download(art(repoId, "Named_Titles", name), new File(dir, "background.png"));
-        if (Sources.on(Sources.LOGOS) && !new File(dir, "logo.png").isFile())
-            download(art(repoId, "Named_Logos", name), new File(dir, "logo.png"));
+        if (Sources.on(Sources.TITLES) && isStub(new File(dir, "background.png")))
+            picture(repoId, "Named_Titles", name, new File(dir, "background.png"));
+        if (Sources.on(Sources.LOGOS) && isStub(new File(dir, "logo.png")))
+            picture(repoId, "Named_Logos", name, new File(dir, "logo.png"));
         return Sources.SAVED;
     }
 
@@ -191,7 +222,7 @@ final class Covers {
             progress.at(done++, todo.size(), g.title);
             String sys = (g.platform.system.isEmpty() ? g.platform.name : g.platform.system).toUpperCase(Locale.ROOT);
             String base = new File(g.baseName()).getName();
-            File dir = new File(ownRoot(g), g.platform.name + "/media/" + base);
+            File dir = new File(ownRoot(g), g.platform.ownFolder() + "/media/" + base);
             // 1. the game code in the header: exact, whatever the file is called
             if (tables.containsKey(sys)) {
                 String code = code(g);
@@ -291,6 +322,17 @@ final class Covers {
             case "ATARI7800": return new String[]{"Atari - 7800"};
             case "3DO": return new String[]{"The 3DO Company - 3DO"};
             case "DOS": return new String[]{"DOS"};
+            case "NEOGEOAES": return new String[]{"SNK - Neo Geo", "FBNeo - Arcade Games"};
+            case "PC98": return new String[]{"NEC - PC-98"};
+            case "X68000": return new String[]{"Sharp - X68000"};
+            case "AMIGA": return new String[]{"Commodore - Amiga"};
+            case "C64": return new String[]{"Commodore - 64"};
+            case "ZX": return new String[]{"Sinclair - ZX Spectrum"};
+            case "SCUMMVM": return new String[]{"ScummVM"};
+            case "COLECO": return new String[]{"Coleco - ColecoVision"};
+            case "INTELLIVISION": return new String[]{"Mattel - Intellivision"};
+            case "JAGUAR": return new String[]{"Atari - Jaguar"};
+            case "SG1000": return new String[]{"Sega - SG-1000"};
             case "MSX": return new String[]{"Microsoft - MSX", "Microsoft - MSX2"};
             case "ARCADE": case "CPS1": case "CPS2": case "CPS3": return new String[]{"FBNeo - Arcade Games"};
             case "MODEL2": case "MODEL3": return new String[]{"MAME"};

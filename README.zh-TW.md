@@ -4,7 +4,7 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.fr.md">Français</a> · <a href="README.zh-CN.md">简体中文</a> · <b>繁體中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt.md">Português</a> · <a href="README.ru.md">Русский</a></p>
 
-一款給 **Retroid Pocket Duo** 和其他有第二個螢幕的 Android 掌機用的雙螢幕遊戲啟動器，概念參考 3DS 的主選單。
+一款給 **Retroid Pocket Duo**、**AYN Thor**、**Anbernic RG DS** 和其他有第二個螢幕的 Android 掌機用的雙螢幕遊戲啟動器，概念參考 3DS 的主選單。
 告訴它你的 ROM 放在哪裡，它就會自己找出遊戲，依主機、類型和系列分好，在下螢幕列出遊戲、上螢幕顯示圖片，再用你選好的模擬器開啟遊戲。
 金手指也內建好了：掌機裡沒有某個遊戲的金手指時，它會從幾個常用的金手指庫（Sharkive、libretro、CWCheat）直接下載，讓你勾選想要的那幾條再匯入，一鍵把名稱翻譯成你的介面語言，並寫進模擬器自己讀取的位置，遊戲一開就能用。
 
@@ -64,7 +64,7 @@ Duo Launcher 一開始只是一個玩家幫自己的掌機做的啟動器，到�
 - **在瀏覽器裡打開 Duo Library**：用電腦或手機瀏覽整個遊戲庫，有三種風格（Duo、商店、博物館）；名稱、類型、狀態、評分、備忘錄和圖片都能直接在網頁上修改，儲存在掌機上。
 - **兩個螢幕，一個啟動器**：在下螢幕挑遊戲；上螢幕看 Logo、封面、影片預覽、遊玩時間和簡介。
 - **五種介面風格**：Duo Launcher 1（彩色資料夾）、Duo Launcher 2（大方塊翻頁，上螢幕像展示台一樣擺著主機，背景波浪流動）、Duo Launcher 3（毛玻璃，一排 Dock 加上螢幕小組件）、PSP 風格（主機橫排，遊戲掛在下面）和掌機主頁風（白色卡片，上螢幕正中一張封面，S 形波浪緩緩飄動）。只改一個設定，同一個遊戲庫就整個換了樣子。
-- **所有模擬器集中一處**：3DS、NDS、GBA、GB/GBC、NES、SNES、N64、GameCube、Wii、Mega Drive、PS1、PS2、PSP、PS Vita 和 Switch，另外還有 30 多台老主機和平台（從 Master System 到 Dreamcast，還有 PC Engine、Neo Geo、WonderSwan、Atari、DOS、PICO-8、J2ME、EasyRPG、PS3、Xbox、Xbox 360、Wii U、Symbian、MSX、OpenBOR ……），街機還能再細分成光槍、射擊、快打旋風、越南大戰和格鬥天王，模擬器可以依主機設定，也可以每款遊戲個別指定。多光碟的遊戲只會顯示成一款。
+- **所有模擬器集中一處**：3DS、NDS、GBA、GB/GBC、NES、SNES、N64、GameCube、Wii、Mega Drive、PS1、PS2、PSP、PS Vita 和 Switch，另外還有 30 多台老主機和平台（從 Master System 到 Dreamcast，還有 PC Engine、Neo Geo、WonderSwan、Atari、DOS、PICO-8、J2ME、EasyRPG、PS3、Xbox、Xbox 360、Wii U、Symbian、MSX、OpenBOR、PC-98、Amiga、C64、ScummVM ……），街機還能再細分成光槍、射擊、快打旋風、越南大戰和格鬥天王，模擬器可以依主機設定，也可以每款遊戲個別指定。多光碟的遊戲只會顯示成一款。
 - **自動分好類**：每款遊戲都會歸到 14 種類型之一，也會歸進它所屬的系列（伊蘇、惡魔城、超級機器人大戰……）。主頁可以依主機、類型或系列排列；智慧資料夾會自動更新「最近新增」「在玩」「想玩」「通關了」和「評分最高」。
 - **不只是 Duo**：AYN Thor、Anbernic RG DS、RG DDS 這些 Android 雙螢幕掌機也能用。下螢幕會依寬度等比縮放，螢幕比較方或比較窄都放得下；上螢幕比 16:9 更高時（例如 RG DS 的 4:3），圖片和文字會放大並置中，不會全擠在上半部。上下螢幕顯示反了，用「上下螢幕對調」一下就能轉正；只用一個螢幕的遊戲，想開在哪個螢幕都可以。
 - **缺什麼補什麼**：從 libretro 封面庫下載真正的遊戲封面、補上官方英文名稱，還能用 AI 依啟動器本身的風格畫封面、Logo 和背景。單一遊戲缺的東西一鍵補齊；每個線上資料庫都能個別關掉，連 GitHub 很慢或連不上的地方，可以改走 jsDelivr 鏡像。
@@ -419,6 +419,7 @@ Duo Launcher 一開始只是一個玩家幫自己的掌機做的啟動器，到�
 - **繼續遊玩和收藏。** 主頁第一個格子會直接回到上次玩的遊戲。在遊戲上按 Y 加星號，它就會收進「收藏」資料夾。
 - **藏起不玩的**：主機資料夾、單一遊戲或應用程式都能隱藏（「Y → 隱藏這個遊戲」）；在「設定 → 主頁與遊戲庫」裡可以找回來。
 - **整理遊戲名稱。** 直接從 ROM 檔名拿來的遊戲名稱，常常長得像 `0153 - Legend of Zelda, The - The Minish Cap (USA) [!]` 這樣。「設定 → 主頁與遊戲庫 → 整理遊戲名稱」裡有六個開關，預設全部關閉：去掉地區和語言標記、去掉版本和 dump 標記、去掉開頭的編號、底線和點換成空格、把結尾的「, The」移到前面、去掉所有括號裡的內容。每個開關旁邊都會拿你自己遊戲庫裡的一款遊戲當例子，顯示改名前後的樣子；「查看全部變化」會列出所有會被改名的遊戲。為什麼這樣設計：改的只是螢幕上顯示的名稱，記憶卡上的檔案完全不動，模擬器、存檔和其他前端都不受影響。來自 Pegasus、ES-DE 或你自己改過的名稱不會被動到，因為那是有人特地選定的。像 `(Beta)`、`(Hack)` 這類用來區分遊戲的標記會保留，除非你打開括號那個開關。
+- **認得出中文檔名。** 很多整合包的 ROM 用中文命名（`逆转裁判2.gba`），封面庫都不認得。啟動器會拿這些名字去查 [rom-name-cn](https://github.com/yingw/rom-name-cn)——Yin Guo Wei 整理的約 3.2 萬個中文遊戲名對照表——找到遊戲發行時的英文名，填進「原名」，接著就能直接上網下載封面，不必再問 AI。介面是簡體中文時，街機遊戲也會顯示中文名（`kof98` → 拳皇98）。只填空著的英文名和仍等於檔名的遊戲名；不想要可以在「設定 → 主頁與遊戲庫 → 整理遊戲名 → 中文遊戲名對照表」關掉。為什麼這樣做：一般的整合包裡，大約三分之一的中文檔名能這樣認出來，不必連網，一下就好。
 - **用自己的順序排遊戲。** 在主機資料夾裡，在遊戲上按住 A（或長按）把它拿起來，用十字鍵移動，鬆手就放下。這個順序會依主機分別記住，重新掃描也不會消失，完整備份裡也會帶上。之後新增的遊戲照樣排在原本該在的位置。在主機上按「Y → 恢復原本的遊戲順序」就能還原。只有在預設排序、沒有開語言篩選時才能移動，因為依名稱或遊玩時間排序時，你排的順序就沒有意義了。為什麼這樣設計：正在玩的幾款遊戲，或按發售順序排好的一個系列，本來就該一起放在最上面，而這是任何自動排序都猜不到的。
 - **遊戲清單。** 每次掃描後，整個遊戲庫都會寫進 `DuoLauncher/catalog.tsv`（主機、檔案、遊戲名稱、英文名稱、類型、系列、遊玩時間、狀態、評分），可以用試算表開啟、給其他工具使用，或是交給 AI。
 
@@ -466,12 +467,12 @@ Duo Launcher 一開始只是一個玩家幫自己的掌機做的啟動器，到�
   | PS2 | ARMSX2、AetherSX2 |
   | PSP | PPSSPP、RetroArch · PPSSPP |
   | PS Vita | Vita3K（依遊戲 ID 啟動，例如檔名叫 `PCSE00000.psvita`，或檔名裡含有這個 ID） |
-  | Switch | Eden |
+  | Switch | Eden、Peanuts Native |
   | Virtual Boy | RetroArch · Beetle VB |
   | Master System / Game Gear | RetroArch · Genesis Plus GX、PicoDrive |
   | 32X | RetroArch · PicoDrive |
   | Mega-CD | RetroArch · Genesis Plus GX、PicoDrive |
-  | Saturn | RetroArch · Yaba Sanshiro、Yabause |
+  | Saturn | RetroArch · Yaba Sanshiro、Yabause、Yaba Sanshiro 2 (Pro) |
   | Dreamcast / NAOMI | RetroArch · Flycast |
   | PC Engine / PC Engine CD | RetroArch · Beetle PCE Fast、Beetle PCE |
   | PC-FX | RetroArch · Beetle PC-FX |
@@ -494,6 +495,17 @@ Duo Launcher 一開始只是一個玩家幫自己的掌機做的啟動器，到�
   | J2ME | RetroArch · FreeJ2ME |
   | EasyRPG | RetroArch · EasyRPG |
   | MSX | MSX.emu、RetroArch · blueMSX、fMSX |
+  | PC-98 | RetroArch · Neko Project II Kai、Neko Project II |
+  | Sharp X68000 | RetroArch · PX68k |
+  | Amiga | RetroArch · PUAE、PUAE 2021 |
+  | Commodore 64 | RetroArch · VICE x64、VICE x64sc、C64.emu |
+  | ZX Spectrum | RetroArch · Fuse |
+  | ScummVM | RetroArch · ScummVM |
+  | Neo Geo AES | RetroArch · FinalBurn Neo、Geolith、NEO.emu |
+  | ColecoVision | RetroArch · Gearcoleco、blueMSX |
+  | Intellivision | RetroArch · FreeIntv |
+  | Atari Jaguar | RetroArch · Virtual Jaguar |
+  | Sega SG-1000 | RetroArch · Gearsystem、Genesis Plus GX、blueMSX |
 
   Pegasus 的 `metadata.pegasus.txt` 通常會替每個主機寫好自己的啟動指令；有的話優先使用，上面這些核心則列在旁邊當作其他選擇。同一個選單裡的「RetroArch 其他核心…」可以用 RetroArch 的任何核心來玩：列出能跑這台主機的全部核心，也可以自己輸入核心名稱。核心要先在 RetroArch 裡下載（主選單 › 載入核心 › 下載核心）。
 
@@ -696,7 +708,7 @@ Roms/
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |
 | Game Boy | `gb`, `gameboy` | `.gb` |
-| NES / Famicom | `nes`, `fc`, `famicom` | `.nes` `.fds` `.unf` |
+| NES / Famicom | `nes`, `fc`, `famicom`, `fds` | `.nes` `.fds` `.unf` |
 | SNES / Super Famicom | `snes`, `sfc`, `superfamicom`, `supernintendo` | `.sfc` `.smc` |
 | Nintendo 64 | `n64`, `nintendo64` | `.n64` `.z64` `.v64` |
 | GameCube | `ngc`, `gc`, `gamecube`, `nintendogamecube` | `.gcm` `.gcz` `.rvz` `.ciso` |
@@ -746,8 +758,21 @@ Roms/
 | 丁果（Dingoo） | `dingoo`, `a320` | –（一定要放在對應的資料夾裡） |
 | MSX | `msx`, `msx1`, `msx2`, `msx2plus`, `msxturbor` | `.mx1` `.mx2`（`.rom` `.dsk` `.cas` 一定要放在對應的資料夾裡） |
 | OpenBOR | `openbor`, `bor` | –（一定要放在對應的資料夾裡） |
+| PC-98 | `pc98`, `pc9801`, `pc9821` | `.d88` `.d98`（`.hdi` `.fdi` `.hdm` `.nhd` 一定要放在對應的資料夾裡） |
+| Sharp X68000 | `x68000`, `x68k` | `.dim` `.xdf` `.hdf` 一定要放在對應的資料夾裡 |
+| Amiga | `amiga`, `amiga500`, `amiga1200` | `.adf` `.adz` `.dms` `.ipf`（`.lha` 一定要放在對應的資料夾裡） |
+| Commodore 64 | `c64`, `commodore64` | `.d64` `.d71` `.d81` `.g64` `.t64`（`.crt` `.prg` 一定要放在對應的資料夾裡） |
+| ZX Spectrum | `zx`, `zxspectrum`, `spectrum` | `.tzx` `.szx`（`.tap` `.z80` `.sna` `.trd` 一定要放在對應的資料夾裡） |
+| ScummVM | `scummvm` | `.scummvm`（`.svm` 一定要放在對應的資料夾裡） |
+| Neo Geo AES | `aes`, `neogeoaes` | –（一定要放在對應的資料夾裡） |
+| ColecoVision | `coleco`, `colecovision` | `.col` 一定要放在對應的資料夾裡 |
+| Intellivision | `intellivision`, `intv` | `.int` `.itv` 一定要放在對應的資料夾裡 |
+| Atari Jaguar | `jaguar`, `atarijaguar` | `.j64`（`.jag` 一定要放在對應的資料夾裡） |
+| Sega SG-1000 | `sg1000`, `sc3000` | `.sg` `.sc` 一定要放在對應的資料夾裡 |
 
 Azahar 壓縮過的 3DS 檔案（`.zcci`、`.zcxi`、`.zcia`、`.z3dsx`，用它的「壓縮 ROM 檔案」工具做出來的）會和一般 3DS 遊戲一樣列出來。圖示和橫幅音樂在壓縮檔裡讀不到，所以這類遊戲的封面改從線上圖庫下載。CPS1、CPS2、CPS3 資料夾各自是一個獨立的平台，有自己的圖片和顏色，不再全部併進一個「街機」；Model 2 和 Model 3 資料夾也一樣。Android 上目前還沒有能跑 Model 3 的模擬器；Model 2 可以用 MAME 跑一部分，也可以用「其他應用程式…」自己選。
+
+**3DS 整合檔**（`.bcci`、`.bcxi`、`.bcia`，遊戲本體、更新和 DLC 合成一個檔案）需要 Azahar 2127 或更新的版本。啟動器會看裝好的幾個 Azahar 裡哪個能開啟，就用哪個；都不行時會提示你更新。**加密的 3DS 遊戲**只有 AzaharPlus 能開啟，所以裝了它就會用它啟動，不管整合包的清單裡寫的是哪個。`fds` 資料夾會單獨成一頁「Famicom Disk System」，排在 NES 後面，用的還是 NES 的模擬器，在 NES 頁累積的時數和收藏都會帶過來。**Peanuts Native**（Switch）：把它為遊戲產生的 `.nutshell` 檔案或 `.nup` 檔案放進 `switch` 資料夾，就會用 Peanuts 開啟，其他 Switch 遊戲照舊用你平常的模擬器。
 
 天馬G 這類整合包常用中文替合集命名，例如「光枪街机」「竖版飞机」「街霸系列」「合金弹头」「拳皇街机」「塞班」「步步高」「原生」（整合包裡寫的是簡體字，意思分別是光槍街機、縱向射擊、快打旋風、越南大戰、格鬥天王、Symbian、步步高和原生 Android 遊戲）。合集名稱裡有這些詞或對應的英文時，啟動器就會配上相應的圖示和背景；合集沒有寫啟動指令時，還會依名稱配上預設模擬器（光槍、射擊這些街機分類預設用 FinalBurn Neo）。
 
@@ -844,7 +869,7 @@ description.en: Link has three days before the moon falls on Termina…
 ```
 DuoLauncher/themes/my-theme/
   theme.txt                      name, author, colours (see below)
-  consoles/<type>.png            console pictures      (3ds, nds, gba, ..., recent, search, settings, custom)
+  consoles/<type>.png            console pictures      (3ds, nds, gba, ..., recent, search, settings, custom, folder, favorites, shortcuts, toolbox)
   backgrounds/<type>.jpg         upper-screen backdrops
   backgrounds/dark/<type>.jpg    backdrops for dark mode
   logo.png

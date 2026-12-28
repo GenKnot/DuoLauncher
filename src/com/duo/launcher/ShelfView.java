@@ -474,11 +474,11 @@ final class ShelfView extends View {
             g.system = "GENRE";
             g.label = Genres.name(id);
             g.color = Genres.color(id);
-            g.art = "custom";
+            g.art = "folder";
             g.bgArt = "custom";
             // a bundled clay icon for the genre, unless the user picked their own
             if (Theme.asset("consoles/genre-" + id + ".png") != null) g.art = "genre-" + id;
-            g.ownIcon = !g.art.equals("custom") || Theme.isCustom(g.name, Theme.CONSOLE);
+            g.ownIcon = !g.art.equals("folder") || Theme.isCustom(g.name, Theme.CONSOLE);
             by.put(id, g);
             st.genres.add(g);
         }
@@ -514,7 +514,7 @@ final class ShelfView extends View {
                     s.system = "GENRE";
                     s.label = zh && g.seriesZh != null && !g.seriesZh.equals(Series.NONE) ? g.seriesZh : g.series;
                     s.color = Genres.COLORS[Math.floorMod(k.hashCode(), Genres.COLORS.length)];
-                    s.art = "custom";
+                    s.art = "folder";
                     s.bgArt = "custom";
                     s.ownIcon = Theme.isCustom(s.name, Theme.CONSOLE);
                     by.put(k, s);
@@ -1843,7 +1843,7 @@ final class ShelfView extends View {
         float u = u(), cx = r.centerX(), cy = r.centerY(), rad = r.width() / 2;
         String id = toolId(o);
         if (moving() && selected) { c.save(); c.scale(1.15f, 1.15f, cx, cy); }
-        String pic = id == null ? "apps" : id.equals("add") ? "custom" : id;
+        String pic = id == null ? "apps" : id;
         String glyph = id == null ? "apps" : id.equals("add") ? "folder-add" : id.equals("random") ? "dice" : id.equals("desktop") ? "phone" : id;
         if (WiiLook.liquid && AppleIcons.has(id)) {
             // the glass style: app icons in Apple's manner, the chosen one lifted a little
@@ -2417,7 +2417,7 @@ final class ShelfView extends View {
             Bitmap w = CrossLook.icon(o == st.results ? "search" : o == st.favorites ? "favorites" : o == st.recent ? "recent"
                     : o == st.tools ? "toolbox" : o == CONTINUE ? "continue" : toolId(o));
             if (w != null) {
-                d = new ConsoleDrawable("apps", w, true);
+                d = new ConsoleDrawable("apps", w, false);   // white icons float on the wave, no shadow under them
                 d.setBounds((int) box.left, (int) box.top, (int) box.right, (int) box.bottom);
                 d.draw(c);
                 return;
@@ -2426,7 +2426,7 @@ final class ShelfView extends View {
         if (o instanceof Library.Platform && o != st.recent && o != st.favorites && o != st.results && o != st.tools) {
             Bitmap w = CrossLook.icon((Library.Platform) o);
             if (w != null) {
-                d = new ConsoleDrawable("apps", w, true);
+                d = new ConsoleDrawable("apps", w, false);   // white icons float on the wave, no shadow under them
                 d.setBounds((int) box.left, (int) box.top, (int) box.right, (int) box.bottom);
                 d.draw(c);
                 return;
@@ -2434,8 +2434,8 @@ final class ShelfView extends View {
             d = ConsoleDrawable.of((Library.Platform) o, !crossWhite);
         }
         else {
-            String id = o == st.results ? "search" : o == st.favorites ? "custom" : o == st.tools ? "settings" : toolId(o);
-            String pic = id == null ? "apps" : id.equals("add") || id.equals("favorites") ? "custom" : id.equals("continue") ? "recent" : id;
+            String id = o == st.results ? "search" : o == st.favorites ? "favorites" : o == st.tools ? "toolbox" : toolId(o);
+            String pic = id == null ? "apps" : id;
             Bitmap b = Theme.toolIcon(pic);
             d = new ConsoleDrawable("apps", b != null ? b : Theme.toolIcon("apps"), !crossWhite);
         }
@@ -2506,10 +2506,7 @@ final class ShelfView extends View {
             src.set(0, 0, b.getWidth(), b.getHeight());
             c.drawBitmap(b, src, box, p);
         } else {
-            p.setColor(0xFF000000 | (g.title.hashCode() & 0x7F7F7F) | 0x404040);
-            c.drawRect(box, p);
-            String s = g.title.length() > 4 ? g.title.substring(0, 4) : g.title;
-            text(c, s, box.centerX(), box.centerY() + box.height() * 0.08f, box.height() * 0.2f, 0xFFFFFFFF, true, Paint.Align.CENTER);
+            nameTile(c, g, box);
         }
         c.restore();
     }
@@ -2923,6 +2920,20 @@ final class ShelfView extends View {
         p.clearShadowLayer();
     }
 
+    /** A game without a picture: a card in a colour of its own with the title on it, in up to three lines. */
+    private void nameTile(Canvas c, Library.Game g, RectF box) {
+        p.setColor(0xFF000000 | (g.title.hashCode() & 0x7F7F7F) | 0x404040);
+        c.drawRect(box, p);
+        boolean small = g.title.length() > 4;
+        float size = box.height() * (small ? 0.16f : 0.2f), step = size * Palette.textScale * 1.25f;
+        List<String> lines = small ? wrap(g.title, box.width() * 0.84f, size, 3) : java.util.Collections.singletonList(g.title);
+        float y = box.centerY() + size * Palette.textScale * 0.36f - (lines.size() - 1) * step / 2;
+        for (String line : lines) {
+            text(c, line, box.centerX(), y, size, 0xFFFFFFFF, true, Paint.Align.CENTER);
+            y += step;
+        }
+    }
+
     private void drawGame(Canvas c, Library.Game g, float rad) {
         card(c, r, rad, Palette.card());
         Bitmap b = icons.tile(g, redraw);
@@ -2938,10 +2949,7 @@ final class ShelfView extends View {
             src.set(0, 0, b.getWidth(), b.getHeight());
             c.drawBitmap(b, src, r2, p);
         } else {
-            p.setColor(0xFF000000 | (g.title.hashCode() & 0x7F7F7F) | 0x404040);
-            c.drawRect(r, p);
-            String s = g.title.length() > 4 ? g.title.substring(0, 4) : g.title;
-            text(c, s, r.centerX(), r.centerY() + r.height() * 0.08f, r.height() * 0.2f, 0xFFFFFFFF, true, Paint.Align.CENTER);
+            nameTile(c, g, r);
         }
         c.restore();
         if (isNew(g)) newBadge(c);
@@ -3087,6 +3095,13 @@ final class ShelfView extends View {
             src.set(0, 0, b.getWidth(), b.getHeight());
             c.drawBitmap(b, src, ir, p);
             c.restore();
+        } else if (icons.tileMissing(g)) {
+            c.save();
+            path.reset();
+            path.addRoundRect(r2, s * 0.16f, s * 0.16f, Path.Direction.CW);
+            c.clipPath(path);
+            nameTile(c, g, r2);
+            c.restore();
         }
         // play icon in front of the label, on its own line below the picture
         float br = h * (bare ? 0.1f : 0.075f), bx = bare ? r2.right - br * 0.4f : r.left + w * 0.07f + br, by = bare ? r2.bottom - br * 0.4f : r.bottom - h * 0.12f - h * 0.055f;
@@ -3137,15 +3152,12 @@ final class ShelfView extends View {
                 src.set(0, 0, b.getWidth(), b.getHeight());
                 c.drawBitmap(b, src, r2, p);
             } else {
-                // no picture: the same coloured card with the first letters of the title as in the game grid
+                // no picture: the same coloured card with the title as in the game grid
                 Library.Game g = fan.get(i);
                 path.reset();
                 path.addRoundRect(r2, s * 0.16f, s * 0.16f, Path.Direction.CW);
                 c.clipPath(path);
-                p.setColor(0xFF000000 | (g.title.hashCode() & 0x7F7F7F) | 0x404040);
-                c.drawRect(r2, p);
-                String t = g.title.length() > 4 ? g.title.substring(0, 4) : g.title;
-                text(c, t, 0, s * 0.08f, s * 0.2f, 0xFFFFFFFF, true, Paint.Align.CENTER);
+                nameTile(c, g, r2);
             }
             c.restore();
         }
@@ -3246,7 +3258,7 @@ final class ShelfView extends View {
         c.drawRoundRect(r2, rad * 0.8f, rad * 0.8f, p);
         p.setPathEffect(null);
         p.setStyle(Paint.Style.FILL);
-        folderContent(c, Theme.toolIcon("custom"), "apps", toolName("add", t(S.NEW_ITEM)), "+");
+        folderContent(c, Theme.toolIcon("add"), "apps", toolName("add", t(S.NEW_ITEM)), "+");
     }
 
     /** The Shortcuts folder's last tile: a dashed card with a plus, like the "new folder" one. */

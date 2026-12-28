@@ -4,7 +4,7 @@
 
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt.md">Português</a> · <a href="README.ru.md">Русский</a></p>
 
-A dual-screen game launcher for the **Retroid Pocket Duo** and other Android handhelds with a second display, in the spirit of the 3DS home menu.
+A dual-screen game launcher for the **Retroid Pocket Duo**, **AYN Thor**, **Anbernic RG DS** and other Android handhelds with a second display, in the spirit of the 3DS home menu.
 Point it at your ROM folders and it finds the games, sorts them by console, genre and series, shows them on the lower screen with the artwork on the upper one, and starts each game in the emulator you choose.
 Cheats are built in as well: when a game has none on the handheld, it downloads them from the big community cheat databases (Sharkive, libretro, CWCheat), lets you tick the ones you want, translates their names into your interface language in one tap, and writes them where the emulator reads them, so they work as soon as the game starts.
 
@@ -64,7 +64,7 @@ Suggestions and bug reports are welcome on the [issue tracker](https://github.co
 - **Duo Library in your browser** – the whole library on a computer or phone in three looks (Duo, store, museum), with names, genres, status, ratings, notes and pictures edited right there and saved on the handheld.
 - **Two screens, one launcher** – choose on the lower screen; see logos, cover art, video previews, play time and descriptions on the upper one.
 - **Five interface styles** – Duo Launcher 1 (coloured folders), Duo Launcher 2 (big tiles, a console stage on the upper screen, flowing waves), Duo Launcher 3 (frosted glass, a dock and upper-screen widgets), PSP style (consoles in a row, games below) and Handheld home (plain white cards, one cover in the middle, slow S-shaped waves). One setting, and the same library looks completely different.
-- **Every emulator in one place** – 3DS, NDS, GBA, GB/GBC, NES, SNES, N64, GameCube, Wii, Mega Drive, PS1, PS2, PSP, PS Vita and Switch, plus more than 30 older consoles and platforms (Master System to Dreamcast, PC Engine, Neo Geo, WonderSwan, Atari, DOS, PICO-8, J2ME, EasyRPG, PS3, Xbox, Xbox 360, Wii U, Symbian, MSX, OpenBOR …), with arcade split into light-gun, shoot 'em up, Street Fighter, Metal Slug and King of Fighters folders, with the emulator chosen per console or per game. Multi-disc games show as one.
+- **Every emulator in one place** – 3DS, NDS, GBA, GB/GBC, NES, SNES, N64, GameCube, Wii, Mega Drive, PS1, PS2, PSP, PS Vita and Switch, plus more than 30 older consoles and platforms (Master System to Dreamcast, PC Engine, Neo Geo, WonderSwan, Atari, DOS, PICO-8, J2ME, EasyRPG, PS3, Xbox, Xbox 360, Wii U, Symbian, MSX, OpenBOR, PC-98, Amiga, C64, ScummVM …), with arcade split into light-gun, shoot 'em up, Street Fighter, Metal Slug and King of Fighters folders, with the emulator chosen per console or per game. Multi-disc games show as one.
 - **Sorted for you** – every game filed under one of 14 genres and under its series (Ys, Castlevania, Super Robot Wars …). The home page shows your library by console, genre or series, and smart folders keep "recently added", "playing", "want to play", "finished" and "top rated" up to date.
 - **Not only the Duo** – it also runs on other Android dual-screen handhelds such as the AYN Thor, Anbernic RG DS and RG DDS. The lower screen scales with its width, so a squarer or narrower screen still fits; an upper screen taller than 16:9 (the RG DS's 4:3) shows the artwork and words larger and centred instead of bunched at the top. If the two screens come up the wrong way round, *Swap screens* fixes it, and one-screen games can open on whichever screen you like.
 - **Fills in what is missing** – real box art from the libretro thumbnail sets, official English titles, and AI-drawn covers, logos and backdrops in the launcher's own style. One tap fills in everything a single game lacks; every online collection can be switched off, and downloads can go through the jsDelivr mirror where GitHub is slow or blocked.
@@ -419,6 +419,7 @@ Everything also works by touch: tap to select, tap again to open, flick to scrol
 - **Continue and favorites.** The first home tile jumps straight back into the last game. Star games with Y to collect them in a Favorites folder.
 - **Hide what you don't play** – a console folder, or a single game or app (Y → Hide); bring them back under Settings → Home and library.
 - **Tidy up game names.** Names taken straight from ROM files often read like `0153 - Legend of Zelda, The - The Minish Cap (USA) [!]`. Settings → Home and library → Tidy up game names has six switches, all off to begin with: drop region and language tags, drop version and dump tags, drop leading numbers, turn underscores and dots into spaces, move a trailing ", The" to the front, and drop everything in brackets. Next to each switch is an example from your own library showing the name before and after, and See every change lists every game that would be renamed. *Why:* only the name on screen changes. The files on the card stay exactly as they are, so emulators, saves and other frontends are not affected. Titles from Pegasus, ES-DE or your own edits are left alone, because someone already chose them. Tags that tell games apart, such as `(Beta)` or `(Hack)`, are kept unless you turn on the brackets switch.
+- **Chinese file names, recognised.** Many packs name their ROMs in Chinese (`逆转裁判2.gba`), which no cover database understands. The launcher looks such names up in [rom-name-cn](https://github.com/yingw/rom-name-cn), a list of about 32,000 Chinese game names kept by Yin Guo Wei, finds the English title the game was released under and fills it in as its original name; box art is then found online without asking the AI. With the interface in Simplified Chinese, arcade games show their Chinese names too (`kof98` → 拳皇98). Only empty English titles and names still equal to the file name are filled; switch it off under Settings → Home and library → Tidy up game names → Chinese game name list. Why: about a third of the Chinese file names in a typical pack are found this way, offline and in an instant.
 - **Put games in your own order.** Inside a console folder, hold A on a game (or long-press it) to pick it up, move it with the d-pad, and let go to drop it. The order is kept for that console, survives rescans and is part of a full backup. Games added later keep their usual place. Y on the console → Back to the original game order undoes it. Moving only works in the normal sort with no language filter, since in a sort by name or play time your order would mean nothing. *Why:* the games you play right now, or a series in release order, belong together at the top, and no automatic sort can know that.
 - **Your catalogue.** After every scan the whole library is written to `DuoLauncher/catalog.tsv` (console, file, title, English title, genre, series, play time, status, rating) – for spreadsheets, other tools, or the AI.
 
@@ -466,12 +467,12 @@ R3, the Search tile, or the search button opens a keyboard on the upper screen t
   | PS2 | ARMSX2, AetherSX2 |
   | PSP | PPSSPP, RetroArch · PPSSPP |
   | PS Vita | Vita3K (by title ID, e.g. a file named `PCSE00000.psvita` or a name containing it) |
-  | Switch | Eden |
+  | Switch | Eden, Peanuts Native |
   | Virtual Boy | RetroArch · Beetle VB |
   | Master System / Game Gear | RetroArch · Genesis Plus GX, PicoDrive |
   | 32X | RetroArch · PicoDrive |
   | Mega-CD | RetroArch · Genesis Plus GX, PicoDrive |
-  | Saturn | RetroArch · Yaba Sanshiro, Yabause |
+  | Saturn | RetroArch · Yaba Sanshiro, Yabause, Yaba Sanshiro 2 (Pro) |
   | Dreamcast / NAOMI | RetroArch · Flycast |
   | PC Engine / PC Engine CD | RetroArch · Beetle PCE Fast, Beetle PCE |
   | PC-FX | RetroArch · Beetle PC-FX |
@@ -494,6 +495,17 @@ R3, the Search tile, or the search button opens a keyboard on the upper screen t
   | J2ME | RetroArch · FreeJ2ME |
   | EasyRPG | RetroArch · EasyRPG |
   | MSX | MSX.emu, RetroArch · blueMSX, fMSX |
+  | PC-98 | RetroArch · Neko Project II Kai, Neko Project II |
+  | Sharp X68000 | RetroArch · PX68k |
+  | Amiga | RetroArch · PUAE, PUAE 2021 |
+  | Commodore 64 | RetroArch · VICE x64, VICE x64sc, C64.emu |
+  | ZX Spectrum | RetroArch · Fuse |
+  | ScummVM | RetroArch · ScummVM |
+  | Neo Geo AES | RetroArch · FinalBurn Neo, Geolith, NEO.emu |
+  | ColecoVision | RetroArch · Gearcoleco, blueMSX |
+  | Intellivision | RetroArch · FreeIntv |
+  | Atari Jaguar | RetroArch · Virtual Jaguar |
+  | Sega SG-1000 | RetroArch · Gearsystem, Genesis Plus GX, blueMSX |
 
   A Pegasus `metadata.pegasus.txt` usually brings its own launch line for each console; that is used first, and the cores above are offered next to it. *RetroArch: other core…* in the same menu plays with any RetroArch core: it lists every core that runs the console, or takes a core's name typed in. Download the core in RetroArch first (Main Menu › Load Core › Download a Core).
 
@@ -696,7 +708,7 @@ Folder names are matched loosely (spaces, dashes and capitals are ignored), and 
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |
 | Game Boy | `gb`, `gameboy` | `.gb` |
-| NES / Famicom | `nes`, `fc`, `famicom` | `.nes` `.fds` `.unf` |
+| NES / Famicom | `nes`, `fc`, `famicom`, `fds` | `.nes` `.fds` `.unf` |
 | SNES / Super Famicom | `snes`, `sfc`, `superfamicom`, `supernintendo` | `.sfc` `.smc` |
 | Nintendo 64 | `n64`, `nintendo64` | `.n64` `.z64` `.v64` |
 | GameCube | `ngc`, `gc`, `gamecube`, `nintendogamecube` | `.gcm` `.gcz` `.rvz` `.ciso` |
@@ -746,8 +758,21 @@ Folder names are matched loosely (spaces, dashes and capitals are ignored), and 
 | Dingoo | `dingoo`, `a320` | – (needs its folder) |
 | MSX | `msx`, `msx1`, `msx2`, `msx2plus`, `msxturbor` | `.mx1` `.mx2` (`.rom` `.dsk` `.cas` need the folder) |
 | OpenBOR | `openbor`, `bor` | – (needs its folder) |
+| PC-98 | `pc98`, `pc9801`, `pc9821` | `.d88` `.d98` (`.hdi` `.fdi` `.hdm` `.nhd` need the folder) |
+| Sharp X68000 | `x68000`, `x68k` | `.dim` `.xdf` `.hdf` need the folder |
+| Amiga | `amiga`, `amiga500`, `amiga1200` | `.adf` `.adz` `.dms` `.ipf` (`.lha` need the folder) |
+| Commodore 64 | `c64`, `commodore64` | `.d64` `.d71` `.d81` `.g64` `.t64` (`.crt` `.prg` need the folder) |
+| ZX Spectrum | `zx`, `zxspectrum`, `spectrum` | `.tzx` `.szx` (`.tap` `.z80` `.sna` `.trd` need the folder) |
+| ScummVM | `scummvm` | `.scummvm` (`.svm` need the folder) |
+| Neo Geo AES | `aes`, `neogeoaes` | – (needs its folder) |
+| ColecoVision | `coleco`, `colecovision` | `.col` need the folder |
+| Intellivision | `intellivision`, `intv` | `.int` `.itv` need the folder |
+| Atari Jaguar | `jaguar`, `atarijaguar` | `.j64` (`.jag` need the folder) |
+| Sega SG-1000 | `sg1000`, `sc3000` | `.sg` `.sc` need the folder |
 
 Azahar's compressed 3DS files (`.zcci`, `.zcxi`, `.zcia` and `.z3dsx`, made with its *Compress ROM File* tool) are listed like any other 3DS game. Their icon and banner tune sit inside the compression, so they take their cover from the online collections instead. CPS1, CPS2 and CPS3 folders each become a console of their own, with their own picture and colour, instead of being folded into one Arcade folder, and so do Model 2 and Model 3 folders. No Android emulator runs Model 3 yet; MAME runs part of the Model 2 games, and *Another app…* lets you pick anything else.
+
+**3DS bundles** (`.bcci`, `.bcxi`, `.bcia`: a game together with its update and DLC in one file) need Azahar 2127 or newer. The launcher checks which of the installed Azahar builds can open them and uses that one, or tells you to update when none can. **Encrypted 3DS games** open only in AzaharPlus, so they start there when it is installed, whatever the pack's list says. A `fds` folder becomes a page of its own, *Famicom Disk System*, right after the NES; it uses the NES emulators, and play time and favourites from the NES page carry over. **Peanuts Native** (Switch): put the `.nutshell` files it writes for its games, or `.nup` files, into the `switch` folder; they start in Peanuts, while every other Switch game keeps your usual emulator.
 
 Packs such as Pegasus G often name their collections in Chinese: 光枪街机 (light-gun arcade), 竖版飞机 (vertical shooters), 街霸 (Street Fighter), 合金弹头 (Metal Slug), 拳皇 (King of Fighters), 塞班 (Symbian), 步步高 (BBK), 原生 (native Android games). A collection whose name contains one of these words, or its English counterpart, gets the matching icon and backdrop; when the collection brings no launch line, it also gets a default emulator from its name (FinalBurn Neo for the arcade kinds).
 
@@ -844,7 +869,7 @@ A theme pack is a folder (or a `.zip` of one, unpacked on first use) in `DuoLaun
 ```
 DuoLauncher/themes/my-theme/
   theme.txt                      name, author, colours (see below)
-  consoles/<type>.png            console pictures      (3ds, nds, gba, ..., recent, search, settings, custom)
+  consoles/<type>.png            console pictures      (3ds, nds, gba, ..., recent, search, settings, custom, folder, favorites, shortcuts, toolbox)
   backgrounds/<type>.jpg         upper-screen backdrops
   backgrounds/dark/<type>.jpg    backdrops for dark mode
   logo.png

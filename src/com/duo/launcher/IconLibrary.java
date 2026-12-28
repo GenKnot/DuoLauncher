@@ -112,7 +112,7 @@ final class IconLibrary {
             for (String f : all) {
                 if (!f.endsWith(".png") || f.startsWith("genre-")) continue;
                 String n = f.substring(0, f.length() - 4);
-                if (java.util.Arrays.asList("apps", "custom", "desktop", "random", "recent", "search", "settings", "stats", "storage").contains(n)) continue;
+                if (java.util.Arrays.asList("apps", "custom", "folder", "favorites", "shortcuts", "toolbox", "generic", "desktop", "random", "recent", "search", "settings", "stats", "storage").contains(n)) continue;
                 out.add("consoles/" + f);
             }
         } catch (IOException ignored) { }

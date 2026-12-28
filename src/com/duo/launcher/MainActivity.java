@@ -109,7 +109,25 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     /** Scans again when a card mounts; let go of when the screen closes (a settings import makes a new one). */
     private android.content.BroadcastReceiver cardMounted;
 
+    /** Adds up how long the screens were off while a game runs: on the charger the handheld never truly sleeps. */
+    private android.content.BroadcastReceiver screenOff;
+    private long darkSince = -1, darkTotal;
+
+    private void watchScreen() {
+        screenOff = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(android.content.Context c, Intent i) {
+                long up = android.os.SystemClock.uptimeMillis();
+                if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { if (darkSince < 0) darkSince = up; }
+                else if (darkSince >= 0) { darkTotal += up - darkSince; darkSince = -1; }
+            }
+        };
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        registerReceiver(screenOff, f);   // only the system can send these two
+    }
+
     @Override protected void onDestroy() {
+        if (screenOff != null) { try { unregisterReceiver(screenOff); } catch (IllegalArgumentException ignored) { } screenOff = null; }
         if (updateDone != null) { try { unregisterReceiver(updateDone); } catch (IllegalArgumentException ignored) { } updateDone = null; }
         if (cardMounted != null) {
             try { unregisterReceiver(cardMounted); } catch (IllegalArgumentException ignored) { }
@@ -143,6 +161,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }
         };
         registerReceiver(cardMounted, mounted, android.os.Build.VERSION.SDK_INT >= 33 ? RECEIVER_NOT_EXPORTED : 0);   // the flag is Android 13's
+        watchScreen();
         Library.detectDevice(this);
         // emulators such as DraStic take plain file paths in extras; allow file:// data too
         StrictMode.setVmPolicy(new StrictMode.VmPolicy.Builder().build());
@@ -648,7 +667,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     }
 
     /** The release whose news {@link #showNews} tells; raise it with each release that has news worth a look. */
-    private static final int NEWS = 185;
+    private static final int NEWS = 189;
 
     /**
      * After an update, once: "Duo Launcher has been updated, see what's new?" on both screens. Skipping, B, Home or
@@ -683,11 +702,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             onFocus(shelf.selected());
         };
         S[][] items = {
-                {S.N_COMPANION, S.H_N_COMPANION}, {S.N_SCREENOFF, S.H_N_SCREENOFF}, {S.N_LOGO, S.H_N_LOGO},
-                {S.N_HOMECOLS, S.H_N_HOMECOLS}, {S.N_LR, S.H_N_LR}, {S.N_GLASS, S.H_N_GLASS}, {S.N_SWAP, S.H_N_SWAP},
+                {S.N_PLATFORMS, S.H_N_PLATFORMS}, {S.N_PSPICONS, S.H_N_PSPICONS}, {S.N_NOPIC, S.H_N_NOPIC},
+                {S.N_ZHFILES, S.H_N_ZHFILES}, {S.N_3DS, S.H_N_3DS},
         };
-        // the swap item is about two screens of different sizes (the Duo): left out where both are the same (RG DS)
-        if (!screensDiffer()) items = java.util.Arrays.copyOf(items, items.length - 1);
         top.showMessage(t(items[0][1]));
         for (S[] it : items) m.add("·  " + t(it[0]), false, () -> top.showMessage(t(it[1]))).hint(t(it[1]));
         m.add(t(S.NEWS_DONE), false, done);
@@ -779,6 +796,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         loadChosenSystems();
         NameClean.on = new HashSet<>(prefs.getStringSet("nameClean", new HashSet<>()));
         Arcade.on = prefs.getBoolean("arcadeNames", true);
+        ZhNames.on = prefs.getBoolean("zhNames", true);
         ShelfView.pageGlass = prefs.getBoolean("settingsGlass", true);
         I18n.brief = prefs.getBoolean("briefHints", true);
         raDeviceLook = prefs.getBoolean("raDeviceLook", true);
@@ -965,6 +983,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     private String platformCmd(Library.Platform p) {
         String c = prefs.getString("pemu:" + p.name, null);
+        if (c == null && p.isDiskPage()) c = prefs.getString("pemu:NES", null);   // what was chosen before the disks had a page
         return c != null ? c : p.launch;
     }
 
@@ -4007,7 +4026,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         @Override public String statusName(String id) { return MainActivity.this.statusName(id); }
 
         @Override public byte[] asset(String path) {
-            try (java.io.InputStream in = getAssets().open(path)) { return readAll(in); } catch (IOException e) { return null; }
+            try (java.io.InputStream in = Theme.bundled(path)) { return readAll(in); } catch (IOException e) { return null; }
         }
 
         @Override public String pageHtml() {
@@ -5007,6 +5026,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }, "problems").start();
             main.post(() -> {
                 if (r.got.isEmpty()) { show.run(); return; }
+                newPictures(r.got);
                 afterLoad.add(show);
                 quietScan = true;
                 load();
@@ -5757,8 +5777,11 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         for (int i = 0; i < I18n.CODES.length; i++) {
             String code = I18n.CODES[i];
             m.add(I18n.NAMES[i], i == I18n.index(), () -> {
+                boolean zhBefore = I18n.code().equals("zh-CN");
                 I18n.set(code);
                 prefs.edit().putString("lang", code).apply();
+                // arcade games are named in Chinese only in Simplified Chinese: name them again, quietly
+                if (!firstRun && lib != null && zhBefore != code.equals("zh-CN")) { quietScan = true; load(); }
                 if (firstRun) showGuide(G_SCREENS); else onSettings();
                 if (shelfState.menu != null && !firstRun) onFocus(shelf.selected());
             });
@@ -5906,6 +5929,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             changed[0] = true;
             showNameCleanMenu(parent, arcRow, changed);
         }).hint("sf2  →  Street Fighter II: The World Warrior");
+        boolean zh = prefs.getBoolean("zhNames", true);
+        int zhRow = m.labels.size();
+        m.toggle(t(S.ZH_NAMES), zh, () -> {
+            prefs.edit().putBoolean("zhNames", !zh).apply();
+            changed[0] = true;
+            showNameCleanMenu(parent, zhRow, changed);
+        }).hint(t(S.H_ZH_NAMES));
         int changes = differ;
         if (changes > 0) m.add(I18n.f(S.NC_SHOW_ALL, changes), false, () -> {
             ShelfView.Menu all = new ShelfView.Menu(I18n.f(S.NC_SHOW_ALL, changes), null);
@@ -6450,9 +6480,9 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     private static final int[] FOLDER_COLORS = {0xFF6C5CE7, 0xFFE8463E, 0xFFF2A93B, 0xFF2E9E5B, 0xFF1FA99B,
             0xFF2F8BFF, 0xFF3A4FA3, 0xFFD6458F, 0xFF6D8299, 0xFF37474F};
-    private static final String[] ART = {"custom", "recent", "android", "apps", "search", "settings",
+    private static final String[] ART = {"folder", "favorites", "recent", "android", "apps", "search", "settings",
             "3ds", "nds", "gba", "gbc", "gb", "nes", "snes", "n64", "gc", "wii", "md", "ps1", "ps2", "ps3", "ps4", "ps5",
-            "psp", "psv", "switch", "xbox360", "xboxsx"};
+            "psp", "psv", "switch", "xbox", "xbox360", "xboxsx"};
 
     private List<String> folderIds() {
         List<String> out = new ArrayList<>();
@@ -6481,7 +6511,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             p.system = "CUSTOM";
             p.label = prefs.getString(fk(id, "name"), t(S.MY_FOLDER));
             p.color = prefs.getInt(fk(id, "color"), FOLDER_COLORS[0]);
-            p.art = prefs.getString(fk(id, "art"), "custom");
+            p.art = folderArt(id);
             p.bgArt = prefs.getString(fk(id, "bg"), "custom");
             p.smart = prefs.getString(fk(id, "smart"), null);
             // a smart folder still called by its default name (in whatever language it was made) follows the UI language
@@ -6493,6 +6523,12 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }
             lib.platforms.add(at++, p);
         }
+    }
+
+    /** A folder's icon by name; "custom" is the plain folder (its picture with a plus now means "new" only). */
+    private String folderArt(String id) {
+        String a = prefs.getString(fk(id, "art"), "custom");
+        return a.equals("custom") ? "folder" : a;
     }
 
     private Library.Platform folder(String id) {
@@ -6798,7 +6834,8 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
 
     private static String artLabel(String art) {
         switch (art) {
-            case "custom": return t(S.MY_FOLDER);
+            case "custom": case "folder": return t(S.MY_FOLDER);
+            case "favorites": return t(S.FAVORITES);
             case "recent": return t(S.RECENT);
             case "android": return t(S.ANDROID_GAMES);
             case "apps": return t(S.APPS);
@@ -6813,7 +6850,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
     private void showFolderArt(ShelfView.Menu parent, String id, boolean icon, int sel) {
         Library.Platform pl = folder(id);
         if (pl == null) return;
-        String key = icon ? "art" : "bg", cur = prefs.getString(fk(id, key), "custom");
+        String key = icon ? "art" : "bg", cur = icon ? folderArt(id) : prefs.getString(fk(id, key), "custom").replace("custom", "folder");
         String kind = icon ? Theme.CONSOLE : Theme.BACKGROUND;
         boolean own = Theme.isCustom(pl.name, kind);
         ShelfView.Menu m = new ShelfView.Menu(icon ? t(S.ICON) : t(S.BACKGROUND_IMAGE), pl.title());
@@ -6825,11 +6862,10 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             foldersChanged();
             showFolderArt(parent, id, icon, 1);
         });
-        int base = m.labels.size();
-        for (int i = 0; i < ART.length; i++) {
-            String art = ART[i];
+        for (String art : ART) {
+            if (!icon && art.equals("favorites")) continue;   // the folders' backdrop, already in the list
             Bitmap pic = icon ? Theme.toolIcon(art) : Theme.toolBackground(art);
-            int idx = base + i;
+            int idx = m.labels.size();
             m.add(artLabel(art), !own && art.equals(cur), null, pic, () -> {
                 prefs.edit().putString(fk(id, key), art).apply();
                 Theme.forgetPlatform(pl.name);
@@ -7080,7 +7116,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             top.showToolbox(item, shelf.crossToolNames());
         } else if (item instanceof Library.Game) {
             Library.Game g = (Library.Game) item;
-            String emu = g.pkg != null ? null : Library.emulatorLabel(runnableCmd(effectiveCmd(g), g.platform == null ? null : g.platform.system));
+            String emu = g.pkg != null ? null : Library.emulatorLabel(gameCmd(g));
             top.shelfOrder = shelfState.items;   // the order on screen, for loading the next covers ahead
             top.showGame(g, emu, playedTags(g));
             lookUpLastShot(g);
@@ -7181,6 +7217,15 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 }
                 // a cheat list from an older version may not have reached DraStic yet: loading it hands it over
                 if (NdsCheats.isDrastic(cmd) && g.path != null && NdsCheats.library(g).isFile()) NdsCheats.store(this, g).load();
+                if (Library.isBundle(run)) {
+                    cmd = Library.bundleCmd(runnableCmd(cmd, g.platform == null ? null : g.platform.system), getPackageManager());
+                    if (cmd == null) {
+                        Toast.makeText(this, t(S.AZAHAR_TOO_OLD), Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                } else {
+                    cmd = Library.encryptedCmd(run, cmd, getPackageManager());
+                }
                 it = Launch.build(cmd, run);
                 pkg = it.getComponent() != null ? it.getComponent().getPackageName() : it.getPackage() != null ? it.getPackage() : "";
                 if (!pkg.isEmpty()) {
@@ -7209,7 +7254,10 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
             }
             if (!readyRetroArch(it, pkg)) return;
             addRecent(g);
-            prefs.edit().putString("running", g.key() + "\n" + System.currentTimeMillis() + "\n" + pkg).apply();
+            darkSince = -1;
+            darkTotal = 0;
+            prefs.edit().putString("running", g.key() + "\n" + System.currentTimeMillis() + "\n" + pkg)
+                    .putString("runningUp", bootCount() + ":" + android.os.SystemClock.uptimeMillis()).apply();
             // the screen chosen for it: this window's screen as always, or the second window's, taken down for the game
             // the second screen even when its window is not back yet (A pressed right after a game there closed):
             // without it the game opened on this screen instead of the one chosen
@@ -7411,13 +7459,21 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         if (cmd == null || cmd.isEmpty()) return cmd;
         String pkg = Library.packageOf(cmd);
         android.content.pm.PackageManager pm = getPackageManager();
-        if (pkg == null || Library.installed(pm, pkg)) return cmd;
+        if (pkg == null || pkg.equals(Library.PKG_PEANUTS) || Library.installed(pm, pkg)) return cmd;   // no other app opens Peanuts Native's files
         String sibling = Library.installedSibling(cmd, system, pm);   // the official build before a fork
         if (sibling != null) return sibling;
         String fork = Library.installedFork(cmd, pm);
         if (fork != null) return fork;
         String other = Library.installedOption(system, pm);
         return other != null ? other : cmd;
+    }
+
+    /** runnableCmd for one game: a 3DS bundle goes to an Azahar new enough to open it, when there is one. */
+    private String gameCmd(Library.Game g) {
+        String cmd = runnableCmd(effectiveCmd(g), g.platform == null ? null : g.platform.system);
+        String b = cmd == null ? null : Library.isBundle(g) ? Library.bundleCmd(cmd, getPackageManager())
+                : Library.encryptedCmd(g, cmd, getPackageManager());
+        return b != null ? b : cmd;
     }
 
     /** The shortcuts in the library's Shortcuts folder, and those pinned now: they differ after "Add to home screen". */
@@ -8535,6 +8591,11 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         return total;
     }
 
+    /** How often the handheld was started: tells whether two uptimes belong together. */
+    private int bootCount() {
+        return android.provider.Settings.Global.getInt(getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 0);
+    }
+
     /** Called when we come back to the front: adds the finished session to the game's play time. */
     private void finishPlaySession() { finishPlaySession(true); }
 
@@ -8555,6 +8616,13 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         }
         if (hasUsageAccess() && !parts[2].isEmpty()) {
             try { spent = foregroundTime(parts[2], start, now); } catch (Exception ignored) { }
+        } else {
+            // without usage access the clock is all there is: leave out the time the handheld slept meanwhile
+            String[] up = prefs.getString("runningUp", "").split(":");
+            long awake = android.os.SystemClock.uptimeMillis();
+            long dark = darkTotal + (darkSince >= 0 ? awake - darkSince : 0);
+            if (up.length == 2 && up[0].equals(String.valueOf(bootCount())))
+                try { spent = Math.min(spent, awake - Long.parseLong(up[1]) - dark); } catch (NumberFormatException ignored) { }
         }
         spent = Math.max(0, Math.min(spent, MAX_SESSION));
         String key = parts[0];
@@ -8871,9 +8939,27 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
                 m.onBack = null;
                 if (shelfState.menu == m) shelf.invalidate();
                 else Toast.makeText(this, I18n.f(S.FILL_ALL_DONE, made) + "  ·  " + g.title, Toast.LENGTH_LONG).show();
-                if (made > 0) { quietScan = true; load(); }
+                if (made > 0) { newPictures(java.util.Collections.singletonList(g)); quietScan = true; load(); }
             });
         }, "fill-game").start();
+    }
+
+    /**
+     * These games have new pictures in their own folders. A scan alone does not show them when a game had such a folder
+     * already (a backdrop but no cover, say): the games found are the same, so the library on screen is kept.
+     */
+    private void newPictures(List<Library.Game> gs) {
+        for (Library.Game g : gs) {
+            // the same two places a scan looks in: under the file's name, then (several discs) under the shared name
+            File dir = new File(GameText.ownDir(g.platform, g), "media/" + new File(g.baseName()).getName());
+            if (!dir.isDirectory()) dir = ownMediaDir(g);
+            g.useOwnMedia(dir);
+            icons.forget(g, dir);
+        }
+        top.reset();
+        if (shelf == null) return;
+        shelf.invalidate();
+        if (shelfState.menu == null) onFocus(shelf.selected());   // under a menu, closing it does that
     }
 
     /** Draws one picture of a game (a logo comes back cut out), or null with the reason in ai.error. */
@@ -9047,7 +9133,7 @@ public final class MainActivity extends Activity implements ShelfView.Listener {
         String sz = size >= 1L << 30 ? String.format(Locale.ROOT, "%.2f GB", size / (double) (1L << 30)) : size >= 1L << 20 ? (size >> 20) + " MB" : Math.max(1, size >> 10) + " KB";
         m.add(t(S.SIZE) + "  ·  " + sz + (g.discs.isEmpty() ? "" : "  ·  " + I18n.f(S.DISCS, g.discs.size() + 1)), false, null);
         m.add(t(S.LOCATION) + "  ·  " + g.path.getParent(), false, null);
-        m.add(t(S.EMULATOR) + "  ·  " + Library.emulatorLabel(runnableCmd(effectiveCmd(g), g.platform == null ? null : g.platform.system)), false, null);
+        m.add(t(S.EMULATOR) + "  ·  " + Library.emulatorLabel(gameCmd(g)), false, null);
         for (String s : playedTags(g)) if (s != null) m.add(s, false, null);
         int shotRow = m.labels.size();
         m.add(t(S.SCREENSHOTS) + "  ·  …", false, null);

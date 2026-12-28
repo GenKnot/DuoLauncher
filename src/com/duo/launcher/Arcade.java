@@ -41,7 +41,7 @@ final class Arcade {
 
     static boolean isArcade(String sys) {
         switch (sys) {
-            case "ARCADE": case "CPS1": case "CPS2": case "CPS3": case "MODEL2": case "MODEL3": return true;
+            case "ARCADE": case "NEOGEOAES": case "CPS1": case "CPS2": case "CPS3": case "MODEL2": case "MODEL3": return true;
             default: return false;
         }
     }
@@ -74,7 +74,9 @@ final class Arcade {
                 if (!base.equalsIgnoreCase(g.title)) continue;   // a name from elsewhere: kept
                 String full = t.get(base.toLowerCase(Locale.ROOT));
                 if (full == null) continue;
-                g.title = shortTitle(full);
+                // Simplified Chinese: the set's Chinese title where rom-name-cn has one, the English one as original
+                String zh = I18n.code().equals("zh-CN") ? ZhNames.arcade(c, base) : null;
+                g.title = zh != null ? zh : shortTitle(full);
                 if (g.original == null || g.original.isEmpty()) g.original = full;
             }
         }

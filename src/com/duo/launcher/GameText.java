@@ -60,7 +60,7 @@ final class GameText {
 
     /** The launcher's own folder for the platform: on the storage the player chose (by default, where the games are). */
     static File ownDir(Library.Platform p, Library.Game g) {
-        return new File(Storage.root(Storage.volumeOf(g.path)), p.name);
+        return new File(Storage.root(Storage.volumeOf(g.path)), p.ownFolder());
     }
 
     /**

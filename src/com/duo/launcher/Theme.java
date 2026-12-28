@@ -354,8 +354,45 @@ final class Theme {
         absent.clear();
     }
 
-    /** Opens a bundled asset, or the theme's file of the same path (also .jpg for .png and the other way round). */
+    /**
+     * The picture a name had to share before it got its own (1.8.9): a theme pack or the classic icon set made earlier
+     * does not have the new one, and keeps showing what it showed. Null for the others.
+     */
+    private static String older(String name) {
+        switch (name) {
+            case "favorites": case "folder": case "add": return "custom";
+            case "shortcuts": return "apps";
+            case "toolbox": return "settings";
+            case "continue": return "recent";
+            case "xbox": return "xboxsx";
+            default: return null;
+        }
+    }
+
     private static InputStream open(String path) throws IOException {
+        int a = path.lastIndexOf('/') + 1, z = path.lastIndexOf('.');
+        String old = a > 0 && z > a && (path.startsWith("consoles/") || path.startsWith("backgrounds/")) ? older(path.substring(a, z)) : null;
+        if (old != null) old = path.substring(0, a) + old + path.substring(z);
+        InputStream in = openOwn(path);
+        if (in == null && old != null) in = openOwn(old);
+        if (in != null) return in;
+        return bundled(path);
+    }
+
+    /** A bundled console picture or backdrop whatever theme is on, the one it shared before when it has none of its own. */
+    static InputStream bundled(String path) throws IOException {
+        try {
+            return assets.open(path);
+        } catch (IOException e) {
+            int a = path.lastIndexOf('/') + 1, z = path.lastIndexOf('.');
+            String old = z > a ? older(path.substring(a, z)) : null;
+            if (old == null) throw e;
+            return assets.open(path.substring(0, a) + old + path.substring(z));
+        }
+    }
+
+    /** Opens the theme's or classic set's picture for a bundled path, null when they have none: the theme's file of the same path (also .jpg for .png and the other way round). */
+    private static InputStream openOwn(String path) throws IOException {
         if (pack != null) {
             String base = path.replaceAll("\\.(png|jpg)$", "");
             for (String p : new String[]{path, base + ".png", base + ".jpg", base + ".webp"}) {
@@ -369,7 +406,7 @@ final class Theme {
             } catch (IOException ignored) {
             }
         }
-        return assets.open(path);
+        return null;
     }
 
     private static File file(String platform, String kind) {
@@ -465,6 +502,7 @@ final class Theme {
         String key = owner + "/" + (dark ? BACKGROUND_DARK : BACKGROUND);
         Bitmap b = cache.get(key);
         if (b != null || absent.containsKey(key)) return b;
+        String old = older(t);
         List<File> own = new ArrayList<>();
         // a home tool's own backdrop is kept as "tool-<id>", like its icon
         String ownName = owner.startsWith("tool:") ? "tool-" + owner.substring(5) : owner;
@@ -478,8 +516,10 @@ final class Theme {
         }
         if (b == null && pack != null) {
             List<String> names = new ArrayList<>();
-            if (dark) names.add("backgrounds/dark/" + t);
-            names.add("backgrounds/" + t);
+            for (String n : old == null ? new String[]{t} : new String[]{t, old}) {
+                if (dark) names.add("backgrounds/dark/" + n);
+                names.add("backgrounds/" + n);
+            }
             for (String n : names) {
                 if (b != null) break;
                 for (String ext : new String[]{".jpg", ".png", ".webp"}) {
@@ -494,7 +534,7 @@ final class Theme {
             String[] names = dark ? new String[]{"backgrounds/dark/" + t + ".jpg", "backgrounds/" + t + ".jpg"}
                     : new String[]{"backgrounds/" + t + ".jpg", "backgrounds/" + t + ".png"};
             for (String n : names) {
-                try (InputStream in = assets.open(n)) {
+                try (InputStream in = open(n)) {
                     b = BitmapFactory.decodeStream(in);
                 } catch (IOException ignored) {
                 }

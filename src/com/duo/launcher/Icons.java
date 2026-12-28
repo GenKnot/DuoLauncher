@@ -195,10 +195,18 @@ final class Icons {
         return romIconTile ? null : romIconSync(g);
     }
 
+    private static final java.util.List<String> CTR = java.util.Arrays.asList("3ds", "cci", "cxi", "app", "bcci", "bcxi");
+
+    /** Whether the game is an app or a file of a kind that carries its own icon. */
+    static boolean mayHaveIcon(Library.Game g) {
+        return g.pkg != null || g.path != null && (g.ext().equals("nds") || CTR.contains(g.ext()));
+    }
+
     Bitmap romIconSync(Library.Game g) {
         if (g.pkg != null) return nativeIcon(g);
         if (g.path == null) return null;
         String id = Integer.toHexString(g.path.getAbsolutePath().hashCode()) + "_" + g.path.length();
+        if (g.ext().startsWith("bc")) id += "b";   // 1.8.8 could not read bundles and noted "no icon" for them
         File cf = new File(cacheDir, id + ".png"), none = new File(cacheDir, id + ".none");
         Bitmap raw = null;
         if (cf.isFile()) {
@@ -208,7 +216,7 @@ final class Icons {
             try {
                 String e = g.ext();
                 if (e.equals("nds")) raw = nds(g.path);
-                else if (e.equals("3ds") || e.equals("cci") || e.equals("cxi") || e.equals("app") || e.equals("bcci") || e.equals("bcxi")) raw = ctr(g.path);
+                else if (CTR.contains(e)) raw = ctr(g.path);
                 read = true;
             } catch (Throwable ignored) { }
             try {
@@ -364,6 +372,40 @@ final class Icons {
     }
 
     /**
+     * Where the game itself starts in a 3DS file whose first 512 bytes are in {@code h}: 0, or behind the first header
+     * of a bundle (.bcci …), a tar archive with the game first and its update and DLC after it. For a bundle
+     * {@code h} is filled with the game's own header.
+     */
+    static long bundleStart(RandomAccessFile r, byte[] h) throws IOException {
+        if (!magic(h, 0x101, "ustar")) return 0;
+        r.seek(0x200);
+        r.readFully(h);
+        return 0x200;
+    }
+
+    /** Whether a 3DS file is a bundle (the game, its update and DLC in one tar archive), whatever its name says. */
+    static boolean ctrBundle(File f) throws IOException {
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            byte[] h = new byte[0x200];
+            r.readFully(h);
+            return magic(h, 0x101, "ustar");
+        }
+    }
+
+    /** Whether a 3DS cartridge image is still encrypted (its game partition says so in its header). */
+    static boolean ctrEncrypted(File f) throws IOException {
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            byte[] h = new byte[0x200];
+            r.readFully(h);
+            if (magic(h, 0x100, "NCSD")) {
+                r.seek(le32(h, 0x120) * 0x200);
+                r.readFully(h);
+            }
+            return magic(h, 0x100, "NCCH") && (h[0x18F] & 0x04) == 0;
+        }
+    }
+
+    /**
      * Program ID and display title of a decrypted 3DS image (NCSD or NCCH, e.g. an installed title's .app).
      * Returns null when the header is missing or encrypted; the title is null when there is no SMDH.
      */
@@ -371,9 +413,9 @@ final class Icons {
         try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
             byte[] h = new byte[0x200];
             r.readFully(h);
-            long ncch;
-            if (magic(h, 0x100, "NCSD")) ncch = le32(h, 0x120) * 0x200;
-            else if (magic(h, 0x100, "NCCH")) ncch = 0;
+            long start = bundleStart(r, h), ncch;
+            if (magic(h, 0x100, "NCSD")) ncch = start + le32(h, 0x120) * 0x200;
+            else if (magic(h, 0x100, "NCCH")) ncch = start;
             else return null;
             byte[] n = new byte[0x200];
             r.seek(ncch);
@@ -414,9 +456,9 @@ final class Icons {
         try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
             byte[] h = new byte[0x200];
             r.readFully(h);
-            long ncch;
-            if (magic(h, 0x100, "NCSD")) ncch = le32(h, 0x120) * 0x200;
-            else if (magic(h, 0x100, "NCCH")) ncch = 0;
+            long start = bundleStart(r, h), ncch;
+            if (magic(h, 0x100, "NCSD")) ncch = start + le32(h, 0x120) * 0x200;
+            else if (magic(h, 0x100, "NCCH")) ncch = start;
             else return null;
             byte[] n = new byte[0x200];
             r.seek(ncch);

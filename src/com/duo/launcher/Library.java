@@ -58,6 +58,7 @@ final class Library {
             if (art != null) return art;
             // an arcade folder a pack calls "合金弹头系列" gets that series' picture rather than the plain cabinet
             if (system.equals("ARCADE")) { String k = artByName(name); if (k != null && !k.equals("android")) return k; }
+            if (system.equals("NES") && "fds".equals(artByName(name))) return "fds";   // runs as a NES, looks like its own
             return consoleType(system.isEmpty() ? name : system);
         }
         String backdropType() { return bgArt != null ? bgArt : type(); }
@@ -65,9 +66,14 @@ final class Library {
             if (color != 0) return color;
             // shortcuts share the Apps picture, so a colour of their own tells the two folders apart
             if ("SHORTCUTS".equals(system)) return Palette.folder("shortcuts", 0xFFB45FA8);
+            if ("xbox".equals(type())) return Palette.folder("xbox", Palette.folder("xboxsx", platformColor("xbox")));   // older themes colour it as the Series X
             return Palette.folder(type(), platformColor(type()));
         }
         boolean isCustom() { return system.equals("CUSTOM"); }
+        /** The page a scan makes for a Famicom Disk System folder; it runs in the NES emulators. */
+        boolean isDiskPage() { return scanned && name.equals("FDS") && system.equals("NES"); }
+        /** The folder its covers and texts are kept in; the disks' stay where they were on the NES page. */
+        String ownFolder() { return isDiskPage() ? "NES" : name; }
     }
 
     static final class Game {
@@ -102,7 +108,11 @@ final class Library {
             return platform != null && "SHORTCUTS".equals(platform.system) && pkg != null && file != null && file.startsWith(pkg + "/") ? file.substring(pkg.length() + 1) : null;
         }
 
-        String key() { return scanned ? platform.name + "/" + relDir + "/" + file : platform.name + "/" + file; }
+        String key() {
+            if (!scanned) return platform.name + "/" + file;
+            // disk games were on the NES page before they had their own: hours, favourites and choices stay with them
+            return (platform.isDiskPage() ? "NES" : platform.name) + "/" + relDir + "/" + file;
+        }
 
         boolean scanned;             // found by scanning rather than listed in Pegasus metadata
 
@@ -165,6 +175,7 @@ final class Library {
             File f = null;
             try {
                 f = ownMedia == null ? null : findImage(ownMedia, aliases(kind));
+                if (f != null && Covers.isStub(f)) f = null;   // a saved link, not a picture: missing, so it can be fetched
                 if (f == null && dir != null) {
                     f = explicit(OWN, kind);
                     // Y › picture source picked one source for this very game; otherwise Settings › picture sources
@@ -289,7 +300,7 @@ final class Library {
             {"PS3", "ps3 playstation3", ""},
             {"PS4", "ps4 playstation4", ""},
             {"PS5", "ps5 playstation5", ""},
-            {"SWITCH", "switch ns nintendoswitch", "nsp xci nsz xcz"},
+            {"SWITCH", "switch ns nintendoswitch", "nsp xci nsz xcz nutshell nup"},
             {"XBOX", "xbox microsoftxbox xboxoriginal", "xiso"},
             {"XBOX360", "xbox360 x360 microsoftxbox360", "xex"},
             // the rest of the Pegasus G pack, with the folder names Pegasus, ES-DE and RetroArch use
@@ -334,9 +345,25 @@ final class Library {
             {"DINGOO", "dingoo dingux a320", ""},
             {"MSX", "msx msx1 msx2 msx2plus msxturbor", "mx1 mx2 rom dsk cas"},
             {"OPENBOR", "openbor bor", "pak"},
+            // home computers and early consoles; an fds folder stays with the NES, whose emulators run it
+            {"PC98", "pc98 pc9801 pc9821 pc98x1", "d88 88d d98 98d fdi fdd hdi hdm nhd hdd"},
+            {"X68000", "x68000 x68k x68 sharpx68000", "dim xdf hdf 2hd"},
+            {"AMIGA", "amiga amiga500 amiga600 amiga1200 a500 commodoreamiga", "adf adz dms ipf lha"},
+            {"C64", "c64 commodore64 commodorec64", "d64 d71 d81 g64 t64 crt prg"},
+            {"ZX", "zx zxspectrum spectrum sinclairzxspectrum", "tzx tap z80 sna szx trd scl"},
+            {"SCUMMVM", "scummvm scumm", "scummvm svm"},
+            {"NEOGEOAES", "neogeoaes aes", ""},
+            {"COLECO", "coleco colecovision", "col"},
+            {"INTELLIVISION", "intellivision intv mattelintellivision", "int itv"},
+            {"JAGUAR", "jaguar atarijaguar", "j64 jag"},
+            {"SG1000", "sg1000 sc3000 segasg1000", "sg sc"},
     };
     /** Extensions of one system that still need its folder: a tool .jar or a stray .swf elsewhere is no game. */
-    private static final Set<String> FOLDER_ONLY = new HashSet<>(Arrays.asList("jar", "jad", "swf", "easyrpg", "rom", "dsk", "cas", "pak", "xex"));
+    private static final Set<String> FOLDER_ONLY = new HashSet<>(Arrays.asList("jar", "jad", "swf", "easyrpg", "rom", "dsk", "cas", "pak", "xex",
+            "fdi", "fdd", "hdi", "hdm", "nhd", "hdd", "dim", "xdf", "hdf", "2hd", "lha", "crt", "prg", "tap", "z80", "sna", "scl", "trd", "svm", "col", "int", "itv", "jag", "sg", "sc"));
+    /** Of those, the ones that say nothing about an archive they are found in either. */
+    private static final Set<String> LOOSE = new HashSet<>(Arrays.asList("fdi", "fdd", "hdi", "hdm", "nhd", "hdd", "dim", "xdf", "hdf", "2hd", "lha",
+            "crt", "prg", "tap", "z80", "sna", "scl", "trd", "svm", "col", "int", "itv", "jag", "sg", "sc"));
     /** Extensions accepted only when the folder name tells the system. */
     private static final Set<String> GENERIC = new HashSet<>(Arrays.asList("zip", "7z", "chd", "cue", "iso", "m3u"));
     private static final Set<String> SKIP_DIRS = new HashSet<>(Arrays.asList(
@@ -431,6 +458,15 @@ final class Library {
             case "PICO8": return "PICO-8";
             case "WIIU": return "Wii U";
             case "EASYRPG": return "EasyRPG";
+            case "PC98": return "PC-98";
+            case "ZX": return "Spectrum";
+            case "SCUMMVM": return "ScummVM";
+            case "AMIGA": return "Amiga";
+            case "NEOGEOAES": return "NEO GEO";
+            case "COLECO": return "Coleco";
+            case "INTELLIVISION": return "INTV";
+            case "JAGUAR": return "Jaguar";
+            case "SG1000": return "SG-1000";
             case "CPS1": return "CPS1";
             case "CPS2": return "CPS2";
             case "CPS3": return "CPS3";
@@ -445,7 +481,7 @@ final class Library {
 
     /** The system an extension belongs to when only one system uses it, else null. */
     static String systemForExtension(String ext) {
-        if (ext.isEmpty() || GENERIC.contains(ext) || SHARED.contains(ext)) return null;
+        if (ext.isEmpty() || GENERIC.contains(ext) || SHARED.contains(ext) || LOOSE.contains(ext)) return null;
         for (String[] s : SYSTEMS) for (String e : s[2].split(" ")) if (e.equals(ext)) return s[0];
         return null;
     }
@@ -558,6 +594,17 @@ final class Library {
             case "PICO8": return "PICO-8";
             case "EASYRPG": return "RPG Maker";
             case "MSX": return "Microsoft - MSX2";
+            case "NEOGEOAES": return "FBNeo - Arcade Games";
+            case "PC98": return "NEC - PC-98";
+            case "X68000": return "Sharp - X68000";
+            case "AMIGA": return "Commodore - Amiga";
+            case "C64": return "Commodore - 64";
+            case "ZX": return "Sinclair - ZX Spectrum";
+            case "SCUMMVM": return "ScummVM";
+            case "COLECO": return "Coleco - ColecoVision";
+            case "INTELLIVISION": return "Mattel - Intellivision";
+            case "JAGUAR": return "Atari - Jaguar";
+            case "SG1000": return "Sega - SG-1000";
             default: return null;
         }
     }
@@ -756,6 +803,7 @@ final class Library {
         applyOwnMetadata(ctx, lib);
         Arcade.apply(ctx, lib);
         GameDb.apply(ctx, lib);
+        ZhNames.apply(ctx, lib);
         if (!NameClean.on.isEmpty()) {
             NameClean.apply(lib);
             // tidier names sort differently ("0153 - Zelda" was under 0); Pegasus collections keep their own order
@@ -809,7 +857,7 @@ final class Library {
 
     /** Changes whenever a game, its name, description or pictures change; compared to skip needless redraws. */
     String signature = "";
-    private static final int CACHE_VERSION = 5;
+    private static final int CACHE_VERSION = 6;
 
     private String computeSignature() {
         long h = 1125899906842597L;
@@ -920,7 +968,7 @@ final class Library {
         for (Platform p : lib.platforms) {
             if (p.isCustom() || p.games.isEmpty()) continue;
             for (File root : roots) {
-                File dir = new File(root, p.name);
+                File dir = new File(root, p.ownFolder());
                 if (!dir.isDirectory() && !p.system.isEmpty()) dir = new File(root, p.system);
                 if (!dir.isDirectory()) continue;
                 Map<String, Game> byFile = new HashMap<>(), byId = new HashMap<>();
@@ -1268,6 +1316,7 @@ final class Library {
                     g.file = n;
                     g.title = n.substring(0, n.length() - extension(n).length() - (extension(n).isEmpty() ? 0 : 1));
                     g.platform = p;
+                    peanuts(g);
                     g.scanned = true;
                     place(g, dir);
                     extra.add(g);
@@ -1299,14 +1348,16 @@ final class Library {
             }
             String sys = systemOf(f, extension(n), hint);
             if (sys == null) continue;
-            Platform p = raw.get(sys);
+            String page = sys.equals("NES") && diskFolder(dir) ? "FDS" : sys;
+            Platform p = raw.get(page);
             if (p == null) {
                 p = new Platform();
-                p.name = sys;
+                p.name = page;
+                if (!page.equals(sys)) p.sortBy = "~";   // right after the NES
                 p.system = sys;
                 p.scanned = true;
                 p.launch = defaultLaunch(sys);
-                raw.put(sys, p);
+                raw.put(page, p);
             }
             Game g = new Game();
             g.file = n;
@@ -1314,12 +1365,19 @@ final class Library {
             // an unpacked Xbox 360 game starts from default.xex in a folder named after the game
             if (g.title.equalsIgnoreCase("default") && "xex".equals(extension(n)) && systemForFolder(dir.getName()) == null) g.title = dir.getName();
             g.platform = p;
+            peanuts(g);
             g.scanned = true;
             place(g, dir);
             p.games.add(g);
             here.add(g);
         }
         applyGamelists(dir, here);
+    }
+
+    /** A Famicom Disk System folder, or a folder per game inside one. */
+    private static boolean diskFolder(File dir) {
+        File up = dir.getParentFile();
+        return "fds".equals(artByName(dir.getName())) || up != null && "fds".equals(artByName(up.getName()));
     }
 
     /**
@@ -1528,6 +1586,7 @@ final class Library {
             case "GBC": return "Game Boy Color";
             case "GB": return "Game Boy";
             case "NES": return "NES / Famicom";
+            case "FDS": return "Famicom Disk System";
             case "SNES": return "Super Nintendo";
             case "N64": return "Nintendo 64";
             case "NGC": case "GC": case "GAMECUBE": return "GameCube";
@@ -1580,6 +1639,17 @@ final class Library {
             case "DINGOO": return "Dingoo";
             case "MSX": return "MSX";
             case "OPENBOR": return "OpenBOR";
+            case "PC98": return "NEC PC-98";
+            case "X68000": return "Sharp X68000";
+            case "AMIGA": return "Amiga";
+            case "C64": return "Commodore 64";
+            case "ZX": return "ZX Spectrum";
+            case "SCUMMVM": return "ScummVM";
+            case "NEOGEOAES": return "Neo Geo AES";
+            case "COLECO": return "ColecoVision";
+            case "INTELLIVISION": return "Intellivision";
+            case "JAGUAR": return "Atari Jaguar";
+            case "SG1000": return "Sega SG-1000";
             case UNSORTED: return I18n.t(I18n.S.T_UNSORTED);
             case "XBOX360": return "Xbox 360";
             case "XBOX": return "Xbox";
@@ -1619,6 +1689,18 @@ final class Library {
         if (has(k, "wiiu")) return "wiiu";
         if (has(k, "atari5200") || k.equals("5200")) return "atari5200";
         if (has(k, "atari7800") || k.equals("7800")) return "atari7800";
+        if (has(k, "pc98")) return "pc98";
+        if (has(k, "x68000", "x68k")) return "x68000";
+        if (has(k, "amiga")) return "amiga";
+        if (has(k, "commodore64") || k.startsWith("c64")) return "c64";
+        if (has(k, "zxspectrum") || k.equals("spectrum") || k.equals("zx")) return "zx";
+        if (has(k, "scumm")) return "scummvm";
+        if (has(k, "neogeoaes") || k.equals("aes")) return "neogeoaes";
+        if (has(k, "famicomdisk", "磁碟机", "磁碟機") || k.equals("fds")) return "fds";
+        if (has(k, "colecovision") || k.equals("coleco")) return "coleco";
+        if (has(k, "intellivision") || k.equals("intv")) return "intellivision";
+        if (has(k, "jaguar")) return "jaguar";
+        if (has(k, "sg1000")) return "sg1000";
         if (has(k, "原生", "安卓游戏") || k.equals("native") || k.startsWith("androidnative")) return "android";
         return null;
     }
@@ -1629,6 +1711,7 @@ final class Library {
         if (k == null || k.equals("android")) return "";
         switch (k) {
             case "arcadegun": case "shmup": case "sf": case "mslug": case "kof": return "ARCADE";
+            case "fds": return "NES";
             default:
                 String u = k.toUpperCase(Locale.ROOT);
                 for (String[] sys : SYSTEMS) if (sys[0].equals(u)) return u;
@@ -1652,9 +1735,11 @@ final class Library {
             case "NGC": case "GC": case "GAMECUBE": return "gc";
             case "WII": return "wii";
             case "XBOX360": case "X360": return "xbox360";
-            case "XBOX": case "XBOXSERIES": case "XBOXSERIESX": case "XSX": return "xboxsx";
+            case "XBOX": return "xbox";
+            case "XBOXSERIES": case "XBOXSERIESX": case "XSX": return "xboxsx";
             case "ANDROID": return "android";
-            case "APPS": case "SHORTCUTS": return "apps";
+            case "APPS": return "apps";
+            case "SHORTCUTS": return "shortcuts";
             case "NES": case "SNES": case "N64": case "MD": case "PS1": case "PS2": case "PS3": case "PS4": case "PS5":
             case "PSP": case "PSV": case "SWITCH":
                 return u.toLowerCase(Locale.ROOT);
@@ -1663,10 +1748,14 @@ final class Library {
             case "ATARI": case "GW": case "3DO": case "DOS": case "ARCADE":
             case "WIIU": case "PICO8": case "J2ME": case "EASYRPG": case "ATARI5200": case "ATARI7800": case "SYMBIAN":
             case "CPS1": case "CPS2": case "CPS3": case "MODEL2": case "MODEL3": case "FLASH": case "BBK": case "DINGOO": case "MSX": case "OPENBOR":
+            case "PC98": case "X68000": case "AMIGA": case "C64": case "ZX": case "SCUMMVM": case "NEOGEOAES": case "COLECO": case "INTELLIVISION":
+            case "JAGUAR": case "SG1000":
                 return u.toLowerCase(Locale.ROOT);
             default: {
                 String k = artByName(n);
-                return k != null ? k : "generic";
+                if (k != null) return k;
+                // "FBNeo 合集": no system of its own, but plainly an arcade set
+                return has(n.toLowerCase(Locale.ROOT), "街机", "街機", "arcade", "fbneo", "fba", "mame") ? "arcade" : "generic";
             }
         }
     }
@@ -1703,6 +1792,18 @@ final class Library {
             case "dingoo": return 0xFF455A64;
             case "msx": return 0xFF3E4A5C;
             case "openbor": return 0xFF8E3B2E;
+            case "pc98": return 0xFF8A7A62;
+            case "x68000": return 0xFF3F4452;
+            case "amiga": return 0xFFB5523B;
+            case "c64": return 0xFF8A6246;
+            case "zx": return 0xFF2F7F86;
+            case "scummvm": return 0xFF9A6B1F;
+            case "neogeoaes": return 0xFFA67C1E;
+            case "fds": return 0xFF9C2740;
+            case "coleco": return 0xFF4B5A6B;
+            case "intellivision": return 0xFF7A4A2A;
+            case "jaguar": return 0xFFB3261E;
+            case "sg1000": return 0xFF2F6DB5;
             case "arcadegun": return 0xFF6D4C41;
             case "shmup": return 0xFF3949AB;
             case "sf": return 0xFFD84315;
@@ -1736,7 +1837,7 @@ final class Library {
             case "dos": return 0xFF1D4ED8;
             case "arcade": return 0xFFDB2777;
             case "xbox360": return 0xFF6BB233;
-            case "xboxsx": return 0xFF107C10;
+            case "xbox": case "xboxsx": return 0xFF107C10;
             case "android": return 0xFF2E9E5B;
             case "apps": return 0xFF4A6FD9;
             default: return 0xFF4A90D9;
@@ -1745,7 +1846,7 @@ final class Library {
 
     // ---- emulators ----
 
-    static final String PKG_AZAHAR_PLUS = "io.github.azaharplus.android", PKG_AZAHAR = "org.azahar_emu.azahar",
+    static final String PKG_AZAHAR_PLUS = "io.github.azaharplus.android", PKG_AZAHAR = "org.azahar_emu.azahar", PKG_AZAHAR_RF = "io.github.rfandango.azahar",
             PKG_CITRA = "org.citra.emu", PKG_CITRA_PERF = "com.antutu.ABenchMark", PKG_DRASTIC = "com.dsemu.drastic", PKG_RETROARCH = "com.retroarch.aarch64",
             PKG_ARMSX2 = "com.armsx2", PKG_AETHERSX2 = "xyz.aethersx2.android", PKG_VITA3K = "org.vita3k.emulator",
             PKG_EDEN = "dev.eden.eden_emulator", PKG_PPSSPP = "org.ppsspp.ppsspp",
@@ -1773,6 +1874,23 @@ final class Library {
     static final String ARMSX2 = "am start --user 0 -n com.armsx2/.MainActivity -a android.intent.action.VIEW -d {file.provider} --activity-clear-top";
     static final String AETHERSX2 = "am start --user 0 -n xyz.aethersx2.android/.EmulationActivity -a android.intent.action.MAIN -e bootPath {file.provider}";
     static final String VITA3K = "am start --user 0 -n org.vita3k.emulator/.Emulator -a android.intent.action.MAIN --esa AppStartParameters \"-r,{vita.titleid}\"";
+    static final String PKG_PEANUTS = "dev.nxnative.android.peanuts";
+    /** Peanuts Native: Switch games built into Android code. It takes only its own files (see {@link #peanuts}). */
+    static final String PEANUTS = "am start --user 0 -n " + PKG_PEANUTS + "/" + PKG_PEANUTS + ".Launch -e game \"{file.path}\"";
+    private static final Pattern TITLE_ID = Pattern.compile("\\s*\\[[0-9A-Fa-f]{16}\\]\\s*$");
+
+    /**
+     * "Name [title ID].nutshell" (written by Peanuts Native into its frontend folder for each game it has built) and
+     * .nup files open only in Peanuts Native, whatever starts the other Switch games. The title ID leaves the title.
+     */
+    private static void peanuts(Game g) {
+        String e = extension(g.file);
+        if (!e.equals("nutshell") && !e.equals("nup")) return;
+        g.launch = PEANUTS;
+        String t = TITLE_ID.matcher(g.title).replaceFirst("");
+        if (!t.isEmpty()) g.title = t;
+    }
+
     static final String EDEN = "am start --user 0 -n dev.eden.eden_emulator/org.yuzu.yuzu_emu.activities.EmulationActivity -a android.intent.action.VIEW -d {file.provider} --activity-clear-task";
     static final String PPSSPP = "am start --user 0 -n org.ppsspp.ppsspp/.PpssppActivity -a android.intent.action.VIEW -d {file.provider} --activity-clear-task";
     static final String DUCKSTATION = "am start --user 0 -n com.github.stenzek.duckstation/.EmulationActivity -a android.intent.action.MAIN -e bootPath {file.path}";
@@ -1910,6 +2028,112 @@ final class Library {
             new Thread(() -> { try { scanForks(pm); } finally { forksScanning = false; } }, "forks").start();
         }
         return forks;
+    }
+
+    /** Whether the Azahar builds looked at open bundle files, by "package@install time". */
+    private static final java.util.Map<String, Boolean> bundleReaders = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final java.util.Map<String, Boolean> bundleFiles = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * A 3DS game packed together with its update and DLC (.bcci …), which only Azahar 2127 and later can open. One that
+     * took over the name of the plain game it replaced (.cci …) is told by its contents, looked up once for each file.
+     */
+    static boolean isBundle(Game g) {
+        String e = g.path == null ? "" : g.ext();
+        if (e.equals("bcci") || e.equals("bcxi") || e.equals("bcia")) return true;
+        if (!e.equals("cci") && !e.equals("3ds") && !e.equals("cxi")) return false;
+        String key = g.path.getPath() + "@" + g.path.length();
+        Boolean known = bundleFiles.get(key);
+        if (known != null) return known;
+        try {
+            boolean b = Icons.ctrBundle(g.path);
+            bundleFiles.put(key, b);
+            return b;
+        } catch (IOException x) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether an Azahar build opens bundle files. Its version name is no help (a fork's is often just a commit), but
+     * each build lists the file types it opens in its own code, so that is looked up, once for each installed version.
+     */
+    private static boolean opensBundles(PackageManager pm, String pkg) {
+        try {
+            android.content.pm.PackageInfo pi = pm.getPackageInfo(pkg, 0);
+            String key = pkg + "@" + pi.lastUpdateTime;
+            Boolean known = bundleReaders.get(key);
+            if (known != null) return known;
+            boolean found = false;
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(pi.applicationInfo.sourceDir)) {
+                java.util.Enumeration<? extends java.util.zip.ZipEntry> en = z.entries();
+                while (!found && en.hasMoreElements()) {
+                    java.util.zip.ZipEntry ze = en.nextElement();
+                    if (ze.getName().startsWith("classes") && ze.getName().endsWith(".dex")) found = contains(z.getInputStream(ze), "bcci");
+                }
+            }
+            bundleReaders.put(key, found);
+            return found;
+        } catch (PackageManager.NameNotFoundException | IOException e) {
+            return false;
+        }
+    }
+
+    private static boolean contains(java.io.InputStream in, String word) throws IOException {
+        byte[] w = word.getBytes(StandardCharsets.US_ASCII), b = new byte[1 << 16];
+        int at = 0;
+        try (java.io.InputStream s = in) {
+            for (int n; (n = s.read(b)) > 0; )
+                for (int i = 0; i < n; i++) {
+                    if (b[i] == w[at]) { if (++at == w.length) return true; }
+                    else at = b[i] == w[0] ? 1 : 0;
+                }
+        }
+        return false;
+    }
+
+    /**
+     * The command for a bundle file: the one given when its Azahar can open bundles (or when it is another kind of
+     * emulator, chosen on purpose), else the same for an installed Azahar that can; null when there is none.
+     */
+    static String bundleCmd(String cmd, PackageManager pm) {
+        String pkg = packageOf(cmd);
+        if (pkg == null || family(cmd) != 0 || !installed(pm, pkg) || opensBundles(pm, pkg)) return cmd;
+        List<String> others = new ArrayList<>(Arrays.asList(PKG_AZAHAR, PKG_AZAHAR_PLUS));
+        List<String[]> list = forks(pm).get(0);
+        if (list != null) for (String[] f : list) others.add(f[0]);
+        for (String o : others) if (!o.equals(pkg) && installed(pm, o) && opensBundles(pm, o)) return azahar(o);
+        return null;
+    }
+
+    /**
+     * The command for an encrypted 3DS file: Azahar and Azahar RF refuse those, AzaharPlus opens them. So a pack whose
+     * list names one of the two starts its encrypted games in AzaharPlus when that is installed. Anything else is kept:
+     * another build keeps its saves elsewhere, so it is only used where the game would not open at all.
+     */
+    static String encryptedCmd(Game g, String cmd, PackageManager pm) {
+        String pkg = packageOf(cmd);
+        if (!PKG_AZAHAR.equals(pkg) && !PKG_AZAHAR_RF.equals(pkg)) return cmd;
+        if (!installed(pm, PKG_AZAHAR_PLUS) || !encrypted(g)) return cmd;
+        return azahar(PKG_AZAHAR_PLUS);
+    }
+
+    private static final java.util.Map<String, Boolean> encryptedFiles = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether a cartridge image (.cci, .3ds, .cxi) is encrypted; looked up once for each file. */
+    private static boolean encrypted(Game g) {
+        String e = g.path == null ? "" : g.ext();
+        if (!e.equals("cci") && !e.equals("3ds") && !e.equals("cxi")) return false;
+        Boolean known = encryptedFiles.get(g.path.getPath());
+        if (known != null) return known;
+        try {
+            boolean enc = Icons.ctrEncrypted(g.path);
+            encryptedFiles.put(g.path.getPath(), enc);
+            return enc;
+        } catch (IOException x) {
+            return false;
+        }
     }
 
     private static int family(String cmd) {
@@ -2092,6 +2316,8 @@ final class Library {
             {"SWITCH", "Eden Nightly", "am start --user 0 -n dev.eden.eden_emulator.nightly/org.yuzu.yuzu_emu.activities.EmulationActivity -a android.nfc.action.TECH_DISCOVERED -d \"{file.provider}\"", "dev.eden.eden_emulator.nightly"},
             {"SWITCH", "Eden Nightly", "am start --user 0 -n dev.legacy.eden_emulator.nightly/org.yuzu.yuzu_emu.activities.EmulationActivity -a android.nfc.action.TECH_DISCOVERED -d \"{file.provider}\"", "dev.legacy.eden_emulator.nightly"},
             {"SWITCH", "Kenji-NX", "am start --user 0 -n org.kenjinx.android/.MainActivity -a org.kenjinx.android.LAUNCH_GAME -e bootPath \"{file.uri}\"", "org.kenjinx.android"},
+            {"SATURN", "Yaba Sanshiro 2 Pro", "am start --user 0 -n org.devmiyax.yabasanshioro2.pro/org.uoyabause.android.Yabause -a android.intent.action.VIEW -e org.uoyabause.android.FileNameEx \"{file.path}\"", "org.devmiyax.yabasanshioro2.pro"},
+            {"SATURN", "Yaba Sanshiro 2", "am start --user 0 -n org.devmiyax.yabasanshioro2/org.uoyabause.android.Yabause -a android.intent.action.VIEW -e org.uoyabause.android.FileNameEx \"{file.path}\"", "org.devmiyax.yabasanshioro2"},
             {"VB", "Virtual Virtual Boy", "am start --user 0 -n com.simongellis.vvb/.MainActivity --activity-clear-task --activity-clear-top -a android.intent.action.VIEW -d \"{file.provider}\"", "com.simongellis.vvb"},
             {"WII", "Dolphin MMJR", "am start --user 0 -n org.mm.jr/org.dolphinemu.dolphinemu.ui.main.MainActivity -a android.intent.action.VIEW -e AutoStartFile \"{file.uri}\"", "org.mm.jr"},
             {"WIIU", "Cemu", "am start --user 0 -n info.cemu.cemu/info.cemu.cemu.emulation.EmulationActivity -d \"{file.uri}\"", "info.cemu.cemu"},
@@ -2208,6 +2434,17 @@ final class Library {
             case "PICO8": ra(o, "FAKE-08", "fake08"); ra(o, "Retro8", "retro8"); break;
             case "J2ME": ra(o, "FreeJ2ME", "freej2me"); break;
             case "EASYRPG": ra(o, "EasyRPG", "easyrpg"); break;
+            case "PC98": ra(o, "Neko Project II Kai", "np2kai"); ra(o, "Neko Project II", "nekop2"); break;
+            case "X68000": ra(o, "PX68k", "px68k"); break;
+            case "AMIGA": ra(o, "PUAE", "puae"); ra(o, "PUAE 2021", "puae2021"); break;
+            case "C64": ra(o, "VICE x64", "vice_x64"); ra(o, "VICE x64sc", "vice_x64sc"); ex(o, "C64.emu", "com.explusalpha.C64Emu"); break;
+            case "ZX": ra(o, "Fuse", "fuse"); break;
+            case "SCUMMVM": ra(o, "ScummVM", "scummvm"); break;
+            case "NEOGEOAES": ra(o, "FinalBurn Neo", "fbneo"); ra(o, "Geolith", "geolith"); ex(o, "NEO.emu", "com.explusalpha.NeoEmu"); break;
+            case "COLECO": ra(o, "Gearcoleco", "gearcoleco"); ra(o, "blueMSX", "bluemsx"); break;
+            case "INTELLIVISION": ra(o, "FreeIntv", "freeintv"); break;
+            case "JAGUAR": ra(o, "Virtual Jaguar", "virtualjaguar"); break;
+            case "SG1000": ra(o, "Gearsystem", "gearsystem"); ra(o, "Genesis Plus GX", "genesis_plus_gx"); ra(o, "blueMSX", "bluemsx"); break;
             default:
                 break;
         }
@@ -2277,6 +2514,17 @@ final class Library {
             {"J2ME", "FreeJ2ME:freej2me"},
             {"EASYRPG", "EasyRPG:easyrpg"},
             {"OPENBOR", ""},
+            {"PC98", "Neko Project II Kai:np2kai|Neko Project II:nekop2"},
+            {"X68000", "PX68k:px68k"},
+            {"AMIGA", "PUAE:puae|PUAE 2021:puae2021|Amiberry:amiberry"},
+            {"C64", "VICE x64:vice_x64|VICE x64sc:vice_x64sc|Frodo:frodo"},
+            {"ZX", "Fuse:fuse"},
+            {"SCUMMVM", "ScummVM:scummvm"},
+            {"NEOGEOAES", "FinalBurn Neo:fbneo|Geolith:geolith|FB Alpha 2012 Neo Geo:fbalpha2012_neogeo"},
+            {"COLECO", "Gearcoleco:gearcoleco|JollyCV:jollycv|blueMSX:bluemsx"},
+            {"INTELLIVISION", "FreeIntv:freeintv"},
+            {"JAGUAR", "Virtual Jaguar:virtualjaguar"},
+            {"SG1000", "Gearsystem:gearsystem|Genesis Plus GX:genesis_plus_gx|blueMSX:bluemsx"},
     };
 
     /**
@@ -2386,6 +2634,7 @@ final class Library {
         if (cmd.contains(PKG_AETHERSX2)) return "AetherSX2";
         if (cmd.contains(PKG_VITA3K)) return "Vita3K";
         if (cmd.contains(PKG_EDEN)) return "Eden";
+        if (cmd.contains(PKG_PEANUTS + "/")) return "Peanuts Native";
         if (cmd.contains(PKG_PPSSPP)) return "PPSSPP";
         if (cmd.contains(PKG_DUCKSTATION)) return "DuckStation";
         if (cmd.contains(PKG_MUPEN)) return "Mupen64Plus FZ";

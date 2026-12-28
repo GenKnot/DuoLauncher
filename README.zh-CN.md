@@ -4,7 +4,7 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.fr.md">Français</a> · <b>简体中文</b> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt.md">Português</a> · <a href="README.ru.md">Русский</a></p>
 
-一款给 **Retroid Pocket Duo** 以及其他带副屏的安卓掌机用的双屏游戏启动器，思路参考了 3DS 的主菜单。
+一款给 **Retroid Pocket Duo**、**AYN Thor**、**Anbernic RG DS** 以及其他带副屏的安卓掌机用的双屏游戏启动器，思路参考了 3DS 的主菜单。
 告诉它你的 ROM 放在哪，它会自己找出游戏，按主机、类型和系列分好，在下屏列出游戏、上屏显示图片，再用你选好的模拟器把游戏打开。
 金手指也内置好了：掌机里没有某个游戏的金手指时，它会从几个常用的金手指库（Sharkive、libretro、CWCheat）直接下载，让你勾选想要的那几条再导入，一键把名字翻译成你的界面语言，并写进模拟器自己读取的位置，游戏一开就能用。
 
@@ -64,7 +64,7 @@ Duo Launcher 一开始只是一个玩家给自己的掌机做的启动器，到�
 - **在浏览器里打开 Duo Library**：用电脑或手机看整个游戏库，有三种风格（Duo、商店、博物馆）；名字、类型、状态、评分、备忘录和图片都能直接在网页上改，保存在掌机上。
 - **两块屏，一个启动器**：在下屏挑游戏；上屏看 Logo、封面、视频预览、游玩时间和简介。
 - **五种界面风格**：Duo Launcher 1（彩色文件夹）、Duo Launcher 2（大方块翻页，上屏像展台一样摆着主机，背景波浪流动）、Duo Launcher 3（磨砂玻璃，下屏一排 Dock，上屏放小组件）、PSP 风格（主机横排，游戏挂在下面）和掌机主页风（白色卡片，上屏正中一张封面，S 形波浪慢慢飘）。改一个设置，同一个游戏库就完全换了个样子。
-- **所有模拟器集中在一处**：3DS、NDS、GBA、GB/GBC、NES、SNES、N64、GameCube、Wii、Mega Drive、PS1、PS2、PSP、PS Vita 和 Switch，另外还有 30 多台老主机和平台（从 Master System 到 Dreamcast，还有 PC Engine、Neo Geo、WonderSwan、Atari、DOS、PICO-8、J2ME、EasyRPG、PS3、Xbox、Xbox 360、Wii U、塞班、MSX、OpenBOR……），街机还能细分成光枪、飞机、街霸、合金弹头、拳皇，模拟器可以按主机选，也可以单个游戏单独选。多碟游戏只显示成一个。
+- **所有模拟器集中在一处**：3DS、NDS、GBA、GB/GBC、NES、SNES、N64、GameCube、Wii、Mega Drive、PS1、PS2、PSP、PS Vita 和 Switch，另外还有 30 多台老主机和平台（从 Master System 到 Dreamcast，还有 PC Engine、Neo Geo、WonderSwan、Atari、DOS、PICO-8、J2ME、EasyRPG、PS3、Xbox、Xbox 360、Wii U、塞班、MSX、OpenBOR、PC-98、Amiga、C64、ScummVM……），街机还能细分成光枪、飞机、街霸、合金弹头、拳皇，模拟器可以按主机选，也可以单个游戏单独选。多碟游戏只显示成一个。
 - **自动分好类**：每个游戏都会归到 14 个类型之一，并归到它所在的系列（伊苏、恶魔城、超级机器人大战……）。主页可以按主机、类型或系列来排；智能文件夹会自动更新「最近新增」「在玩」「想玩」「通关了」和「评分最高」。
 - **不只是 Duo**：AYN Thor、Anbernic RG DS、RG DDS 这些安卓双屏掌机也能用。下屏按屏幕宽度等比缩放，屏幕更方、更窄都放得下；上屏比 16:9 更高时（比如 RG DS 的 4:3），封面和文字会放大并居中，不会挤在上半截。上下屏显示反了，用「上下屏对调」一下就正过来；单屏游戏想开在哪块屏都行。
 - **缺什么补什么**：从 libretro 封面库下载真实的游戏封面，补上官方英文名，还能用 AI 按启动器自己的风格画封面、Logo 和背景。单个游戏缺的东西一键补齐；每个在线库都能单独关掉，GitHub 慢或打不开的地方可以走 jsDelivr 镜像。
@@ -419,6 +419,7 @@ Duo Launcher 一开始只是一个玩家给自己的掌机做的启动器，到�
 - **继续游玩和收藏。** 主页第一个格子直接回到上次玩的游戏。在游戏上按 Y 加星，就会收进「收藏」文件夹。
 - **藏起不玩的**：主机文件夹，或单个游戏、应用都能隐藏（「Y → 隐藏这个游戏」）；在「设置 → 主页与游戏库」里可以找回来。
 - **整理游戏名。** 直接从 ROM 文件名拿来的游戏名，常常是 `0153 - Legend of Zelda, The - The Minish Cap (USA) [!]` 这副样子。「设置 → 主页与游戏库 → 整理游戏名」里有六个开关，默认全部关闭：去掉地区和语言标记、去掉版本和 dump 标记、去掉开头的编号、下划线和点换成空格、把末尾的“, The”挪到前面、去掉所有括号里的内容。每个开关旁边都会拿你自己库里的一个游戏举例，显示改名前后的样子；「查看全部变化」会列出所有会被改名的游戏。为什么这样做：改的只是屏幕上显示的名字，卡上的文件原封不动，模拟器、存档和别的前端都不受影响。来自 Pegasus、ES-DE 或者你自己改过的名字不会动，因为那是有人特意定下的。像 `(Beta)`、`(Hack)` 这种用来区分游戏的标记会保留，除非你打开括号那个开关。
+- **认得出中文文件名。** 很多整合包的 ROM 用中文命名（`逆转裁判2.gba`），封面库都不认识。启动器会拿这些名字去查 [rom-name-cn](https://github.com/yingw/rom-name-cn)——Yin Guo Wei 整理的约 3.2 万个中文游戏名对照表——找到游戏发行时的英文名，填进「原名」，然后就能直接上网下载封面，不用再问 AI。界面是简体中文时，街机游戏也显示中文名（`kof98` → 拳皇98）。只填空着的英文名和还等于文件名的游戏名；不想要可以在「设置 → 主页与游戏库 → 整理游戏名 → 中文游戏名对照表」关掉。为什么这样做：一般的整合包里，大约三分之一的中文文件名能这样认出来，不联网，一瞬间就好。
 - **按自己的顺序排游戏。** 在主机文件夹里，在游戏上按住 A（或者长按）把它拿起来，用十字键挪动，松手就放下。这个顺序按主机分别记住，重新扫描也不会丢，完整备份里也会带上。之后新加的游戏照常排在它本来的位置。在主机上按「Y → 恢复原来的游戏顺序」可以撤销。只有在默认排序、没开语言筛选时才能挪，因为按名称或游玩时间排序的时候，你排的顺序就没有意义了。为什么这样做：正在玩的几个游戏，或者按发售顺序排好的一个系列，就该一起放在最上面，而这是任何自动排序都猜不到的。
 - **游戏清单。** 每次扫描后，整个游戏库都会写进 `DuoLauncher/catalog.tsv`（主机、文件、游戏名、英文名、类型、系列、游玩时间、状态、评分），可以拿去用表格打开、给别的工具用，或者交给 AI。
 
@@ -466,12 +467,12 @@ Duo Launcher 一开始只是一个玩家给自己的掌机做的启动器，到�
   | PS2 | ARMSX2、AetherSX2 |
   | PSP | PPSSPP、RetroArch · PPSSPP |
   | PS Vita | Vita3K（按游戏 ID 启动，比如文件名叫 `PCSE00000.psvita`，或者文件名里带有这个 ID） |
-  | Switch | Eden |
+  | Switch | Eden、Peanuts Native |
   | Virtual Boy | RetroArch · Beetle VB |
   | Master System / Game Gear | RetroArch · Genesis Plus GX、PicoDrive |
   | 32X | RetroArch · PicoDrive |
   | Mega-CD | RetroArch · Genesis Plus GX、PicoDrive |
-  | Saturn | RetroArch · Yaba Sanshiro、Yabause |
+  | Saturn | RetroArch · Yaba Sanshiro、Yabause、Yaba Sanshiro 2 (Pro) |
   | Dreamcast / NAOMI | RetroArch · Flycast |
   | PC Engine / PC Engine CD | RetroArch · Beetle PCE Fast、Beetle PCE |
   | PC-FX | RetroArch · Beetle PC-FX |
@@ -494,6 +495,17 @@ Duo Launcher 一开始只是一个玩家给自己的掌机做的启动器，到�
   | J2ME | RetroArch · FreeJ2ME |
   | EasyRPG | RetroArch · EasyRPG |
   | MSX | MSX.emu、RetroArch · blueMSX、fMSX |
+  | PC-98 | RetroArch · Neko Project II Kai、Neko Project II |
+  | Sharp X68000 | RetroArch · PX68k |
+  | Amiga | RetroArch · PUAE、PUAE 2021 |
+  | Commodore 64 | RetroArch · VICE x64、VICE x64sc、C64.emu |
+  | ZX Spectrum | RetroArch · Fuse |
+  | ScummVM | RetroArch · ScummVM |
+  | Neo Geo AES | RetroArch · FinalBurn Neo、Geolith、NEO.emu |
+  | ColecoVision | RetroArch · Gearcoleco、blueMSX |
+  | Intellivision | RetroArch · FreeIntv |
+  | Atari Jaguar | RetroArch · Virtual Jaguar |
+  | Sega SG-1000 | RetroArch · Gearsystem、Genesis Plus GX、blueMSX |
 
   Pegasus 的 `metadata.pegasus.txt` 一般会为每个主机写好自己的启动命令；有的话优先用它，上面这些核心作为备选列在它旁边。同一个菜单里的「RetroArch 其他核心…」可以用 RetroArch 的任意核心来玩：列出能跑这个主机的全部核心，也可以自己输入核心名。核心要先在 RetroArch 里下载（主菜单 › 加载核心 › 下载核心）。
 
@@ -696,7 +708,7 @@ Roms/
 | Game Boy Advance | `gba`, `gameboyadvance` | `.gba` |
 | Game Boy Color | `gbc`, `gameboycolor` | `.gbc` |
 | Game Boy | `gb`, `gameboy` | `.gb` |
-| NES / Famicom | `nes`, `fc`, `famicom` | `.nes` `.fds` `.unf` |
+| NES / Famicom | `nes`, `fc`, `famicom`, `fds` | `.nes` `.fds` `.unf` |
 | SNES / Super Famicom | `snes`, `sfc`, `superfamicom`, `supernintendo` | `.sfc` `.smc` |
 | Nintendo 64 | `n64`, `nintendo64` | `.n64` `.z64` `.v64` |
 | GameCube | `ngc`, `gc`, `gamecube`, `nintendogamecube` | `.gcm` `.gcz` `.rvz` `.ciso` |
@@ -746,8 +758,21 @@ Roms/
 | 丁果 | `dingoo`, `a320` | –（必须放在对应文件夹里） |
 | MSX | `msx`, `msx1`, `msx2`, `msx2plus`, `msxturbor` | `.mx1` `.mx2`（`.rom` `.dsk` `.cas` 必须放在对应文件夹里） |
 | OpenBOR | `openbor`, `bor` | –（必须放在对应文件夹里） |
+| PC-98 | `pc98`, `pc9801`, `pc9821` | `.d88` `.d98`（`.hdi` `.fdi` `.hdm` `.nhd` 必须放在对应文件夹里） |
+| Sharp X68000 | `x68000`, `x68k` | `.dim` `.xdf` `.hdf` 必须放在对应文件夹里 |
+| Amiga | `amiga`, `amiga500`, `amiga1200` | `.adf` `.adz` `.dms` `.ipf`（`.lha` 必须放在对应文件夹里） |
+| Commodore 64 | `c64`, `commodore64` | `.d64` `.d71` `.d81` `.g64` `.t64`（`.crt` `.prg` 必须放在对应文件夹里） |
+| ZX Spectrum | `zx`, `zxspectrum`, `spectrum` | `.tzx` `.szx`（`.tap` `.z80` `.sna` `.trd` 必须放在对应文件夹里） |
+| ScummVM | `scummvm` | `.scummvm`（`.svm` 必须放在对应文件夹里） |
+| Neo Geo AES | `aes`, `neogeoaes` | –（必须放在对应文件夹里） |
+| ColecoVision | `coleco`, `colecovision` | `.col` 必须放在对应文件夹里 |
+| Intellivision | `intellivision`, `intv` | `.int` `.itv` 必须放在对应文件夹里 |
+| Atari Jaguar | `jaguar`, `atarijaguar` | `.j64`（`.jag` 必须放在对应文件夹里） |
+| Sega SG-1000 | `sg1000`, `sc3000` | `.sg` `.sc` 必须放在对应文件夹里 |
 
 Azahar 压缩过的 3DS 文件（`.zcci`、`.zcxi`、`.zcia`、`.z3dsx`，用它的「压缩 ROM 文件」工具做出来的）会和普通 3DS 游戏一样列出来。图标和横幅音乐在压缩包里读不到，所以这类游戏的封面从在线图库下载。CPS1、CPS2、CPS3 文件夹各自是一个独立的平台，有自己的图片和颜色，不再全部合进一个「街机」；Model 2 和 Model 3 文件夹也一样。安卓上目前还没有能跑 Model 3 的模拟器；Model 2 可以用 MAME 跑一部分，也可以用「其他应用…」自己选。
+
+**3DS 整合包**（`.bcci`、`.bcxi`、`.bcia`，游戏本体、更新和 DLC 合成一个文件）需要 Azahar 2127 或更新的版本。启动器会看装了的几个 Azahar 里哪个能打开，就用哪个；都不行时会提示你更新。**加密的 3DS 游戏**只有 AzaharPlus 能打开，所以装了它就会用它启动，不管整合包的列表里写的是哪个。`fds` 文件夹会单独成一页「Famicom Disk System」，排在 NES 后面，用的还是 NES 的模拟器，在 NES 页里攒下的时长和收藏都会带过来。**花生 Peanuts Native**（Switch）：把它为游戏生成的 `.nutshell` 文件或 `.nup` 文件放进 `switch` 文件夹，就会用花生打开，其他 Switch 游戏照旧用你平时的模拟器。
 
 天马G 这类整合包常用中文给合集起名，比如「光枪街机」「竖版飞机」「街霸系列」「合金弹头」「拳皇街机」「塞班」「步步高」「原生」。名字里有这些词，启动器就会配上对应的图标和背景；合集里没写启动命令时，还会按名字配上默认模拟器（光枪、飞机这些街机分类默认用 FinalBurn Neo）。
 
@@ -844,7 +869,7 @@ description.en: Link has three days before the moon falls on Termina…
 ```
 DuoLauncher/themes/my-theme/
   theme.txt                      name, author, colours (see below)
-  consoles/<type>.png            console pictures      (3ds, nds, gba, ..., recent, search, settings, custom)
+  consoles/<type>.png            console pictures      (3ds, nds, gba, ..., recent, search, settings, custom, folder, favorites, shortcuts, toolbox)
   backgrounds/<type>.jpg         upper-screen backdrops
   backgrounds/dark/<type>.jpg    backdrops for dark mode
   logo.png
